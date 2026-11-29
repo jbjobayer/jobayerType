@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner profile and typing practice preferences owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name shown in the learner profile."
+        },
+        "dailyGoalMinutes": {
+          "type": "number",
+          "description": "Daily practice goal in minutes (1 to 180)."
+        },
+        "preferredInputMode": {
+          "type": "string",
+          "enum": ["system", "phonetic"],
+          "description": "Preferred Bangla input mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "dailyGoalMinutes",
+        "preferredInputMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TypingSession": {
+      "title": "TypingSession",
+      "description": "Immutable record of a completed Bangla or English typing test or guided lesson.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["bn", "en"],
+          "description": "Language practiced in this session."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["test", "lesson", "custom"],
+          "description": "Practice mode."
+        },
+        "lessonId": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional identifier for a guided lesson or passage."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Duration of the session in seconds (1 to 3600)."
+        },
+        "wpm": {
+          "type": "number",
+          "description": "Net typing speed in words per minute (0 to 400)."
+        },
+        "grossWpm": {
+          "type": "number",
+          "description": "Gross typing speed in words per minute (0 to 400)."
+        },
+        "cpm": {
+          "type": "number",
+          "description": "Characters per minute (0 to 2500)."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Accuracy percentage (0 to 100)."
+        },
+        "errorRate": {
+          "type": "number",
+          "description": "Error percentage (0 to 100)."
+        },
+        "totalChars": {
+          "type": "number",
+          "description": "Total characters typed (0 to 100000)."
+        },
+        "correctChars": {
+          "type": "number",
+          "description": "Correct characters typed (0 to 100000)."
+        },
+        "errorCount": {
+          "type": "number",
+          "description": "Incorrect characters count (0 to 100000)."
+        },
+        "wordsCompleted": {
+          "type": "number",
+          "description": "Total words completed (0 to 20000)."
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date key in YYYY-MM-DD format."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "language",
+        "mode",
+        "lessonId",
+        "durationSeconds",
+        "wpm",
+        "grossWpm",
+        "cpm",
+        "accuracy",
+        "errorRate",
+        "totalChars",
+        "correctChars",
+        "errorCount",
+        "wordsCompleted",
+        "dateKey",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile and settings scoped strictly to the owning user."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TypingSession" },
+      "description": "Immutable daily typing session records belonging to the parent user."
+    }
+  }
+}

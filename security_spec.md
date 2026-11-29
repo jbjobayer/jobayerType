@@ -1,0 +1,22 @@
+# Security Specification: Bornogoti Typing Studio
+
+## 1. Data Invariants
+1. A `UserProfile` document at `/users/{userId}` can only be read, created, or updated by the verified authenticated user whose `request.auth.uid == userId`. Listing `/users` is strictly denied.
+2. A `TypingSession` document at `/users/{userId}/sessions/{sessionId}` cannot exist without a valid parent `UserProfile` document at `/users/{userId}`, and `userId` in the document body must equal both the path `{userId}` and `request.auth.uid`.
+3. `TypingSession` documents are immutable once created (`allow update: if false`), preventing retroactive tampering with recorded WPM or accuracy history.
+4. All `createdAt` and `updatedAt` timestamps must match `request.time` (server timestamps).
+5. All strings have strict `.size()` bounds, all IDs match `^[a-zA-Z0-9_\-]+$`, and all numeric metrics are bounded to realistic physical ranges.
+
+## 2. Adversarial Payloads ("Dirty Dozen")
+1. **Unauthenticated Profile Read**: Anonymous user attempts `get` on `/users/user_123` -> `PERMISSION_DENIED`.
+2. **Cross-User Profile Read**: Authenticated User A attempts `get` on `/users/user_B` -> `PERMISSION_DENIED`.
+3. **Directory Enumeration (List Users)**: Authenticated User A attempts `list` on `/users` -> `PERMISSION_DENIED`.
+4. **UID Spoofing on Profile Create**: Authenticated User A attempts to create `/users/user_A` with `uid: "user_B"` -> `PERMISSION_DENIED`.
+5. **Shadow Field Injection on Profile**: Authenticated User A creates `/users/user_A` with extra `isAdmin: true` field -> `PERMISSION_DENIED`.
+6. **Immutable `createdAt` Tampering on Profile Update**: User A updates `/users/user_A` and alters `createdAt` or `uid` -> `PERMISSION_DENIED`.
+7. **Unverified Email Write**: User with `email_verified: false` attempts to create a session -> `PERMISSION_DENIED`.
+8. **Orphaned Session Creation**: User A attempts to create `/users/user_A/sessions/s1` when `/users/user_A` does not exist -> `PERMISSION_DENIED`.
+9. **ID Poisoning Attack**: User A attempts to create `/users/user_A/sessions/bad$id/..` or a 2KB sessionId -> `PERMISSION_DENIED`.
+10. **Numeric Range Poisoning**: User A creates a session with `wpm: 99999` or `errorRate: -50` -> `PERMISSION_DENIED`.
+11. **Client Timestamp Spoofing**: User A creates a session with a forged past `createdAt` instead of `request.time` -> `PERMISSION_DENIED`.
+12. **Session History Mutation**: User A attempts to `update` an existing session at `/users/user_A/sessions/s1` -> `PERMISSION_DENIED`.
