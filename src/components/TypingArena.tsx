@@ -776,27 +776,42 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <div
+                className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                  activeLesson &&
+                  (finalEval.netWpm < activeLesson.targetWpm ||
+                    finalEval.accuracy < activeLesson.targetAccuracy)
+                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400'
+                    : 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-400'
+                }`}
+              >
                 <Award className="w-6 h-6" />
               </div>
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
                   {activeLesson
-                    ? `লেসন ${String(activeLesson.order).padStart(2, '0')} ফলাফল: ${
-                        finalEval.netWpm >= activeLesson.targetWpm &&
-                        finalEval.accuracy >= activeLesson.targetAccuracy
-                          ? 'লক্ষ্য অর্জিত!'
-                          : 'সম্পন্ন হয়েছে'
-                      }`
+                    ? finalEval.netWpm >= activeLesson.targetWpm &&
+                      finalEval.accuracy >= activeLesson.targetAccuracy
+                      ? `অভিনন্দন! লেসন ${String(activeLesson.order).padStart(2, '0')} উত্তীর্ণ হয়েছে`
+                      : `লেসন ${String(activeLesson.order).padStart(2, '0')} — টার্গেট এখনো পূর্ণ হয়নি`
                     : activeSessionLanguage === 'bn'
                       ? 'বাংলা টাইপিং পরীক্ষার ফলাফল'
                       : 'English Typing Test Result'}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  সময়: {toBanglaDigits(lastElapsed)} সেকেন্ড ·{' '}
-                  {isSignedIn
-                    ? 'ক্লাউড প্রগ্রেসে সংরক্ষিত'
-                    : 'ব্রাউজারে সংরক্ষিত · স্থায়ীভাবে সেভ করতে প্রবেশ করুন'}
+                  {activeLesson ? (
+                    <>
+                      টার্গেট: {activeLesson.targetWpm} WPM ও {activeLesson.targetAccuracy}% সঠিকতা · আপনার ফলাফল:{' '}
+                      <strong>{finalEval.netWpm} WPM</strong> ({finalEval.accuracy.toFixed(1)}%)
+                    </>
+                  ) : (
+                    <>
+                      সময়: {toBanglaDigits(lastElapsed)} সেকেন্ড ·{' '}
+                      {isSignedIn
+                        ? 'ক্লাউড প্রগ্রেসে সংরক্ষিত'
+                        : 'ব্রাউজারে সংরক্ষিত · স্থায়ীভাবে সেভ করতে প্রবেশ করুন'}
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -811,6 +826,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               </button>
             )}
           </div>
+
+          {activeLesson &&
+            (finalEval.netWpm < activeLesson.targetWpm ||
+              finalEval.accuracy < activeLesson.targetAccuracy) && (
+              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-sm text-amber-900 dark:text-amber-200">
+                পরবর্তী লেসনে যেতে এই লেসনে কমপক্ষে{' '}
+                <strong className="font-mono-tabular">{activeLesson.targetWpm} WPM</strong> গতি এবং{' '}
+                <strong className="font-mono-tabular">{activeLesson.targetAccuracy}%</strong> সঠিকতা
+                অর্জন করতে হবে। আরও একবার অনুশীলন করে টার্গেট পূরণ করুন!
+              </div>
+            )}
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
@@ -898,27 +924,58 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => resetSession(duration)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 rounded-lg transition-colors"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>আবার অনুশীলন করুন</span>
-              </button>
+              {(() => {
+                const passedCurrentRun = activeLesson
+                  ? finalEval.netWpm >= activeLesson.targetWpm &&
+                    finalEval.accuracy >= activeLesson.targetAccuracy
+                  : false;
+                const passedPreviously = activeLesson
+                  ? sessions.some(
+                      (s) =>
+                        s.mode === 'lesson' &&
+                        s.lessonId === activeLesson.id &&
+                        s.wpm >= activeLesson.targetWpm &&
+                        s.accuracy >= activeLesson.targetAccuracy
+                    )
+                  : false;
+                const canAdvance = passedCurrentRun || passedPreviously;
 
-              {activeLesson && nextLessonItem && (
-                <button
-                  type="button"
-                  onClick={() => onSelectLesson(nextLessonItem)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors"
-                >
-                  <span>
-                    পরবর্তী লেসন ({String(nextLessonItem.order).padStart(2, '0')}/৩০)
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              )}
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => resetSession(duration)}
+                      className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
+                        activeLesson && !canAdvance
+                          ? 'text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700'
+                          : activeLesson && canAdvance
+                            ? 'text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
+                            : 'text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700'
+                      }`}
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      <span>
+                        {activeLesson && !canAdvance
+                          ? 'টার্গেট পূরণে আবার অনুশীলন করুন'
+                          : 'আবার অনুশীলন করুন'}
+                      </span>
+                    </button>
+
+                    {activeLesson && nextLessonItem && canAdvance && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectLesson(nextLessonItem)}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors"
+                      >
+                        <span>
+                          পরবর্তী লেসন ({String(nextLessonItem.order).padStart(2, '0')}/৩০)
+                        </span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    )}
+                  </>
+                );
+              })()}
 
               {!activeLesson && !isCustomMode && (
                 <button
