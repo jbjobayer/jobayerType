@@ -3,10 +3,17 @@ import {
   Activity,
   Award,
   Calendar,
+  CheckCircle2,
+  Crown,
   Flame,
+  Gauge,
+  Languages,
+  Lock,
   Target,
   Trash2,
   TrendingUp,
+  Trophy,
+  Zap,
 } from 'lucide-react';
 import { DurationOption, TypingSessionRecord } from '../types/typing';
 import { getTodayDateKey, toBanglaDigits } from '../utils/typingMetrics';
@@ -133,6 +140,143 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
     100,
     Math.round((summary.todayMinutes / Math.max(1, dailyGoalMinutes)) * 100)
   );
+
+  // Achievements & WPM milestones computed across all recorded sessions
+  const achievements = useMemo(() => {
+    const allTimeBestWpm = sessions.length > 0 ? Math.max(...sessions.map((s) => s.wpm)) : 0;
+    const bnBestWpm = sessions
+      .filter((s) => s.language === 'bn')
+      .reduce((max, s) => Math.max(max, s.wpm), 0);
+    const enBestWpm = sessions
+      .filter((s) => s.language === 'en')
+      .reduce((max, s) => Math.max(max, s.wpm), 0);
+
+    const bestAccurateWpmSession = sessions
+      .filter((s) => s.wpm >= 20)
+      .reduce((maxAcc, s) => Math.max(maxAcc, s.accuracy), 0);
+
+    const findFirstAchievedAt = (predicate: (s: TypingSessionRecord) => boolean): number | null => {
+      const matches = sessions.filter(predicate);
+      if (matches.length === 0) return null;
+      return Math.min(...matches.map((m) => m.createdAtMs));
+    };
+
+    const wpmMilestones = [
+      {
+        id: 'first-steps',
+        title: 'First Steps',
+        bnTitle: 'প্রথম পদক্ষেপ',
+        thresholdWpm: 15,
+        description: '১৫+ WPM গতিতে টাইপিং শুরু করুন',
+        icon: Gauge,
+        tone: 'blue' as const,
+      },
+      {
+        id: 'steady-typist',
+        title: 'Steady Typist',
+        bnTitle: 'ছন্দময় টাইপিস্ট',
+        thresholdWpm: 30,
+        description: '৩০+ WPM গতি অর্জন করে ছন্দ তৈরি করুন',
+        icon: TrendingUp,
+        tone: 'emerald' as const,
+      },
+      {
+        id: 'rapid-fingers',
+        title: 'Rapid Fingers',
+        bnTitle: 'দ্রুতগতির আঙুল',
+        thresholdWpm: 40,
+        description: '৪০+ WPM গতি স্পর্শ করে দক্ষ হয়ে উঠুন',
+        icon: Flame,
+        tone: 'amber' as const,
+      },
+      {
+        id: 'speedster',
+        title: 'Speedster',
+        bnTitle: 'স্পিডস্টার',
+        thresholdWpm: 50,
+        description: '৫০+ WPM গতি অর্জন করে স্পিডস্টার হোন',
+        icon: Zap,
+        tone: 'blue' as const,
+      },
+      {
+        id: 'turbo-master',
+        title: 'Turbo Master',
+        bnTitle: 'টার্বো মাস্টার',
+        thresholdWpm: 65,
+        description: '৬৫+ WPM পেশাদার টাইপিং গতি অর্জন করুন',
+        icon: Trophy,
+        tone: 'amber' as const,
+      },
+      {
+        id: 'lightning-hands',
+        title: 'Lightning Hands',
+        bnTitle: 'বিদ্যুৎ গতি',
+        thresholdWpm: 80,
+        description: '৮০+ WPM মাস্টার পর্যায়ের গতি অর্জন করুন',
+        icon: Crown,
+        tone: 'emerald' as const,
+      },
+    ].map((m) => {
+      const unlocked = allTimeBestWpm >= m.thresholdWpm;
+      const pct = Math.min(100, Math.round((allTimeBestWpm / m.thresholdWpm) * 100));
+      const achievedAtMs = unlocked
+        ? findFirstAchievedAt((s) => s.wpm >= m.thresholdWpm)
+        : null;
+
+      return {
+        ...m,
+        unlocked,
+        progressPct: pct,
+        requirementLabel: `${m.thresholdWpm} WPM`,
+        progressLabel: unlocked
+          ? `সেরা ${allTimeBestWpm} WPM`
+          : `${allTimeBestWpm} / ${m.thresholdWpm} WPM`,
+        achievedAtMs,
+      };
+    });
+
+    const accuracyUnlocked = bestAccurateWpmSession >= 98;
+    const accuracyBadge = {
+      id: 'eagle-eye',
+      title: 'Eagle Eye',
+      bnTitle: 'নিখুঁত দৃষ্টি',
+      description: '২০+ WPM গতিতে ৯৮% বা তার বেশি সঠিকতা',
+      icon: CheckCircle2,
+      tone: 'emerald' as const,
+      unlocked: accuracyUnlocked,
+      progressPct: Math.min(100, Math.round((bestAccurateWpmSession / 98) * 100)),
+      requirementLabel: '98% সঠিকতা',
+      progressLabel: accuracyUnlocked
+        ? `সেরা ${bestAccurateWpmSession.toFixed(1)}%`
+        : `${bestAccurateWpmSession.toFixed(0)}% / 98%`,
+      achievedAtMs: accuracyUnlocked
+        ? findFirstAchievedAt((s) => s.wpm >= 20 && s.accuracy >= 98)
+        : null,
+    };
+
+    const bilingualUnlocked = bnBestWpm >= 25 && enBestWpm >= 25;
+    const bilingualProgress = Math.min(
+      100,
+      Math.round(((Math.min(25, bnBestWpm) + Math.min(25, enBestWpm)) / 50) * 100)
+    );
+    const bilingualBadge = {
+      id: 'bilingual-pro',
+      title: 'Bilingual Pro',
+      bnTitle: 'দ্বিভাষিক দক্ষতা',
+      description: 'বাংলা ও ইংরেজি উভয়েই ২৫+ WPM অর্জন করুন',
+      icon: Languages,
+      tone: 'blue' as const,
+      unlocked: bilingualUnlocked,
+      progressPct: bilingualProgress,
+      requirementLabel: 'বাংলা + EN ২৫ WPM',
+      progressLabel: `বাংলা ${bnBestWpm} · EN ${enBestWpm} WPM`,
+      achievedAtMs: null as number | null,
+    };
+
+    const items = [...wpmMilestones, accuracyBadge, bilingualBadge];
+    const unlockedCount = items.filter((i) => i.unlocked).length;
+    return { items, unlockedCount, allTimeBestWpm };
+  }, [sessions]);
 
   // SVG Chart geometry
   const svgW = 680;
@@ -322,6 +466,111 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
               </span>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Achievements & WPM Milestones Section */}
+      <div className="space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              অর্জন ও মাইলফলক (Achievements)
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              নির্দিষ্ট টাইপিং গতি (WPM) ও নির্ভুলতার মাইলফলক স্পর্শ করলে স্বয়ংক্রিয়ভাবে ব্যাজ আনলক হবে।
+            </p>
+          </div>
+          <div className="text-xs text-slate-600 dark:text-slate-400 font-mono-tabular">
+            অর্জিত ব্যাজ:{' '}
+            <strong className="text-blue-800 dark:text-blue-400">
+              {toBanglaDigits(achievements.unlockedCount)} / {toBanglaDigits(achievements.items.length)}
+            </strong>{' '}
+            · সর্বোচ্চ গতি: <strong className="text-slate-900 dark:text-slate-100">{achievements.allTimeBestWpm} WPM</strong>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {achievements.items.map((badge) => {
+            const Icon = badge.icon;
+            const toneStyles =
+              badge.tone === 'amber'
+                ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800'
+                : badge.tone === 'emerald'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+                  : 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-400 border-blue-200 dark:border-blue-800';
+
+            return (
+              <div
+                key={badge.id}
+                className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors ${
+                  badge.unlocked
+                    ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 shadow-xs'
+                    : 'bg-slate-50/70 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800/80 opacity-85'
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div
+                      className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                        badge.unlocked
+                          ? toneStyles
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {badge.unlocked ? (
+                        <Icon className="w-5 h-5" />
+                      ) : (
+                        <Lock className="w-4 h-4" />
+                      )}
+                    </div>
+
+                    <span
+                      className={`text-[11px] font-semibold font-mono-tabular whitespace-nowrap ${
+                        badge.unlocked
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {badge.unlocked ? 'অর্জিত' : badge.requirementLabel}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {badge.title}
+                    </h3>
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {badge.bnTitle} · {badge.requirementLabel}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                      {badge.description}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-300 ${
+                        badge.unlocked
+                          ? 'bg-emerald-600 dark:bg-emerald-500'
+                          : 'bg-blue-700/70 dark:bg-blue-500/70'
+                      }`}
+                      style={{ width: `${badge.progressPct}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
+                    <span>{badge.progressLabel}</span>
+                    <span>
+                      {badge.achievedAtMs
+                        ? formatSessionTime(badge.achievedAtMs).split(',')[0]
+                        : `${badge.progressPct}%`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
