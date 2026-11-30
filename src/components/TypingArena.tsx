@@ -458,49 +458,64 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           </p>
         </div>
 
-        {/* Daily Momentum Readout */}
+        {/* Daily Momentum Readout (when signed in) or Login CTA (when guest) */}
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={onGoToProgress}
-            className="bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-4 py-2.5 text-left transition-colors"
-          >
-            <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
-              <Flame className="w-3.5 h-3.5 text-amber-300" />
-              <span>ধারাবাহিকতা</span>
-            </div>
-            <p className="text-lg font-bold font-mono-tabular mt-0.5">
-              {quickStats.streak} দিন
-            </p>
-          </button>
+          {isSignedIn ? (
+            <>
+              <button
+                type="button"
+                onClick={onGoToProgress}
+                className="bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-4 py-2.5 text-left transition-colors"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
+                  <Flame className="w-3.5 h-3.5 text-amber-300" />
+                  <span>ধারাবাহিকতা</span>
+                </div>
+                <p className="text-lg font-bold font-mono-tabular mt-0.5">
+                  {quickStats.streak} দিন
+                </p>
+              </button>
 
-          <button
-            type="button"
-            onClick={onGoToProgress}
-            className="bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-4 py-2.5 text-left transition-colors"
-          >
-            <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
-              <Target className="w-3.5 h-3.5 text-emerald-300" />
-              <span>আজকের চর্চা</span>
-            </div>
-            <p className="text-lg font-bold font-mono-tabular mt-0.5">
-              {quickStats.todayMin}/{dailyGoalMinutes} মি.
-            </p>
-          </button>
+              <button
+                type="button"
+                onClick={onGoToProgress}
+                className="bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-4 py-2.5 text-left transition-colors"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
+                  <Target className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>আজকের চর্চা</span>
+                </div>
+                <p className="text-lg font-bold font-mono-tabular mt-0.5">
+                  {quickStats.todayMin}/{dailyGoalMinutes} মি.
+                </p>
+              </button>
 
-          <button
-            type="button"
-            onClick={onGoToProgress}
-            className="bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-4 py-2.5 text-left transition-colors"
-          >
-            <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
-              <Award className="w-3.5 h-3.5 text-sky-300" />
-              <span>সেরা গতি</span>
-            </div>
-            <p className="text-lg font-bold font-mono-tabular mt-0.5">
-              {quickStats.bestWpm} WPM
-            </p>
-          </button>
+              <button
+                type="button"
+                onClick={onGoToProgress}
+                className="bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-4 py-2.5 text-left transition-colors"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
+                  <Award className="w-3.5 h-3.5 text-sky-300" />
+                  <span>সেরা গতি</span>
+                </div>
+                <p className="text-lg font-bold font-mono-tabular mt-0.5">
+                  {quickStats.bestWpm} WPM
+                </p>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onPromptSignIn}
+              className="bg-white text-blue-950 hover:bg-blue-50 rounded-xl px-4 py-3 text-left transition-colors"
+            >
+              <p className="text-xs font-bold">লগইন করে আনলক করুন</p>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                আমার প্রগ্রেস ও বাংলা-ইংরেজি ৩০+৩০ লেসন →
+              </p>
+            </button>
+          )}
 
           {activeLesson && (
             <button
@@ -928,13 +943,23 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={onGoToProgress}
-              className="text-sm font-semibold text-blue-800 dark:text-blue-400 hover:underline"
-            >
-              প্রতিদিনের প্রগ্রেস দেখুন →
-            </button>
+            {isSignedIn ? (
+              <button
+                type="button"
+                onClick={onGoToProgress}
+                className="text-sm font-semibold text-blue-800 dark:text-blue-400 hover:underline"
+              >
+                প্রতিদিনের প্রগ্রেস দেখুন →
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onPromptSignIn}
+                className="text-sm font-semibold text-blue-800 dark:text-blue-400 hover:underline"
+              >
+                লগইন করে প্রগ্রেস ও টাইপ শিখুন দেখুন →
+              </button>
+            )}
           </div>
         </div>
       ) : (

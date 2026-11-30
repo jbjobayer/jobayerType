@@ -21,7 +21,7 @@ interface HeaderProps {
   onSignOut: () => void;
 }
 
-const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
+const AUTHENTICATED_NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
   { id: 'practice', label: 'টাইপিং টেস্ট' },
   { id: 'progress', label: 'আমার প্রগ্রেস' },
   { id: 'keyboard', label: 'কীবোর্ড গাইড' },
@@ -98,67 +98,189 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </button>
 
-        {/* Zone 2: Clean Single-Line Navigation Links */}
+        {/* Zone 2: Navigation Links (Only "টাইপিং টেস্ট" for guests; full links after login) */}
         <nav
           aria-label="প্রধান মেনু"
           className="hidden md:flex items-center gap-7 text-sm font-medium"
         >
-          {NAV_ITEMS.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
+          {user ? (
+            <>
+              {AUTHENTICATED_NAV_ITEMS.map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavClick(item.id)}
+                    className={`relative py-5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-sm ${
+                      isActive
+                        ? 'text-blue-800 dark:text-blue-400 font-semibold'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {item.label}
+                    {isActive && (
+                      <span className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-700 dark:bg-blue-400" />
+                    )}
+                  </button>
+                );
+              })}
+
               <button
-                key={item.id}
                 type="button"
-                onClick={() => handleNavClick(item.id)}
+                onClick={() => handleNavClick('lessons')}
                 className={`relative py-5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-sm ${
-                  isActive
+                  activeTab === 'lessons'
                     ? 'text-blue-800 dark:text-blue-400 font-semibold'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {item.label}
-                {isActive && (
+                টাইপ শিখুন
+                {activeTab === 'lessons' && (
                   <span className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-700 dark:bg-blue-400" />
                 )}
               </button>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={() => handleNavClick('lessons')}
-            className={`relative py-5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-sm ${
-              activeTab === 'lessons'
-                ? 'text-blue-800 dark:text-blue-400 font-semibold'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            টাইপ শিখুন
-            {activeTab === 'lessons' && (
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleNavClick('practice')}
+              className="relative py-5 text-blue-800 dark:text-blue-400 font-semibold whitespace-nowrap shrink-0"
+            >
+              টাইপিং টেস্ট
               <span className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-700 dark:bg-blue-400" />
-            )}
-          </button>
+            </button>
+          )}
         </nav>
 
-        {/* Zone 3: Primary Action + 3-Dot Menu (⋮) */}
+        {/* Zone 3: Primary Action + 3-Dot Menu (3-dot shown after login) */}
         <div className="flex items-center gap-2 shrink-0" ref={menuRef}>
           {authLoading ? (
             <div className="h-9 w-28 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
           ) : user ? (
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-block text-sm font-medium text-slate-700 dark:text-slate-200 max-w-[140px] truncate">
-                {user.displayName || user.email?.split('@')[0] || user.phoneNumber || 'শিক্ষার্থী'}
-              </span>
-              <button
-                type="button"
-                onClick={onSignOut}
-                title="লগ-আউট করুন"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>লগ-আউট</span>
-              </button>
-            </div>
+            <>
+              <div className="flex items-center gap-2">
+                <span className="hidden sm:inline-block text-sm font-medium text-slate-700 dark:text-slate-200 max-w-[140px] truncate">
+                  {user.displayName || user.email?.split('@')[0] || user.phoneNumber || 'শিক্ষার্থী'}
+                </span>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  title="লগ-আউট করুন"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>লগ-আউট</span>
+                </button>
+              </div>
+
+              {/* 3-Dot Menu Button containing "টাইপ শিখুন -> বাংলা / ইংরেজি" */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setDotsOpen((v) => !v)}
+                  aria-haspopup="menu"
+                  aria-expanded={dotsOpen}
+                  aria-label="মেনু (টাইপ শিখুন ও নেভিগেশন)"
+                  title="টাইপ শিখুন ও মেনু"
+                  className={`p-2 rounded-lg border transition-colors ${
+                    dotsOpen || activeTab === 'lessons'
+                      ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <MoreVertical className="w-5 h-5" />
+                </button>
+
+                {dotsOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden z-50"
+                  >
+                    <div className="p-2 border-b border-slate-100 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setLearnSubOpen((v) => !v)}
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <GraduationCap className="w-4 h-4 text-blue-700 dark:text-blue-400" />
+                          <span>টাইপ শিখুন (০ → অ্যাডভান্সড)</span>
+                        </span>
+                        <ChevronRight
+                          className={`w-4 h-4 text-slate-400 transition-transform duration-150 ${
+                            learnSubOpen ? 'rotate-90' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {learnSubOpen && (
+                        <div className="mt-1 pl-3 pr-1 space-y-1">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleChooseLearn('bn')}
+                            className={`w-full text-left px-3 py-2.5 rounded-lg text-xs transition-colors flex items-center justify-between ${
+                              activeTab === 'lessons' && learnLanguage === 'bn'
+                                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-semibold'
+                                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <div>
+                              <p className="font-semibold text-sm">বাংলা টাইপিং শিখুন</p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                ৩০টি প্রফেশনাল লেসন · ০ থেকে অ্যাডভান্সড
+                              </p>
+                            </div>
+                            <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleChooseLearn('en')}
+                            className={`w-full text-left px-3 py-2.5 rounded-lg text-xs transition-colors flex items-center justify-between ${
+                              activeTab === 'lessons' && learnLanguage === 'en'
+                                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-semibold'
+                                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <div>
+                              <p className="font-semibold text-sm">ইংরেজি টাইপিং শিখুন</p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                30 Professional Lessons · 0 to Advanced
+                              </p>
+                            </div>
+                            <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-2 space-y-0.5">
+                      {AUTHENTICATED_NAV_ITEMS.map((item) => {
+                        const isActive = activeTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNavClick(item.id)}
+                            className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+                              isActive
+                                ? 'bg-slate-100 dark:bg-slate-800 text-blue-800 dark:text-blue-400 font-semibold'
+                                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
           ) : (
             <button
               type="button"
@@ -169,115 +291,6 @@ export const Header: React.FC<HeaderProps> = ({
               <span>শিক্ষার্থী প্রবেশ</span>
             </button>
           )}
-
-          {/* 3-Dot Menu Button containing "টাইপ শিখুন -> বাংলা / ইংরেজি" */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setDotsOpen((v) => !v)}
-              aria-haspopup="menu"
-              aria-expanded={dotsOpen}
-              aria-label="মেনু (টাইপ শিখুন ও নেভিগেশন)"
-              title="টাইপ শিখুন ও মেনু"
-              className={`p-2 rounded-lg border transition-colors ${
-                dotsOpen || activeTab === 'lessons'
-                  ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              <MoreVertical className="w-5 h-5" />
-            </button>
-
-            {dotsOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden z-50"
-              >
-                {/* Featured "টাইপ শিখুন" accordion inside 3-dot menu */}
-                <div className="p-2 border-b border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setLearnSubOpen((v) => !v)}
-                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <GraduationCap className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-                      <span>টাইপ শিখুন (০ → অ্যাডভান্সড)</span>
-                    </span>
-                    <ChevronRight
-                      className={`w-4 h-4 text-slate-400 transition-transform duration-150 ${
-                        learnSubOpen ? 'rotate-90' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {learnSubOpen && (
-                    <div className="mt-1 pl-3 pr-1 space-y-1">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => handleChooseLearn('bn')}
-                        className={`w-full text-left px-3 py-2.5 rounded-lg text-xs transition-colors flex items-center justify-between ${
-                          activeTab === 'lessons' && learnLanguage === 'bn'
-                            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-semibold'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <div>
-                          <p className="font-semibold text-sm">বাংলা টাইপিং শিখুন</p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            ৩০টি প্রফেশনাল লেসন · ০ থেকে অ্যাডভান্সড
-                          </p>
-                        </div>
-                        <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => handleChooseLearn('en')}
-                        className={`w-full text-left px-3 py-2.5 rounded-lg text-xs transition-colors flex items-center justify-between ${
-                          activeTab === 'lessons' && learnLanguage === 'en'
-                            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-semibold'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <div>
-                          <p className="font-semibold text-sm">ইংরেজি টাইপিং শিখুন</p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            30 Professional Lessons · 0 to Advanced
-                          </p>
-                        </div>
-                        <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Quick Navigation Links inside 3-dot menu (especially helpful on mobile) */}
-                <div className="p-2 space-y-0.5">
-                  {NAV_ITEMS.map((item) => {
-                    const isActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => handleNavClick(item.id)}
-                        className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
-                          isActive
-                            ? 'bg-slate-100 dark:bg-slate-800 text-blue-800 dark:text-blue-400 font-semibold'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </header>

@@ -133,6 +133,8 @@ export default function App() {
           unsubSessions = fn;
         });
       } else {
+        setActiveTab('practice');
+        setActiveLesson(null);
         setSessions(loadLocalSessions());
         const localProf = loadLocalProfile();
         setDailyGoalMinutes(localProf.dailyGoalMinutes);
@@ -353,9 +355,9 @@ export default function App() {
         )}
 
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-          {activeTab === 'practice' && (
+          {(activeTab === 'practice' || !user) && (
             <TypingArena
-              activeLesson={activeLesson}
+              activeLesson={user ? activeLesson : null}
               onSelectLesson={handleStartLesson}
               onClearLesson={() => setActiveLesson(null)}
               preferredInputMode={preferredInputMode}
@@ -371,7 +373,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'lessons' && (
+          {user && activeTab === 'lessons' && (
             <LessonsView
               sessions={sessions}
               selectedLanguage={learnLanguage}
@@ -380,7 +382,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'progress' && (
+          {user && activeTab === 'progress' && (
             <ProgressDashboard
               sessions={sessions}
               loading={sessionsLoading}
@@ -393,7 +395,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'keyboard' && <KeyboardGuide />}
+          {user && activeTab === 'keyboard' && <KeyboardGuide />}
         </main>
 
         <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -407,33 +409,45 @@ export default function App() {
               >
                 টাইপিং টেস্ট
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLearnLanguage('bn');
-                  setActiveTab('lessons');
-                }}
-                className="hover:text-slate-900 dark:hover:text-slate-200"
-              >
-                বাংলা ৩০ লেসন
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLearnLanguage('en');
-                  setActiveTab('lessons');
-                }}
-                className="hover:text-slate-900 dark:hover:text-slate-200"
-              >
-                English 30 Lessons
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('progress')}
-                className="hover:text-slate-900 dark:hover:text-slate-200"
-              >
-                আমার প্রগ্রেস
-              </button>
+              {user ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLearnLanguage('bn');
+                      setActiveTab('lessons');
+                    }}
+                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                  >
+                    বাংলা ৩০ লেসন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLearnLanguage('en');
+                      setActiveTab('lessons');
+                    }}
+                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                  >
+                    English 30 Lessons
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('progress')}
+                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                  >
+                    আমার প্রগ্রেস
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="font-semibold text-blue-800 dark:text-blue-400 hover:underline"
+                >
+                  প্রগ্রেস ও কোর্স দেখতে প্রবেশ করুন
+                </button>
+              )}
             </div>
           </div>
         </footer>
