@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+import {
+  onAuthStateChanged,
+  sendEmailVerification,
+  signOut,
+  User,
+} from 'firebase/auth';
+import { auth } from './firebase';
+import { AuthModal } from './components/AuthModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { KeyboardGuide } from './components/KeyboardGuide';
@@ -10,6 +16,7 @@ import { TypingArena } from './components/TypingArena';
 import {
   deleteCloudTypingSession,
   ensureUserProfile,
+  isCloudSyncEligible,
   loadLocalProfile,
   loadLocalSessions,
   saveCloudTypingSession,
@@ -34,10 +41,12 @@ const THEME_STORAGE_KEY = 'bornogoti_theme_v1';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('practice');
+  const [learnLanguage, setLearnLanguage] = useState<SessionLanguage>('bn');
   const [activeLesson, setActiveLesson] = useState<LessonItem | null>(null);
 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [sessionsLoading, setSessionsLoading] = useState(false);
 
   const [sessions, setSessions] = useState<TypingSessionRecord[]>(() => loadLocalSessions());
@@ -57,7 +66,6 @@ export default function App() {
   });
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // Sync dark mode class on <html>
   useEffect(() => {
     const root = document.documentElement;
     if (darkMode) {
@@ -72,14 +80,42 @@ export default function App() {
     }
   }, [darkMode]);
 
-  // Auto-dismiss quiet notice
   useEffect(() => {
     if (!statusNotice) return;
-    const id = window.setTimeout(() => setStatusNotice(null), 4500);
+    const id = window.setTimeout(() => setStatusNotice(null), 5000);
     return () => window.clearTimeout(id);
   }, [statusNotice]);
 
-  // Listen to Firebase Auth state and wire Firestore profile + session subscription
+  const attachCloudSync = useCallback(
+    async (currentUser: User, setUnsub: (unsub: () => void) => void) => {
+      if (!isCloudSyncEligible(currentUser)) {
+        setSessions(loadLocalSessions());
+        setSessionsLoading(false);
+        return;
+      }
+
+      setSessionsLoading(true);
+      try {
+        const profile = await ensureUserProfile(currentUser);
+        setDailyGoalMinutes(profile.dailyGoalMinutes);
+        setPreferredInputMode(profile.preferredInputMode);
+
+        await syncLocalSessionsToCloud(currentUser.uid);
+
+        const unsub = subscribeUserSessions(currentUser.uid, (cloudSessions) => {
+          setSessions(cloudSessions);
+          setSessionsLoading(false);
+        });
+        setUnsub(unsub);
+      } catch (err) {
+        console.error(err);
+        setSessionsLoading(false);
+        setStatusNotice('প্রগ্রেস লোড করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     let unsubSessions: (() => void) | null = null;
 
@@ -93,23 +129,9 @@ export default function App() {
       }
 
       if (currentUser) {
-        setSessionsLoading(true);
-        try {
-          const profile = await ensureUserProfile(currentUser);
-          setDailyGoalMinutes(profile.dailyGoalMinutes);
-          setPreferredInputMode(profile.preferredInputMode);
-
-          await syncLocalSessionsToCloud(currentUser.uid);
-
-          unsubSessions = subscribeUserSessions(currentUser.uid, (cloudSessions) => {
-            setSessions(cloudSessions);
-            setSessionsLoading(false);
-          });
-        } catch (err) {
-          console.error(err);
-          setSessionsLoading(false);
-          setStatusNotice('প্রগ্রেস লোড করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
-        }
+        await attachCloudSync(currentUser, (fn) => {
+          unsubSessions = fn;
+        });
       } else {
         setSessions(loadLocalSessions());
         const localProf = loadLocalProfile();
@@ -123,15 +145,32 @@ export default function App() {
       unsubAuth();
       if (unsubSessions) unsubSessions();
     };
-  }, []);
+  }, [attachCloudSync]);
 
-  const handleSignIn = async () => {
+  const handleRefreshVerification = async () => {
+    if (!auth.currentUser) return;
     try {
-      await signInWithPopup(auth, googleProvider);
-      setStatusNotice('সফলভাবে লগ-ইন হয়েছে। আপনার প্রগ্রেস ক্লাউডে সিঙ্ক হচ্ছে।');
+      await auth.currentUser.reload();
+      const refreshed = auth.currentUser;
+      setUser({ ...refreshed } as User);
+      if (isCloudSyncEligible(refreshed)) {
+        setStatusNotice('ইমেইল ভেরিফিকেশন সফল হয়েছে! আপনার প্রগ্রেস ক্লাউডে সিঙ্ক হচ্ছে।');
+        await attachCloudSync(refreshed, () => {});
+      } else {
+        setStatusNotice('ইমেইল এখনো ভেরিফাই হয়নি। অনুগ্রহ করে ইনবক্স বা স্প্যাম ফোল্ডার দেখুন।');
+      }
     } catch (err) {
-      console.error('Sign in failed:', err);
-      setStatusNotice('লগ-ইন সম্পন্ন হয়নি। পপ-আপ ব্লকার বন্ধ আছে কিনা দেখুন।');
+      console.error(err);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!auth.currentUser) return;
+    try {
+      await sendEmailVerification(auth.currentUser);
+      setStatusNotice('ভেরিফিকেশন লিংক পুনরায় আপনার ইমেইলে পাঠানো হয়েছে।');
+    } catch {
+      setStatusNotice('কিছুক্ষণ পর আবার ভেরিফিকেশন ইমেইল পাঠানোর চেষ্টা করুন।');
     }
   };
 
@@ -147,7 +186,7 @@ export default function App() {
   const handleChangeInputMode = async (mode: InputMode) => {
     setPreferredInputMode(mode);
     saveLocalProfile({ preferredInputMode: mode });
-    if (user) {
+    if (user && isCloudSyncEligible(user)) {
       try {
         await updateUserPreferences(user.uid, { preferredInputMode: mode });
       } catch (err) {
@@ -159,7 +198,7 @@ export default function App() {
   const handleUpdateDailyGoal = async (minutes: number) => {
     setDailyGoalMinutes(minutes);
     saveLocalProfile({ dailyGoalMinutes: minutes });
-    if (user) {
+    if (user && isCloudSyncEligible(user)) {
       try {
         await updateUserPreferences(user.uid, { dailyGoalMinutes: minutes });
       } catch (err) {
@@ -178,6 +217,7 @@ export default function App() {
     }) => {
       const dateKey = getTodayDateKey();
       const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const cloudReady = isCloudSyncEligible(user);
 
       const record: TypingSessionRecord = {
         id: sessionId,
@@ -197,14 +237,13 @@ export default function App() {
         wordsCompleted: payload.evaluation.wordsCompleted,
         dateKey,
         createdAtMs: Date.now(),
-        synced: Boolean(user),
+        synced: cloudReady,
       };
 
-      // Always keep local copy updated
       const nextLocal = [record, ...loadLocalSessions()];
       saveLocalSessions(nextLocal);
 
-      if (user) {
+      if (user && cloudReady) {
         try {
           await saveCloudTypingSession(
             user.uid,
@@ -240,7 +279,7 @@ export default function App() {
   const handleDeleteSession = async (sessionId: string) => {
     const filteredLocal = loadLocalSessions().filter((s) => s.id !== sessionId);
     saveLocalSessions(filteredLocal);
-    if (user) {
+    if (user && isCloudSyncEligible(user)) {
       try {
         await deleteCloudTypingSession(user.uid, sessionId);
       } catch (err) {
@@ -256,17 +295,47 @@ export default function App() {
     setActiveTab('practice');
   };
 
+  const needsEmailVerification = Boolean(user && !isCloudSyncEligible(user));
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <Header
           activeTab={activeTab}
           onSelectTab={setActiveTab}
+          learnLanguage={learnLanguage}
+          onSelectLearnLanguage={(lang) => setLearnLanguage(lang)}
           user={user}
           authLoading={authLoading}
-          onSignIn={handleSignIn}
+          onOpenAuthModal={() => setAuthModalOpen(true)}
           onSignOut={handleSignOut}
         />
+
+        {needsEmailVerification && (
+          <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-3">
+            <div className="px-4 py-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                ক্লাউড সিঙ্ক চালু করতে আপনার ইমেইলে পাঠানো ভেরিফিকেশন লিংকে ক্লিক করুন।
+              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  className="font-semibold underline"
+                >
+                  পুনরায় লিংক পাঠান
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRefreshVerification}
+                  className="px-2.5 py-1 rounded bg-amber-200/70 dark:bg-amber-900 font-semibold"
+                >
+                  যাচাই সম্পন্ন? রিফ্রেশ করুন
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {statusNotice && (
           <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-3">
@@ -287,20 +356,28 @@ export default function App() {
           {activeTab === 'practice' && (
             <TypingArena
               activeLesson={activeLesson}
+              onSelectLesson={handleStartLesson}
               onClearLesson={() => setActiveLesson(null)}
               preferredInputMode={preferredInputMode}
               onChangeInputMode={handleChangeInputMode}
               darkMode={darkMode}
               onToggleDarkMode={() => setDarkMode((d) => !d)}
               isSignedIn={Boolean(user)}
-              onPromptSignIn={handleSignIn}
+              onPromptSignIn={() => setAuthModalOpen(true)}
               onGoToProgress={() => setActiveTab('progress')}
+              sessions={sessions}
+              dailyGoalMinutes={dailyGoalMinutes}
               onSessionComplete={handleSessionComplete}
             />
           )}
 
           {activeTab === 'lessons' && (
-            <LessonsView sessions={sessions} onStartLesson={handleStartLesson} />
+            <LessonsView
+              sessions={sessions}
+              selectedLanguage={learnLanguage}
+              onChangeLanguage={setLearnLanguage}
+              onStartLesson={handleStartLesson}
+            />
           )}
 
           {activeTab === 'progress' && (
@@ -312,7 +389,7 @@ export default function App() {
               onDeleteSession={handleDeleteSession}
               onStartPractice={() => setActiveTab('practice')}
               isSignedIn={Boolean(user)}
-              onPromptSignIn={handleSignIn}
+              onPromptSignIn={() => setAuthModalOpen(true)}
             />
           )}
 
@@ -332,10 +409,23 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('lessons')}
+                onClick={() => {
+                  setLearnLanguage('bn');
+                  setActiveTab('lessons');
+                }}
                 className="hover:text-slate-900 dark:hover:text-slate-200"
               >
-                পাঠ অনুশীলন
+                বাংলা ৩০ লেসন
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLearnLanguage('en');
+                  setActiveTab('lessons');
+                }}
+                className="hover:text-slate-900 dark:hover:text-slate-200"
+              >
+                English 30 Lessons
               </button>
               <button
                 type="button"
@@ -347,6 +437,12 @@ export default function App() {
             </div>
           </div>
         </footer>
+
+        <AuthModal
+          isOpen={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          onSuccess={(msg) => setStatusNotice(msg)}
+        />
       </div>
     </ErrorBoundary>
   );

@@ -16,11 +16,14 @@ export interface PassageItem {
 export interface LessonItem {
   id: string;
   language: SessionLanguage;
+  tier: number;
   level: string;
   order: number;
   title: string;
   description: string;
   focusKeys: string[];
+  targetWpm: number;
+  targetAccuracy: number;
   text: string;
 }
 

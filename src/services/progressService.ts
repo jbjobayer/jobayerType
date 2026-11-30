@@ -112,6 +112,12 @@ export function saveLocalProfile(profile: Partial<UserProfile>): void {
   }
 }
 
+export function isCloudSyncEligible(user: User | null): boolean {
+  if (!user) return false;
+  if (user.emailVerified) return true;
+  return user.providerData.some((p) => p.providerId === 'phone');
+}
+
 export async function ensureUserProfile(user: User): Promise<UserProfile> {
   const userId = sanitizeId(user.uid);
   const path = `users/${userId}`;
@@ -132,7 +138,9 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
 
     const initialProfile = {
       uid: userId,
-      displayName: sanitizeDisplayName(user.displayName || user.email?.split('@')[0]),
+      displayName: sanitizeDisplayName(
+        user.displayName || user.email?.split('@')[0] || user.phoneNumber
+      ),
       dailyGoalMinutes: clamp(localPref.dailyGoalMinutes, 1, 180),
       preferredInputMode: localPref.preferredInputMode,
       createdAt: serverTimestamp(),

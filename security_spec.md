@@ -1,7 +1,7 @@
 # Security Specification: Bornogoti Typing Studio
 
 ## 1. Data Invariants
-1. A `UserProfile` document at `/users/{userId}` can only be read, created, or updated by the verified authenticated user whose `request.auth.uid == userId`. Listing `/users` is strictly denied.
+1. A `UserProfile` document at `/users/{userId}` can only be read, created, or updated by the authenticated user (verified email or verified phone OTP) whose `request.auth.uid == userId`. Listing `/users` is strictly denied.
 2. A `TypingSession` document at `/users/{userId}/sessions/{sessionId}` cannot exist without a valid parent `UserProfile` document at `/users/{userId}`, and `userId` in the document body must equal both the path `{userId}` and `request.auth.uid`.
 3. `TypingSession` documents are immutable once created (`allow update: if false`), preventing retroactive tampering with recorded WPM or accuracy history.
 4. All `createdAt` and `updatedAt` timestamps must match `request.time` (server timestamps).

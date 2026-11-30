@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
+  Flame,
   Gauge,
   Keyboard,
   Moon,
@@ -14,9 +15,11 @@ import {
   RefreshCw,
   RotateCcw,
   Sun,
+  Target,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { BANGLA_LESSONS_30, ENGLISH_LESSONS_30 } from '../data/lessons';
 import { BANGLA_PASSAGES, ENGLISH_PASSAGES } from '../data/passages';
 import {
   DurationOption,
@@ -27,12 +30,14 @@ import {
   PracticeMode,
   SessionLanguage,
   TypingEvaluation,
+  TypingSessionRecord,
 } from '../types/typing';
 import { transliteratePhoneticWord } from '../utils/banglaPhonetic';
 import { playKeySound } from '../utils/soundEffects';
 import {
   evaluateTyping,
   formatClock,
+  getTodayDateKey,
   normalizeSpaces,
   splitGraphemes,
   toBanglaDigits,
@@ -41,6 +46,7 @@ import { VisualKeyboard } from './VisualKeyboard';
 
 interface TypingArenaProps {
   activeLesson: LessonItem | null;
+  onSelectLesson: (lesson: LessonItem) => void;
   onClearLesson: () => void;
   preferredInputMode: InputMode;
   onChangeInputMode: (mode: InputMode) => void;
@@ -49,6 +55,8 @@ interface TypingArenaProps {
   isSignedIn: boolean;
   onPromptSignIn: () => void;
   onGoToProgress: () => void;
+  sessions: TypingSessionRecord[];
+  dailyGoalMinutes: number;
   onSessionComplete: (payload: {
     language: SessionLanguage;
     mode: PracticeMode;
@@ -67,6 +75,7 @@ const DURATION_OPTIONS: Array<{ seconds: DurationOption; label: string }> = [
 
 export const TypingArena: React.FC<TypingArenaProps> = ({
   activeLesson,
+  onSelectLesson,
   onClearLesson,
   preferredInputMode,
   onChangeInputMode,
@@ -75,6 +84,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   isSignedIn,
   onPromptSignIn,
   onGoToProgress,
+  sessions,
+  dailyGoalMinutes,
   onSessionComplete,
 }) => {
   const [languageMode, setLanguageMode] = useState<LanguageMode>('bn');
@@ -83,13 +94,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [passageIdxBn, setPassageIdxBn] = useState(0);
   const [passageIdxEn, setPassageIdxEn] = useState(0);
 
-  // Custom text state
   const [isCustomMode, setIsCustomMode] = useState(false);
   const [customDraft, setCustomDraft] = useState('');
   const [customActiveText, setCustomActiveText] = useState('');
   const [showCustomModal, setShowCustomModal] = useState(false);
 
-  // Typing runtime state
   const [typedText, setTypedText] = useState('');
   const [phoneticBuffer, setPhoneticBuffer] = useState('');
   const [status, setStatus] = useState<'idle' | 'running' | 'paused' | 'finished'>('idle');
@@ -104,6 +113,28 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const activeWordRef = useRef<HTMLSpanElement | null>(null);
   const promptBoxRef = useRef<HTMLDivElement | null>(null);
   const finishingRef = useRef(false);
+
+  // Quick daily overview for attractive hero summary strip
+  const quickStats = useMemo(() => {
+    const todayKey = getTodayDateKey();
+    const todaySecs = sessions
+      .filter((s) => s.dateKey === todayKey)
+      .reduce((sum, s) => sum + s.durationSeconds, 0);
+    const todayMin = Number((todaySecs / 60).toFixed(1));
+    const bestWpm = sessions.length > 0 ? Math.max(...sessions.map((s) => s.wpm)) : 0;
+
+    const uniqueDates = new Set(sessions.map((s) => s.dateKey).filter(Boolean));
+    let streak = 0;
+    const cursor = new Date();
+    if (!uniqueDates.has(getTodayDateKey(cursor))) {
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    while (uniqueDates.has(getTodayDateKey(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return { todayMin, bestWpm, streak };
+  }, [sessions]);
 
   const activeSessionLanguage: SessionLanguage = useMemo(() => {
     if (activeLesson) return activeLesson.language;
@@ -132,6 +163,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     [targetText]
   );
 
+  const nextLessonItem: LessonItem | null = useMemo(() => {
+    if (!activeLesson) return null;
+    const list = activeLesson.language === 'bn' ? BANGLA_LESSONS_30 : ENGLISH_LESSONS_30;
+    return list.find((l) => l.order === activeLesson.order + 1) ?? null;
+  }, [activeLesson]);
+
   const elapsedSeconds = useMemo(() => {
     if (status === 'idle') return 0;
     if (status === 'finished') return Math.max(1, lastElapsed);
@@ -143,14 +180,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     [targetText, typedText, elapsedSeconds]
   );
 
-  // Sync timer when duration changes while idle
   useEffect(() => {
     if (status === 'idle') {
       setTimeLeft(duration);
     }
   }, [duration, status]);
 
-  // Reset typing session cleanly
   const resetSession = useCallback(
     (newTime?: number) => {
       finishingRef.current = false;
@@ -167,7 +202,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     [duration]
   );
 
-  // Reset whenever activeLesson changes
   useEffect(() => {
     if (activeLesson) {
       setIsCustomMode(false);
@@ -181,7 +215,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       finishingRef.current = true;
 
       let finalTyped = explicitTyped ?? typedText;
-      // Commit pending phonetic word if any
       if (
         activeSessionLanguage === 'bn' &&
         preferredInputMode === 'phonetic' &&
@@ -232,7 +265,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     ]
   );
 
-  // Countdown tick
   useEffect(() => {
     if (status !== 'running') return;
     const id = window.setInterval(() => {
@@ -247,14 +279,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     return () => window.clearInterval(id);
   }, [status]);
 
-  // Trigger completion when timer hits 0
   useEffect(() => {
     if (status === 'running' && timeLeft === 0) {
       finishTest();
     }
   }, [status, timeLeft, finishTest]);
 
-  // Auto-scroll active word into view inside prompt container
   useEffect(() => {
     if (activeWordRef.current && promptBoxRef.current) {
       const wordEl = activeWordRef.current;
@@ -268,7 +298,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     }
   }, [typedText]);
 
-  // Parse typed tokens for rendering word highlights
   const { completedCount, typedTokens, activeToken } = useMemo(() => {
     const endsWithSpace = /\s$/.test(typedText);
     const tokens = typedText.trimStart().split(/\s+/).filter(Boolean);
@@ -277,7 +306,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     return { completedCount: completed, typedTokens: tokens, activeToken: active };
   }, [typedText]);
 
-  // Next character hint for VisualKeyboard
+  const passageProgressPct = useMemo(() => {
+    if (targetWords.length === 0) return 0;
+    return Math.min(100, Math.round((completedCount / targetWords.length) * 100));
+  }, [completedCount, targetWords.length]);
+
   const nextHighlightChar = useMemo(() => {
     const targetWord = targetWords[completedCount];
     if (!targetWord) return '';
@@ -295,17 +328,14 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       setStatus('running');
     }
 
-    // Phonetic Bangla live handler when enabled
     if (
       activeSessionLanguage === 'bn' &&
       preferredInputMode === 'phonetic' &&
       !isComposingRef.current
     ) {
       const prevFull = `${typedText}${phoneticBuffer}`;
-      // Detect insertion or deletion relative to combined string
       if (rawVal.length >= prevFull.length && rawVal.startsWith(typedText)) {
         const tail = rawVal.slice(typedText.length);
-        // Check if user pressed space or newline to commit phonetic buffer
         if (/[\s\n]$/.test(tail)) {
           const wordToConvert = tail.slice(0, -1);
           const sep = tail.slice(-1);
@@ -315,20 +345,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           setPhoneticBuffer('');
           if (soundEnabled) playKeySound('click');
 
-          // Check if user completed entire passage
           const nextTokens = nextTyped.trimStart().split(/\s+/).filter(Boolean);
           if (nextTokens.length >= targetWords.length && /\s$/.test(nextTyped)) {
             finishTest(nextTyped);
           }
           return;
         }
-        // Still typing inside the phonetic word buffer
         setPhoneticBuffer(tail);
         if (soundEnabled) playKeySound('click');
         return;
       }
 
-      // Handle backspace/edit across committed text
       if (rawVal.length < typedText.length) {
         setTypedText(rawVal);
         setPhoneticBuffer('');
@@ -340,13 +367,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       }
     }
 
-    // Standard direct input (System Bangla IME / English)
     setTypedText(rawVal);
     if (soundEnabled && rawVal.length > typedText.length) {
       playKeySound('click');
     }
 
-    // Auto-complete when user finishes typing the last word cleanly
     if (!isComposingRef.current) {
       const endsWithSpace = /\s$/.test(rawVal);
       const tokens = rawVal.trimStart().split(/\s+/).filter(Boolean);
@@ -397,65 +422,104 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const errorBadgeInfo = useMemo(() => {
     const rate = status === 'finished' && finalEval ? finalEval.errorRate : liveEvaluation.errorRate;
     if (rate <= 2) {
-      return {
-        label: 'নিখুঁত',
-        cls: 'text-emerald-700 dark:text-emerald-400',
-      };
+      return { label: 'নিখুঁত', cls: 'text-emerald-700 dark:text-emerald-400' };
     }
     if (rate <= 6) {
-      return {
-        label: 'স্বাভাবিক',
-        cls: 'text-amber-700 dark:text-amber-400',
-      };
+      return { label: 'স্বাভাবিক', cls: 'text-amber-700 dark:text-amber-400' };
     }
-    return {
-      label: 'সতর্কতা',
-      cls: 'text-red-700 dark:text-red-400',
-    };
+    return { label: 'সতর্কতা', cls: 'text-red-700 dark:text-red-400' };
   }, [status, finalEval, liveEvaluation.errorRate]);
 
   const displayedEval = status === 'finished' && finalEval ? finalEval : liveEvaluation;
 
   return (
     <section className="space-y-5">
-      {/* Page Lead & Context */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+      {/* Attractive Compact Hero & Daily Momentum Strip */}
+      <div className="bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm">
+        <div className="space-y-1.5 max-w-2xl">
+          <p className="text-xs font-medium text-blue-200">
+            {activeLesson
+              ? `${activeLesson.language === 'bn' ? 'বাংলা কোর্স' : 'English Course'} · লেসন ${String(activeLesson.order).padStart(2, '0')}/৩০`
+              : 'প্রতিদিনের বাংলা ও ইংরেজি টাইপিং অনুশীলন'}
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance">
             {activeLesson
               ? activeLesson.title
               : isCustomMode
                 ? 'নিজের লেখা দিয়ে টাইপিং অনুশীলন'
-                : 'বাংলা ও ইংরেজি টাইপিং গতি পরীক্ষা'}
+                : 'নির্ভুলতা দিয়ে শুরু করুন, প্রতিদিন গতি বাড়ান'}
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+          <p className="text-sm text-blue-100/85">
             {activeLesson
-              ? `${activeLesson.level} · ${activeLesson.description}`
+              ? `${activeLesson.level} · লক্ষ্য: ${activeLesson.targetWpm} WPM এবং ${activeLesson.targetAccuracy}% সঠিকতা`
               : languageMode === 'bn-en'
-                ? 'লগইন ছাড়াই অনুশীলন করুন। বাংলা ধাপ শেষ হলে ইংরেজি শুরু হবে।'
-                : '১, ২, ৫ বা ১০ মিনিটের সময় বেছে নিয়ে প্রতিদিনের অনুশীলন শুরু করুন।'}
+                ? 'লগইন ছাড়াই টেস্ট দিন। বাংলা শেষ হলে ইংরেজি শুরু হবে।'
+                : '১, ২, ৫ বা ১০ মিনিট নির্বাচন করে এখনই টাইপ শুরু করুন।'}
           </p>
         </div>
 
-        {activeLesson && (
+        {/* Daily Momentum Readout */}
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
-            onClick={() => {
-              onClearLesson();
-              resetSession(duration);
-            }}
-            className="self-start sm:self-auto px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            onClick={onGoToProgress}
+            className="bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-4 py-2.5 text-left transition-colors"
           >
-            স্বাভাবিক টেস্টে ফিরে যান
+            <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
+              <Flame className="w-3.5 h-3.5 text-amber-300" />
+              <span>ধারাবাহিকতা</span>
+            </div>
+            <p className="text-lg font-bold font-mono-tabular mt-0.5">
+              {quickStats.streak} দিন
+            </p>
           </button>
-        )}
+
+          <button
+            type="button"
+            onClick={onGoToProgress}
+            className="bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-4 py-2.5 text-left transition-colors"
+          >
+            <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
+              <Target className="w-3.5 h-3.5 text-emerald-300" />
+              <span>আজকের চর্চা</span>
+            </div>
+            <p className="text-lg font-bold font-mono-tabular mt-0.5">
+              {quickStats.todayMin}/{dailyGoalMinutes} মি.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={onGoToProgress}
+            className="bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl px-4 py-2.5 text-left transition-colors"
+          >
+            <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
+              <Award className="w-3.5 h-3.5 text-sky-300" />
+              <span>সেরা গতি</span>
+            </div>
+            <p className="text-lg font-bold font-mono-tabular mt-0.5">
+              {quickStats.bestWpm} WPM
+            </p>
+          </button>
+
+          {activeLesson && (
+            <button
+              type="button"
+              onClick={() => {
+                onClearLesson();
+                resetSession(duration);
+              }}
+              className="px-3.5 py-2.5 text-xs font-semibold text-slate-900 bg-white hover:bg-blue-50 rounded-xl transition-colors whitespace-nowrap"
+            >
+              ফ্রি টেস্টে ফিরুন
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Workspace Control Toolbar */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-        {/* Left: Language & Duration Controls */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Language selector (hidden when inside a specific guided lesson) */}
           {!activeLesson && (
             <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
               {(
@@ -524,7 +588,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           )}
         </div>
 
-        {/* Right: Bangla Input Method, Keyboard Helper, Sound, Theme */}
         <div className="flex flex-wrap items-center gap-2">
           {activeSessionLanguage === 'bn' && (
             <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
@@ -534,7 +597,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   onChangeInputMode('system');
                   setPhoneticBuffer('');
                 }}
-                title="আপনার ডিভাইসের Avro, Bijoy বা Gboard দিয়ে সরাসরি লিখুন"
                 className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   preferredInputMode === 'system'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
@@ -549,7 +611,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   onChangeInputMode('phonetic');
                   setPhoneticBuffer('');
                 }}
-                title="ইংরেজি অক্ষরে টাইপ করলে স্বয়ংক্রিয়ভাবে বাংলায় রূপান্তর হবে (যেমন: bangla -> বাংলা)"
                 className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   preferredInputMode === 'phonetic'
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
@@ -565,7 +626,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             type="button"
             onClick={() => setShowKeyboard((v) => !v)}
             aria-pressed={showKeyboard}
-            title="ভিজ্যুয়াল কীবোর্ড দেখান/লুকান"
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
               showKeyboard
                 ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
@@ -580,7 +640,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             type="button"
             onClick={() => setSoundEnabled((v) => !v)}
             aria-pressed={soundEnabled}
-            title={soundEnabled ? 'শব্দ বন্ধ করুন' : 'কী-স্ট্রোক শব্দ চালু করুন'}
+            title={soundEnabled ? 'শব্দ বন্ধ করুন' : 'শব্দ চালু করুন'}
             className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -597,7 +657,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
       </div>
 
-      {/* Optional Custom Text Drawer */}
+      {/* Custom Text Drawer */}
       {showCustomModal && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -632,7 +692,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
       )}
 
-      {/* Live Metrics Strip (4 clean tabular figures) */}
+      {/* Live Metrics Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
           <div>
@@ -706,15 +766,22 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               </div>
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-                  {activeSessionLanguage === 'bn'
-                    ? 'বাংলা টাইপিং পরীক্ষার ফলাফল'
-                    : 'English Typing Test Result'}
+                  {activeLesson
+                    ? `লেসন ${String(activeLesson.order).padStart(2, '0')} ফলাফল: ${
+                        finalEval.netWpm >= activeLesson.targetWpm &&
+                        finalEval.accuracy >= activeLesson.targetAccuracy
+                          ? 'লক্ষ্য অর্জিত!'
+                          : 'সম্পন্ন হয়েছে'
+                      }`
+                    : activeSessionLanguage === 'bn'
+                      ? 'বাংলা টাইপিং পরীক্ষার ফলাফল'
+                      : 'English Typing Test Result'}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   সময়: {toBanglaDigits(lastElapsed)} সেকেন্ড ·{' '}
                   {isSignedIn
-                    ? 'আপনার ক্লাউড প্রগ্রেসে সংরক্ষিত হয়েছে'
-                    : 'ব্রাউজারে সংরক্ষিত · স্থায়ীভাবে সেভ করতে সাইন-ইন করুন'}
+                    ? 'ক্লাউড প্রগ্রেসে সংরক্ষিত'
+                    : 'ব্রাউজারে সংরক্ষিত · স্থায়ীভাবে সেভ করতে প্রবেশ করুন'}
                 </p>
               </div>
             </div>
@@ -725,12 +792,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 onClick={onPromptSignIn}
                 className="self-start sm:self-auto px-3.5 py-2 text-xs font-semibold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-lg transition-colors whitespace-nowrap"
               >
-                গুগল দিয়ে প্রগ্রেস সেভ করুন
+                লগইন করে প্রগ্রেস সেভ করুন
               </button>
             )}
           </div>
 
-          {/* Primary Metrics Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
               <p className="text-xs text-slate-500 dark:text-slate-400">নিট গতি (Net WPM)</p>
@@ -781,7 +847,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </div>
           </div>
 
-          {/* Mistyped Words Review */}
           <div className="space-y-2.5">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               ভুল হওয়া শব্দগুলোর বিশ্লেষণ
@@ -816,7 +881,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             )}
           </div>
 
-          {/* Action Buttons */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <button
@@ -825,8 +889,21 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 rounded-lg transition-colors"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>আবার পরীক্ষা দিন</span>
+                <span>আবার অনুশীলন করুন</span>
               </button>
+
+              {activeLesson && nextLessonItem && (
+                <button
+                  type="button"
+                  onClick={() => onSelectLesson(nextLessonItem)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors"
+                >
+                  <span>
+                    পরবর্তী লেসন ({String(nextLessonItem.order).padStart(2, '0')}/৩০)
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
 
               {!activeLesson && !isCustomMode && (
                 <button
@@ -861,9 +938,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           </div>
         </div>
       ) : (
-        /* Active Two-Panel Typing Stage */
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          {/* Prompt Metadata Bar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs">
+          {/* Thin passage completion indicator */}
+          <div className="h-1 bg-slate-100 dark:bg-slate-800 w-full">
+            <div
+              className="h-full bg-blue-700 dark:bg-blue-500 transition-all duration-150"
+              style={{ width: `${passageProgressPct}%` }}
+            />
+          </div>
+
           <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
             <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -872,7 +955,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               <span aria-hidden="true">·</span>
               <span>
                 {activeLesson
-                  ? activeLesson.level
+                  ? `${activeLesson.level} · লেসন ${String(activeLesson.order).padStart(2, '0')}`
                   : isCustomMode
                     ? 'কাস্টম অনুচ্ছেদ'
                     : `${currentPassage.category} · ${currentPassage.title}`}
@@ -1011,7 +1094,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </p>
           </div>
 
-          {/* Phonetic Helper Preview Strip (Only when Bangla + Phonetic mode is active) */}
           {activeSessionLanguage === 'bn' && preferredInputMode === 'phonetic' && (
             <div className="px-5 py-2 bg-blue-50/70 dark:bg-blue-950/30 border-b border-blue-100 dark:border-blue-900/60 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-blue-900 dark:text-blue-200">
@@ -1027,7 +1109,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </div>
           )}
 
-          {/* Typing Input Area */}
           <div className="relative p-5 sm:p-6 bg-white dark:bg-slate-950/40">
             {status === 'paused' && (
               <div className="absolute inset-0 z-10 bg-white/90 dark:bg-slate-950/90 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3">
@@ -1077,7 +1158,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
       )}
 
-      {/* Optional Live Visual Keyboard */}
       {showKeyboard && (
         <VisualKeyboard
           language={activeSessionLanguage}

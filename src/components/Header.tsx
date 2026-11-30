@@ -1,20 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
-import { LogIn, LogOut, Menu, X } from 'lucide-react';
-import { NavTab } from '../types/typing';
+import {
+  BookOpen,
+  ChevronRight,
+  GraduationCap,
+  LogIn,
+  LogOut,
+  MoreVertical,
+} from 'lucide-react';
+import { NavTab, SessionLanguage } from '../types/typing';
 
 interface HeaderProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  onSelectLearnLanguage: (lang: SessionLanguage) => void;
+  learnLanguage: SessionLanguage;
   user: User | null;
   authLoading: boolean;
-  onSignIn: () => void;
+  onOpenAuthModal: () => void;
   onSignOut: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
   { id: 'practice', label: 'টাইপিং টেস্ট' },
-  { id: 'lessons', label: 'পাঠ অনুশীলন' },
   { id: 'progress', label: 'আমার প্রগ্রেস' },
   { id: 'keyboard', label: 'কীবোর্ড গাইড' },
 ];
@@ -22,30 +30,50 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string }> = [
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onSelectTab,
+  onSelectLearnLanguage,
+  learnLanguage,
   user,
   authLoading,
-  onSignIn,
+  onOpenAuthModal,
   onSignOut,
 }) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [dotsOpen, setDotsOpen] = useState(false);
+  const [learnSubOpen, setLearnSubOpen] = useState(true);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setDotsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const handleChooseLearn = (lang: SessionLanguage) => {
+    onSelectLearnLanguage(lang);
+    onSelectTab('lessons');
+    setDotsOpen(false);
+  };
 
   const handleNavClick = (tab: NavTab) => {
     onSelectTab(tab);
-    setMobileMenuOpen(false);
+    setDotsOpen(false);
   };
 
   return (
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-line Brand Wordmark */}
+        {/* Zone 1: Brand Wordmark */}
         <button
           type="button"
           onClick={() => handleNavClick('practice')}
           className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md"
         >
           <svg
-            width="28"
-            height="28"
+            width="30"
+            height="30"
             viewBox="0 0 28 28"
             fill="none"
             aria-hidden="true"
@@ -95,16 +123,31 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('lessons')}
+            className={`relative py-5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-sm ${
+              activeTab === 'lessons'
+                ? 'text-blue-800 dark:text-blue-400 font-semibold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            টাইপ শিখুন
+            {activeTab === 'lessons' && (
+              <span className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-700 dark:bg-blue-400" />
+            )}
+          </button>
         </nav>
 
-        {/* Zone 3: 1 Primary Action */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Primary Action + 3-Dot Menu (⋮) */}
+        <div className="flex items-center gap-2 shrink-0" ref={menuRef}>
           {authLoading ? (
             <div className="h-9 w-28 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
           ) : user ? (
-            <div className="flex items-center gap-2.5">
-              <span className="hidden sm:inline-block text-sm font-medium text-slate-700 dark:text-slate-200 max-w-[130px] truncate">
-                {user.displayName || 'শিক্ষার্থী'}
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:inline-block text-sm font-medium text-slate-700 dark:text-slate-200 max-w-[140px] truncate">
+                {user.displayName || user.email?.split('@')[0] || user.phoneNumber || 'শিক্ষার্থী'}
               </span>
               <button
                 type="button"
@@ -119,7 +162,7 @@ export const Header: React.FC<HeaderProps> = ({
           ) : (
             <button
               type="button"
-              onClick={onSignIn}
+              onClick={onOpenAuthModal}
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-600"
             >
               <LogIn className="w-4 h-4" />
@@ -127,42 +170,116 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Mobile menu button */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-label="মেনু খুলুন"
-            className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
-      </div>
+          {/* 3-Dot Menu Button containing "টাইপ শিখুন -> বাংলা / ইংরেজি" */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setDotsOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={dotsOpen}
+              aria-label="মেনু (টাইপ শিখুন ও নেভিগেশন)"
+              title="টাইপ শিখুন ও মেনু"
+              className={`p-2 rounded-lg border transition-colors ${
+                dotsOpen || activeTab === 'lessons'
+                  ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <MoreVertical className="w-5 h-5" />
+            </button>
 
-      {/* Mobile Nav Drawer */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2">
-          <div className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleNavClick(item.id)}
-                  className={`text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                    isActive
-                      ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-semibold'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
+            {dotsOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden z-50"
+              >
+                {/* Featured "টাইপ শিখুন" accordion inside 3-dot menu */}
+                <div className="p-2 border-b border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setLearnSubOpen((v) => !v)}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      <GraduationCap className="w-4 h-4 text-blue-700 dark:text-blue-400" />
+                      <span>টাইপ শিখুন (০ → অ্যাডভান্সড)</span>
+                    </span>
+                    <ChevronRight
+                      className={`w-4 h-4 text-slate-400 transition-transform duration-150 ${
+                        learnSubOpen ? 'rotate-90' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {learnSubOpen && (
+                    <div className="mt-1 pl-3 pr-1 space-y-1">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleChooseLearn('bn')}
+                        className={`w-full text-left px-3 py-2.5 rounded-lg text-xs transition-colors flex items-center justify-between ${
+                          activeTab === 'lessons' && learnLanguage === 'bn'
+                            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-semibold'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <div>
+                          <p className="font-semibold text-sm">বাংলা টাইপিং শিখুন</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            ৩০টি প্রফেশনাল লেসন · ০ থেকে অ্যাডভান্সড
+                          </p>
+                        </div>
+                        <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleChooseLearn('en')}
+                        className={`w-full text-left px-3 py-2.5 rounded-lg text-xs transition-colors flex items-center justify-between ${
+                          activeTab === 'lessons' && learnLanguage === 'en'
+                            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-semibold'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <div>
+                          <p className="font-semibold text-sm">ইংরেজি টাইপিং শিখুন</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            30 Professional Lessons · 0 to Advanced
+                          </p>
+                        </div>
+                        <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Quick Navigation Links inside 3-dot menu (especially helpful on mobile) */}
+                <div className="p-2 space-y-0.5">
+                  {NAV_ITEMS.map((item) => {
+                    const isActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick(item.id)}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+                          isActive
+                            ? 'bg-slate-100 dark:bg-slate-800 text-blue-800 dark:text-blue-400 font-semibold'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
-      )}
+      </div>
     </header>
   );
 };
