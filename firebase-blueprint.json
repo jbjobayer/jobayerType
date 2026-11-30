@@ -27,6 +27,10 @@
           "enum": ["system", "phonetic"],
           "description": "Preferred Bangla input mode."
         },
+        "lessonTargetWpm": {
+          "type": "number",
+          "description": "Learner-chosen target WPM to unlock next lesson (0 for auto 20-35, or 5 to 150)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

@@ -3,39 +3,29 @@ import { ArrowRight, CheckCircle2, GraduationCap, Lock, Target } from 'lucide-re
 import { BANGLA_LESSONS_30, ENGLISH_LESSONS_30 } from '../data/lessons';
 import { LessonItem, SessionLanguage, TypingSessionRecord } from '../types/typing';
 import { toBanglaDigits } from '../utils/typingMetrics';
+import { TargetSpeedBar } from './TargetSpeedBar';
 
 interface LessonsViewProps {
   sessions: TypingSessionRecord[];
   selectedLanguage: SessionLanguage;
   onChangeLanguage: (lang: SessionLanguage) => void;
   onStartLesson: (lesson: LessonItem) => void;
+  lessonTargetWpm: number;
+  onUpdateLessonTargetWpm: (wpm: number) => void;
 }
-
-const BN_TIERS = [
-  { tier: 0, label: 'সব ধাপ (৩০)' },
-  { tier: 1, label: '১. অক্ষর (২০ WPM)' },
-  { tier: 2, label: '২. কার-চিহ্ন (২০ WPM)' },
-  { tier: 3, label: '৩. যুক্তবর্ণ (২৫ WPM)' },
-  { tier: 4, label: '৪. শব্দ (৩০ WPM)' },
-  { tier: 5, label: '৫. বাক্য (৩৫ WPM)' },
-];
-
-const EN_TIERS = [
-  { tier: 0, label: 'All Steps (30)' },
-  { tier: 1, label: '1. Letters (20 WPM)' },
-  { tier: 2, label: '2. Clusters (20 WPM)' },
-  { tier: 3, label: '3. Symbols (25 WPM)' },
-  { tier: 4, label: '4. Words (30 WPM)' },
-  { tier: 5, label: '5. Sentences (35 WPM)' },
-];
 
 export const LessonsView: React.FC<LessonsViewProps> = ({
   sessions,
   selectedLanguage,
   onChangeLanguage,
   onStartLesson,
+  lessonTargetWpm,
+  onUpdateLessonTargetWpm,
 }) => {
   const [tierFilter, setTierFilter] = useState<number>(0);
+
+  const getEffectiveTarget = (lesson: LessonItem) =>
+    lessonTargetWpm > 0 ? lessonTargetWpm : lesson.targetWpm;
 
   const courseLessons = useMemo(
     () => (selectedLanguage === 'bn' ? BANGLA_LESSONS_30 : ENGLISH_LESSONS_30),
@@ -67,16 +57,17 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
     return map;
   }, [sessions]);
 
-  // Sequential mastery gate: Lesson N unlocks only when Lesson N-1 passes targetWpm & targetAccuracy
+  // Sequential mastery gate: Lesson N unlocks only when Lesson N-1 passes learner's targetWpm & targetAccuracy
   const { passedSet, highestUnlockedOrder, currentActiveLesson } = useMemo(() => {
     const passed = new Set<string>();
     let highestOrder = 1;
 
     for (const lesson of courseLessons) {
       const stats = lessonStats.get(lesson.id);
+      const targetWpm = lessonTargetWpm > 0 ? lessonTargetWpm : lesson.targetWpm;
       const isPassed = Boolean(
         stats &&
-          stats.bestWpm >= lesson.targetWpm &&
+          stats.bestWpm >= targetWpm &&
           stats.bestAccuracy >= lesson.targetAccuracy
       );
       if (isPassed) {
@@ -94,7 +85,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
       highestUnlockedOrder: highestOrder,
       currentActiveLesson: active,
     };
-  }, [courseLessons, lessonStats]);
+  }, [courseLessons, lessonStats, lessonTargetWpm]);
 
   const visibleLessons = useMemo(() => {
     if (tierFilter === 0) return courseLessons;
@@ -103,10 +94,45 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
 
   const passedCount = passedSet.size;
   const completionPct = Math.round((passedCount / 30) * 100);
-  const tiers = selectedLanguage === 'bn' ? BN_TIERS : EN_TIERS;
+  const tiers = useMemo(() => {
+    const suffix = (autoWpm: string) =>
+      lessonTargetWpm > 0 ? ` (${toBanglaDigits(lessonTargetWpm)} WPM)` : ` (${autoWpm})`;
+
+    if (selectedLanguage === 'bn') {
+      return [
+        { tier: 0, label: 'সব ধাপ (৩০)' },
+        { tier: 1, label: `১. অক্ষর${suffix('২০ WPM')}` },
+        { tier: 2, label: `২. কার-চিহ্ন${suffix('২০ WPM')}` },
+        { tier: 3, label: `৩. যুক্তবর্ণ${suffix('২৫ WPM')}` },
+        { tier: 4, label: `৪. শব্দ${suffix('৩০ WPM')}` },
+        { tier: 5, label: `৫. বাক্য${suffix('৩৫ WPM')}` },
+      ];
+    }
+    const enSuffix = (autoWpm: string) =>
+      lessonTargetWpm > 0 ? ` (${lessonTargetWpm} WPM)` : ` (${autoWpm})`;
+    return [
+      { tier: 0, label: 'All Steps (30)' },
+      { tier: 1, label: `1. Letters${enSuffix('20 WPM')}` },
+      { tier: 2, label: `2. Clusters${enSuffix('20 WPM')}` },
+      { tier: 3, label: `3. Symbols${enSuffix('25 WPM')}` },
+      { tier: 4, label: `4. Words${enSuffix('30 WPM')}` },
+      { tier: 5, label: `5. Sentences${enSuffix('35 WPM')}` },
+    ];
+  }, [selectedLanguage, lessonTargetWpm]);
+
+  const currentLessonEffectiveTarget = getEffectiveTarget(currentActiveLesson);
 
   return (
     <section className="space-y-6">
+      {/* Top Target Speed Control (Visible right at the top for learner customization) */}
+      <TargetSpeedBar
+        lessonTargetWpm={lessonTargetWpm}
+        onUpdateLessonTargetWpm={onUpdateLessonTargetWpm}
+        activeLessonDefaultWpm={currentActiveLesson.targetWpm}
+        activeLessonOrder={currentActiveLesson.order}
+        activeLessonAccuracy={currentActiveLesson.targetAccuracy}
+      />
+
       {/* Header & Language Switcher */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -124,7 +150,11 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               : 'Learn English Typing from Zero to Advanced'}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            প্রতিটি লেসনের নির্ধারিত গতি (২০, ২৫, ৩০, ৩৫ WPM) অর্জন করলে স্বয়ংক্রিয়ভাবে পরের ধাপ আনলক হবে; না হলে আবার অনুশীলন করতে হবে।
+            উপরে আপনার নির্ধারিত টার্গেট গতি (
+            {lessonTargetWpm > 0
+              ? `${toBanglaDigits(lessonTargetWpm)} WPM`
+              : 'স্বয়ংক্রিয় ২০–৩৫ WPM'}
+            ) অর্জন করলে পরের লেসন আনলক হবে; না হলে আবার অনুশীলন করতে হবে।
           </p>
         </div>
 
@@ -182,7 +212,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             <strong className="text-slate-800 dark:text-slate-200">
               লেসন {String(currentActiveLesson.order).padStart(2, '0')} — {currentActiveLesson.title}
             </strong>{' '}
-            (টার্গেট: {currentActiveLesson.targetWpm} WPM · {currentActiveLesson.targetAccuracy}% সঠিকতা)
+            (টার্গেট: {currentLessonEffectiveTarget} WPM · {currentActiveLesson.targetAccuracy}% সঠিকতা)
           </p>
         </div>
 
@@ -222,6 +252,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {visibleLessons.map((lesson) => {
           const stats = lessonStats.get(lesson.id);
+          const effectiveTarget = getEffectiveTarget(lesson);
           const isPassed = passedSet.has(lesson.id);
           const isUnlocked = lesson.order <= highestUnlockedOrder || isPassed;
           const isCurrent = lesson.order === highestUnlockedOrder && !isPassed;
@@ -275,7 +306,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono-tabular font-semibold text-blue-800 dark:text-blue-400 shrink-0">
                     <Target className="w-3 h-3" />
-                    টার্গেট: {lesson.targetWpm} WPM
+                    টার্গেট: {effectiveTarget} WPM
                   </span>
                 </div>
               </div>
@@ -286,7 +317,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     আপনার সেরা:{' '}
                     <strong
                       className={
-                        stats.bestWpm >= lesson.targetWpm
+                        stats.bestWpm >= effectiveTarget
                           ? 'text-emerald-700 dark:text-emerald-400'
                           : 'text-amber-700 dark:text-amber-400'
                       }
@@ -298,7 +329,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                 ) : (
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
                     {isUnlocked
-                      ? `লক্ষ্য: ${lesson.targetWpm} WPM · ${lesson.targetAccuracy}%`
+                      ? `লক্ষ্য: ${effectiveTarget} WPM · ${lesson.targetAccuracy}%`
                       : `লেসন ${String(lesson.order - 1).padStart(2, '0')} উত্তীর্ণ হোন`}
                   </span>
                 )}

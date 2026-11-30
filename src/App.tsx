@@ -56,6 +56,9 @@ export default function App() {
   const [preferredInputMode, setPreferredInputMode] = useState<InputMode>(
     () => loadLocalProfile().preferredInputMode
   );
+  const [lessonTargetWpm, setLessonTargetWpm] = useState<number>(
+    () => loadLocalProfile().lessonTargetWpm
+  );
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -99,6 +102,7 @@ export default function App() {
         const profile = await ensureUserProfile(currentUser);
         setDailyGoalMinutes(profile.dailyGoalMinutes);
         setPreferredInputMode(profile.preferredInputMode);
+        setLessonTargetWpm(profile.lessonTargetWpm);
 
         await syncLocalSessionsToCloud(currentUser.uid);
 
@@ -139,6 +143,7 @@ export default function App() {
         const localProf = loadLocalProfile();
         setDailyGoalMinutes(localProf.dailyGoalMinutes);
         setPreferredInputMode(localProf.preferredInputMode);
+        setLessonTargetWpm(localProf.lessonTargetWpm);
         setSessionsLoading(false);
       }
     });
@@ -203,6 +208,19 @@ export default function App() {
     if (user && isCloudSyncEligible(user)) {
       try {
         await updateUserPreferences(user.uid, { dailyGoalMinutes: minutes });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
+
+  const handleUpdateLessonTargetWpm = async (wpm: number) => {
+    const normalized = wpm === 0 ? 0 : Math.min(150, Math.max(5, Math.round(wpm)));
+    setLessonTargetWpm(normalized);
+    saveLocalProfile({ lessonTargetWpm: normalized });
+    if (user && isCloudSyncEligible(user)) {
+      try {
+        await updateUserPreferences(user.uid, { lessonTargetWpm: normalized });
       } catch (err) {
         console.error(err);
       }
@@ -360,6 +378,8 @@ export default function App() {
               activeLesson={user ? activeLesson : null}
               onSelectLesson={handleStartLesson}
               onClearLesson={() => setActiveLesson(null)}
+              lessonTargetWpm={lessonTargetWpm}
+              onUpdateLessonTargetWpm={handleUpdateLessonTargetWpm}
               preferredInputMode={preferredInputMode}
               onChangeInputMode={handleChangeInputMode}
               darkMode={darkMode}
@@ -379,6 +399,8 @@ export default function App() {
               selectedLanguage={learnLanguage}
               onChangeLanguage={setLearnLanguage}
               onStartLesson={handleStartLesson}
+              lessonTargetWpm={lessonTargetWpm}
+              onUpdateLessonTargetWpm={handleUpdateLessonTargetWpm}
             />
           )}
 

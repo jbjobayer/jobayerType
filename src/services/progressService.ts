@@ -66,6 +66,15 @@ export function saveLocalSessions(sessions: TypingSessionRecord[]): void {
   }
 }
 
+function normalizeLessonTargetWpm(raw: unknown): number {
+  if (raw === undefined || raw === null || raw === '') return 20;
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return 20;
+  const rounded = Math.round(num);
+  if (rounded === 0) return 0;
+  return clamp(rounded, 5, 150);
+}
+
 export function loadLocalProfile(): UserProfile {
   try {
     const raw = localStorage.getItem(LOCAL_PROFILE_KEY);
@@ -75,6 +84,7 @@ export function loadLocalProfile(): UserProfile {
         displayName: 'অতিথি শিক্ষার্থী',
         dailyGoalMinutes: 10,
         preferredInputMode: 'system',
+        lessonTargetWpm: 20,
       };
     }
     const parsed = JSON.parse(raw);
@@ -83,6 +93,7 @@ export function loadLocalProfile(): UserProfile {
       displayName: sanitizeDisplayName(parsed.displayName),
       dailyGoalMinutes: clamp(Number(parsed.dailyGoalMinutes) || 10, 1, 180),
       preferredInputMode: parsed.preferredInputMode === 'phonetic' ? 'phonetic' : 'system',
+      lessonTargetWpm: normalizeLessonTargetWpm(parsed.lessonTargetWpm),
     };
   } catch {
     return {
@@ -90,6 +101,7 @@ export function loadLocalProfile(): UserProfile {
       displayName: 'অতিথি শিক্ষার্থী',
       dailyGoalMinutes: 10,
       preferredInputMode: 'system',
+      lessonTargetWpm: 20,
     };
   }
 }
@@ -104,6 +116,10 @@ export function saveLocalProfile(profile: Partial<UserProfile>): void {
       (profile.preferredInputMode ?? current.preferredInputMode) === 'phonetic'
         ? 'phonetic'
         : 'system',
+    lessonTargetWpm:
+      profile.lessonTargetWpm !== undefined
+        ? normalizeLessonTargetWpm(profile.lessonTargetWpm)
+        : current.lessonTargetWpm,
   };
   try {
     localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(merged));
@@ -133,6 +149,7 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
         displayName: sanitizeDisplayName(data.displayName),
         dailyGoalMinutes: clamp(Number(data.dailyGoalMinutes) || 10, 1, 180),
         preferredInputMode: data.preferredInputMode === 'phonetic' ? 'phonetic' : 'system',
+        lessonTargetWpm: normalizeLessonTargetWpm(data.lessonTargetWpm),
       };
     }
 
@@ -143,6 +160,7 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       ),
       dailyGoalMinutes: clamp(localPref.dailyGoalMinutes, 1, 180),
       preferredInputMode: localPref.preferredInputMode,
+      lessonTargetWpm: normalizeLessonTargetWpm(localPref.lessonTargetWpm),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -153,6 +171,7 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       displayName: initialProfile.displayName,
       dailyGoalMinutes: initialProfile.dailyGoalMinutes,
       preferredInputMode: initialProfile.preferredInputMode,
+      lessonTargetWpm: initialProfile.lessonTargetWpm,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -161,7 +180,12 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
 
 export async function updateUserPreferences(
   userId: string,
-  updates: { dailyGoalMinutes?: number; preferredInputMode?: InputMode; displayName?: string }
+  updates: {
+    dailyGoalMinutes?: number;
+    preferredInputMode?: InputMode;
+    displayName?: string;
+    lessonTargetWpm?: number;
+  }
 ): Promise<void> {
   const safeUid = sanitizeId(userId);
   const path = `users/${safeUid}`;
@@ -179,6 +203,9 @@ export async function updateUserPreferences(
   }
   if (updates.displayName !== undefined) {
     payload.displayName = sanitizeDisplayName(updates.displayName);
+  }
+  if (updates.lessonTargetWpm !== undefined) {
+    payload.lessonTargetWpm = normalizeLessonTargetWpm(updates.lessonTargetWpm);
   }
 
   try {

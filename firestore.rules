@@ -49,6 +49,7 @@ service cloud.firestore {
           'displayName',
           'dailyGoalMinutes',
           'preferredInputMode',
+          'lessonTargetWpm',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -63,6 +64,7 @@ service cloud.firestore {
         data.dailyGoalMinutes <= 180 &&
         data.preferredInputMode is string &&
         data.preferredInputMode in ['system', 'phonetic'] &&
+        (!('lessonTargetWpm' in data) || (data.lessonTargetWpm is number && data.lessonTargetWpm >= 0 && data.lessonTargetWpm <= 150)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -166,7 +168,7 @@ service cloud.firestore {
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'dailyGoalMinutes', 'preferredInputMode', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'dailyGoalMinutes', 'preferredInputMode', 'lessonTargetWpm', 'updatedAt']);
       allow delete: if false;
 
       match /sessions/{sessionId} {

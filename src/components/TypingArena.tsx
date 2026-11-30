@@ -42,12 +42,15 @@ import {
   splitGraphemes,
   toBanglaDigits,
 } from '../utils/typingMetrics';
+import { TargetSpeedBar } from './TargetSpeedBar';
 import { VisualKeyboard } from './VisualKeyboard';
 
 interface TypingArenaProps {
   activeLesson: LessonItem | null;
   onSelectLesson: (lesson: LessonItem) => void;
   onClearLesson: () => void;
+  lessonTargetWpm: number;
+  onUpdateLessonTargetWpm: (wpm: number) => void;
   preferredInputMode: InputMode;
   onChangeInputMode: (mode: InputMode) => void;
   darkMode: boolean;
@@ -77,6 +80,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   activeLesson,
   onSelectLesson,
   onClearLesson,
+  lessonTargetWpm,
+  onUpdateLessonTargetWpm,
   preferredInputMode,
   onChangeInputMode,
   darkMode,
@@ -432,8 +437,25 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const displayedEval = status === 'finished' && finalEval ? finalEval : liveEvaluation;
 
+  const effectiveTargetWpm = activeLesson
+    ? lessonTargetWpm > 0
+      ? lessonTargetWpm
+      : activeLesson.targetWpm
+    : 0;
+
   return (
     <section className="space-y-5">
+      {/* Top Target Speed Bar when practicing a lesson */}
+      {activeLesson && (
+        <TargetSpeedBar
+          lessonTargetWpm={lessonTargetWpm}
+          onUpdateLessonTargetWpm={onUpdateLessonTargetWpm}
+          activeLessonDefaultWpm={activeLesson.targetWpm}
+          activeLessonOrder={activeLesson.order}
+          activeLessonAccuracy={activeLesson.targetAccuracy}
+        />
+      )}
+
       {/* Attractive Compact Hero & Daily Momentum Strip */}
       <div className="bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm">
         <div className="space-y-1.5 max-w-2xl">
@@ -451,7 +473,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           </h1>
           <p className="text-sm text-blue-100/85">
             {activeLesson
-              ? `${activeLesson.level} · লক্ষ্য: ${activeLesson.targetWpm} WPM এবং ${activeLesson.targetAccuracy}% সঠিকতা`
+              ? `${activeLesson.level} · লক্ষ্য: ${effectiveTargetWpm} WPM এবং ${activeLesson.targetAccuracy}% সঠিকতা`
               : languageMode === 'bn-en'
                 ? 'লগইন ছাড়াই টেস্ট দিন। বাংলা শেষ হলে ইংরেজি শুরু হবে।'
                 : '১, ২, ৫ বা ১০ মিনিট নির্বাচন করে এখনই টাইপ শুরু করুন।'}
@@ -733,7 +755,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 {displayedEval.netWpm}
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
-                {displayedEval.cpm} CPM
+                {activeLesson
+                  ? `টার্গেট: ${effectiveTargetWpm}`
+                  : `${displayedEval.cpm} CPM`}
               </span>
             </div>
           </div>
@@ -779,7 +803,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               <div
                 className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
                   activeLesson &&
-                  (finalEval.netWpm < activeLesson.targetWpm ||
+                  (finalEval.netWpm < effectiveTargetWpm ||
                     finalEval.accuracy < activeLesson.targetAccuracy)
                     ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400'
                     : 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-400'
@@ -790,7 +814,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
                   {activeLesson
-                    ? finalEval.netWpm >= activeLesson.targetWpm &&
+                    ? finalEval.netWpm >= effectiveTargetWpm &&
                       finalEval.accuracy >= activeLesson.targetAccuracy
                       ? `অভিনন্দন! লেসন ${String(activeLesson.order).padStart(2, '0')} উত্তীর্ণ হয়েছে`
                       : `লেসন ${String(activeLesson.order).padStart(2, '0')} — টার্গেট এখনো পূর্ণ হয়নি`
@@ -801,7 +825,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {activeLesson ? (
                     <>
-                      টার্গেট: {activeLesson.targetWpm} WPM ও {activeLesson.targetAccuracy}% সঠিকতা · আপনার ফলাফল:{' '}
+                      আপনার নির্ধারিত টার্গেট: {effectiveTargetWpm} WPM ও {activeLesson.targetAccuracy}% সঠিকতা · আপনার ফলাফল:{' '}
                       <strong>{finalEval.netWpm} WPM</strong> ({finalEval.accuracy.toFixed(1)}%)
                     </>
                   ) : (
@@ -828,13 +852,13 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           </div>
 
           {activeLesson &&
-            (finalEval.netWpm < activeLesson.targetWpm ||
+            (finalEval.netWpm < effectiveTargetWpm ||
               finalEval.accuracy < activeLesson.targetAccuracy) && (
               <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-sm text-amber-900 dark:text-amber-200">
                 পরবর্তী লেসনে যেতে এই লেসনে কমপক্ষে{' '}
-                <strong className="font-mono-tabular">{activeLesson.targetWpm} WPM</strong> গতি এবং{' '}
+                <strong className="font-mono-tabular">{effectiveTargetWpm} WPM</strong> গতি এবং{' '}
                 <strong className="font-mono-tabular">{activeLesson.targetAccuracy}%</strong> সঠিকতা
-                অর্জন করতে হবে। আরও একবার অনুশীলন করে টার্গেট পূরণ করুন!
+                অর্জন করতে হবে। আরও একবার অনুশীলন করে টার্গেট পূরণ করুন (অথবা উপরে থেকে টার্গেট গতি পরিবর্তন করতে পারেন)!
               </div>
             )}
 
@@ -926,7 +950,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             <div className="flex flex-wrap items-center gap-2.5">
               {(() => {
                 const passedCurrentRun = activeLesson
-                  ? finalEval.netWpm >= activeLesson.targetWpm &&
+                  ? finalEval.netWpm >= effectiveTargetWpm &&
                     finalEval.accuracy >= activeLesson.targetAccuracy
                   : false;
                 const passedPreviously = activeLesson
@@ -934,7 +958,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                       (s) =>
                         s.mode === 'lesson' &&
                         s.lessonId === activeLesson.id &&
-                        s.wpm >= activeLesson.targetWpm &&
+                        s.wpm >= effectiveTargetWpm &&
                         s.accuracy >= activeLesson.targetAccuracy
                     )
                   : false;

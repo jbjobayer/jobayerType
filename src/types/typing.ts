@@ -74,4 +74,5 @@ export interface UserProfile {
   displayName: string;
   dailyGoalMinutes: number;
   preferredInputMode: InputMode;
+  lessonTargetWpm: number;
 }
