@@ -56,6 +56,20 @@ export const BANGLA_PASSAGES: PassageItem[] = [
     title: 'সঠিক ভঙ্গিতে টাইপিংয়ের নিয়ম',
     category: 'স্বাস্থ্য ও কর্মদক্ষতা',
     text: 'দীর্ঘ সময় কম্পিউটারে কাজ করার সময় মেরুদণ্ড সোজা রাখা এবং কবজি আরামদায়ক অবস্থানে রাখা খুবই দরকার। স্ক্রিন থেকে চোখের দূরত্ব সঠিক থাকলে এবং প্রতি ত্রিশ মিনিট পর পর সামান্য বিরতি নিলে ক্লান্তি কমে যায়। সুস্থ শরীর ও মন নিয়ে অনুশীলন করলে কাজের মান আরও উন্নত হয়।'
+  },
+  {
+    id: 'bn-office-numbers-1',
+    language: 'bn',
+    title: 'দাপ্তরিক প্রতিবেদন ও সংখ্যা চর্চা',
+    category: 'অফিস ও সংখ্যা',
+    text: '২০২৬ সালের ১লা জানুয়ারি থেকে ৩০শে জুন পর্যন্ত মোট ১২৫টি প্রকল্পের মূল্যায়ন সম্পন্ন হয়েছে। প্রথম ধাপে ৪৫% এবং দ্বিতীয় ধাপে ৩৮.৫% বরাদ্দ অনুমোদন করা হয়েছে। প্রতিটি দপ্তরকে আগামী ১৫ কার্যদিবসের মধ্যে ৫০০ শব্দের সংক্ষিপ্ত প্রতিবেদন জমা দেওয়ার অনুরোধ করা হলো।'
+  },
+  {
+    id: 'bn-news-formal-1',
+    language: 'bn',
+    title: 'সংবাদ ও প্রমিত বানান অনুশীলন',
+    category: 'সংবাদ ও সম্পাদনা',
+    text: 'আজ সকালে রাজধানীর কেন্দ্রীয় মিলনায়তনে জাতীয় তথ্যপ্রযুক্তি ও দক্ষতা উন্নয়ন সম্মেলন অনুষ্ঠিত হয়েছে। বক্তারা বলেন, সরকারি ও বেসরকারি খাতে দ্রুতগতির সেবা নিশ্চিত করতে কর্মীদের বাংলা ও ইংরেজি টাইপিং দক্ষতা বাড়ানো অপরিহার্য। নির্ভুল বানান ও যতিচিহ্নের সঠিক ব্যবহার পেশাদার লেখার মূল ভিত্তি।'
   }
 ];
 
@@ -108,5 +122,19 @@ export const ENGLISH_PASSAGES: PassageItem[] = [
     title: 'Posture and Finger Placement',
     category: 'Ergonomics',
     text: 'Resting your index fingers gently on the tactile bumps of F and J anchors both hands without looking down. Keep your wrists floating neutrally above the desk, strike each key with a light touch, and let your eyes stay fixed on the upcoming words.'
+  },
+  {
+    id: 'en-numbers-1',
+    language: 'en',
+    title: 'Business Reports & Numbers Drill',
+    category: 'Numbers & Symbols',
+    text: 'In Q3 2026, revenue grew by 24.8% across 14 regional hubs, reaching $48,950 in monthly recurring volume. Team #7 processed 1,025 tickets with a 99.2% resolution rate; please verify items #104, #218, and #390 before 5:30 PM on Friday.'
+  },
+  {
+    id: 'en-coding-1',
+    language: 'en',
+    title: 'Developer Syntax & Punctuation',
+    category: 'Coding & Syntax',
+    text: 'const fetchProfile = async (userId: string) => { if (!userId) return null; const res = await fetch(`/api/users/${userId}`); return res.ok ? await res.json() : []; };'
   }
 ];

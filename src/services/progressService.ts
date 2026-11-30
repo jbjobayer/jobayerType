@@ -66,6 +66,12 @@ export function saveLocalSessions(sessions: TypingSessionRecord[]): void {
   }
 }
 
+function normalizeInputMode(raw: unknown): InputMode {
+  if (raw === 'phonetic') return 'phonetic';
+  if (raw === 'bijoy') return 'bijoy';
+  return 'system';
+}
+
 function normalizeLessonTargetWpm(raw: unknown): number {
   if (raw === undefined || raw === null || raw === '') return 20;
   const num = Number(raw);
@@ -92,7 +98,7 @@ export function loadLocalProfile(): UserProfile {
       uid: 'guest',
       displayName: sanitizeDisplayName(parsed.displayName),
       dailyGoalMinutes: clamp(Number(parsed.dailyGoalMinutes) || 10, 1, 180),
-      preferredInputMode: parsed.preferredInputMode === 'phonetic' ? 'phonetic' : 'system',
+      preferredInputMode: normalizeInputMode(parsed.preferredInputMode),
       lessonTargetWpm: normalizeLessonTargetWpm(parsed.lessonTargetWpm),
     };
   } catch {
@@ -112,10 +118,9 @@ export function saveLocalProfile(profile: Partial<UserProfile>): void {
     ...current,
     ...profile,
     dailyGoalMinutes: clamp(Number(profile.dailyGoalMinutes ?? current.dailyGoalMinutes), 1, 180),
-    preferredInputMode:
-      (profile.preferredInputMode ?? current.preferredInputMode) === 'phonetic'
-        ? 'phonetic'
-        : 'system',
+    preferredInputMode: normalizeInputMode(
+      profile.preferredInputMode ?? current.preferredInputMode
+    ),
     lessonTargetWpm:
       profile.lessonTargetWpm !== undefined
         ? normalizeLessonTargetWpm(profile.lessonTargetWpm)
@@ -148,7 +153,7 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
         uid: userId,
         displayName: sanitizeDisplayName(data.displayName),
         dailyGoalMinutes: clamp(Number(data.dailyGoalMinutes) || 10, 1, 180),
-        preferredInputMode: data.preferredInputMode === 'phonetic' ? 'phonetic' : 'system',
+        preferredInputMode: normalizeInputMode(data.preferredInputMode),
         lessonTargetWpm: normalizeLessonTargetWpm(data.lessonTargetWpm),
       };
     }
@@ -199,7 +204,7 @@ export async function updateUserPreferences(
     payload.dailyGoalMinutes = clamp(Math.round(updates.dailyGoalMinutes), 1, 180);
   }
   if (updates.preferredInputMode !== undefined) {
-    payload.preferredInputMode = updates.preferredInputMode === 'phonetic' ? 'phonetic' : 'system';
+    payload.preferredInputMode = normalizeInputMode(updates.preferredInputMode);
   }
   if (updates.displayName !== undefined) {
     payload.displayName = sanitizeDisplayName(updates.displayName);

@@ -63,7 +63,7 @@ service cloud.firestore {
         data.dailyGoalMinutes >= 1 &&
         data.dailyGoalMinutes <= 180 &&
         data.preferredInputMode is string &&
-        data.preferredInputMode in ['system', 'phonetic'] &&
+        data.preferredInputMode in ['system', 'phonetic', 'bijoy'] &&
         (!('lessonTargetWpm' in data) || (data.lessonTargetWpm is number && data.lessonTargetWpm >= 0 && data.lessonTargetWpm <= 150)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;

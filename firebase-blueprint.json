@@ -24,7 +24,7 @@
         },
         "preferredInputMode": {
           "type": "string",
-          "enum": ["system", "phonetic"],
+          "enum": ["system", "phonetic", "bijoy"],
           "description": "Preferred Bangla input mode."
         },
         "lessonTargetWpm": {

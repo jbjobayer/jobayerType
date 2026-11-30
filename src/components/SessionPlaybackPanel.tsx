@@ -6,7 +6,9 @@ import {
   Play,
   RotateCcw,
   SkipForward,
+  Target,
 } from 'lucide-react';
+import { BANGLA_PASSAGES, ENGLISH_PASSAGES } from '../data/passages';
 import { SessionLanguage } from '../types/typing';
 import {
   formatClock,
@@ -26,6 +28,7 @@ interface SessionPlaybackPanelProps {
   totalDurationMs: number;
   frames: PlaybackFrame[];
   language: SessionLanguage;
+  onStartWeakKeyDrill?: (drillText: string) => void;
 }
 
 interface CharErrorStat {
@@ -50,6 +53,7 @@ export const SessionPlaybackPanel: React.FC<SessionPlaybackPanelProps> = ({
   totalDurationMs,
   frames,
   language,
+  onStartWeakKeyDrill,
 }) => {
   const safeTotalMs = Math.max(1000, totalDurationMs);
   const [playheadMs, setPlayheadMs] = useState<number>(safeTotalMs);
@@ -264,6 +268,34 @@ export const SessionPlaybackPanel: React.FC<SessionPlaybackPanelProps> = ({
     setPlayheadMs(Math.min(safeTotalMs, tMs + 120));
   };
 
+  const weakKeyDrillText = useMemo(() => {
+    if (wordDiffs.length === 0) return '';
+    const mistypedExpected = Array.from(new Set(wordDiffs.map((d) => d.expected)));
+    const weakChars = charErrorStats
+      .map((c) => c.expected)
+      .filter((ch) => ch && !ch.startsWith('('));
+
+    const corpus = (language === 'bn' ? BANGLA_PASSAGES : ENGLISH_PASSAGES)
+      .flatMap((p) => normalizeSpaces(p.text).split(' '))
+      .filter(Boolean);
+
+    const extraMatchingWords = Array.from(
+      new Set(
+        corpus.filter((w) => weakChars.some((ch) => w.includes(ch)) && !mistypedExpected.includes(w))
+      )
+    ).slice(0, 14);
+
+    const combined = [...mistypedExpected, ...extraMatchingWords];
+    const drill: string[] = [];
+    while (drill.length < 24 && combined.length > 0) {
+      for (const word of combined) {
+        drill.push(word);
+        if (drill.length >= 24) break;
+      }
+    }
+    return drill.join(' ');
+  }, [wordDiffs, charErrorStats, language]);
+
   return (
     <div className="space-y-6 pt-5 border-t border-slate-200 dark:border-slate-800">
       {/* 1. Brief Session Playback */}
@@ -445,13 +477,26 @@ export const SessionPlaybackPanel: React.FC<SessionPlaybackPanelProps> = ({
       {/* 2. Key Error Highlights (Character Hotspots + Inline Diffs) */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            প্রধান অক্ষর ও শব্দ ভুলের বিশ্লেষণ (Key Error Highlights)
-          </h3>
-          {wordDiffs.length > 0 && (
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
-              মোট {toBanglaDigits(wordDiffs.length)} টি শব্দে ভুল শনাক্ত হয়েছে
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              প্রধান অক্ষর ও শব্দ ভুলের বিশ্লেষণ (Key Error Highlights)
+            </h3>
+            {wordDiffs.length > 0 && (
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
+                · {toBanglaDigits(wordDiffs.length)} টি শব্দে ভুল
+              </span>
+            )}
+          </div>
+
+          {onStartWeakKeyDrill && weakKeyDrillText && (
+            <button
+              type="button"
+              onClick={() => onStartWeakKeyDrill(weakKeyDrillText)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <Target className="w-3.5 h-3.5" />
+              <span>ভুল অক্ষর নিয়ে মিনি-ড্রিল শুরু করুন</span>
+            </button>
           )}
         </div>
 

@@ -385,6 +385,9 @@ export default function App() {
               darkMode={darkMode}
               onToggleDarkMode={() => setDarkMode((d) => !d)}
               isSignedIn={Boolean(user)}
+              learnerDisplayName={
+                user?.displayName || user?.email?.split('@')[0] || user?.phoneNumber || 'শিক্ষার্থী'
+              }
               onPromptSignIn={() => setAuthModalOpen(true)}
               onGoToProgress={() => setActiveTab('progress')}
               sessions={sessions}
