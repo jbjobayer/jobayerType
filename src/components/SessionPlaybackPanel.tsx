@@ -11,6 +11,7 @@ import {
 import { BANGLA_PASSAGES, ENGLISH_PASSAGES } from '../data/passages';
 import { SessionLanguage } from '../types/typing';
 import {
+  alignWordSequences,
   formatClock,
   normalizeSpaces,
   splitGraphemes,
@@ -28,6 +29,7 @@ interface SessionPlaybackPanelProps {
   totalDurationMs: number;
   frames: PlaybackFrame[];
   language: SessionLanguage;
+  alignWords?: boolean;
   onStartWeakKeyDrill?: (drillText: string) => void;
 }
 
@@ -53,6 +55,7 @@ export const SessionPlaybackPanel: React.FC<SessionPlaybackPanelProps> = ({
   totalDurationMs,
   frames,
   language,
+  alignWords = false,
   onStartWeakKeyDrill,
 }) => {
   const safeTotalMs = Math.max(1000, totalDurationMs);
@@ -141,16 +144,60 @@ export const SessionPlaybackPanel: React.FC<SessionPlaybackPanelProps> = ({
       endsWithSpace ? completedCount : typedTokens.length
     );
 
-    for (let wIdx = 0; wIdx < wordsToInspect; wIdx++) {
-      const expected = targetWords[wIdx];
-      const typed = typedTokens[wIdx] ?? '';
-      if (!typed || expected === typed) continue;
+    const pairsToAnalyze: Array<{ wIdx: number; expected: string; typed: string; isSkip?: boolean; isExtra?: boolean }> =
+      alignWords
+        ? alignWordSequences(
+            targetWords,
+            typedTokens.slice(0, Math.min(typedTokens.length, targetWords.length + 60))
+          )
+            .filter((op) => op.kind !== 'match')
+            .map((op) => ({
+              wIdx: op.targetIndex,
+              expected: op.expected,
+              typed: op.typed,
+              isSkip: op.kind === 'skip',
+              isExtra: op.kind === 'extra',
+            }))
+        : Array.from({ length: wordsToInspect }, (_, wIdx) => ({
+            wIdx,
+            expected: targetWords[wIdx],
+            typed: typedTokens[wIdx] ?? '',
+          })).filter((p) => p.typed && p.expected !== p.typed);
+
+    for (const pair of pairsToAnalyze) {
+      const { wIdx, expected, typed, isSkip, isExtra } = pair;
+      const wordTime = findWordTimeMs(wIdx);
+      if (wordTime !== null) errorTimes.push(wordTime);
+
+      if (isSkip) {
+        const expG = splitGraphemes(expected);
+        diffs.push({
+          wordIndex: wIdx,
+          expected,
+          typed: '(বাদ পড়েছে)',
+          firstTimeMs: wordTime,
+          expectedParts: expG.map((c) => ({ char: c, status: 'missing' as const })),
+          typedParts: [{ char: '(বাদ পড়েছে)', status: 'extra' as const }],
+        });
+        continue;
+      }
+
+      if (isExtra) {
+        const typG = splitGraphemes(typed);
+        diffs.push({
+          wordIndex: wIdx,
+          expected: '(অতিরিক্ত)',
+          typed,
+          firstTimeMs: wordTime,
+          expectedParts: [{ char: '(অতিরিক্ত)', status: 'missing' as const }],
+          typedParts: typG.map((c) => ({ char: c, status: 'extra' as const })),
+        });
+        continue;
+      }
 
       const expG = splitGraphemes(expected);
       const typG = splitGraphemes(typed);
       const maxLen = Math.max(expG.length, typG.length);
-      const wordTime = findWordTimeMs(wIdx);
-      if (wordTime !== null) errorTimes.push(wordTime);
 
       const expectedParts: WordErrorDiff['expectedParts'] = [];
       const typedParts: WordErrorDiff['typedParts'] = [];
@@ -228,7 +275,7 @@ export const SessionPlaybackPanel: React.FC<SessionPlaybackPanelProps> = ({
       wordDiffs: diffs,
       errorTimestampsMs: uniqueErrorTimes,
     };
-  }, [finalTypedText, targetWords, frames]);
+  }, [finalTypedText, targetWords, frames, alignWords]);
 
   // Playback word decomposition
   const playbackState = useMemo(() => {

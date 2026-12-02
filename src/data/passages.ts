@@ -70,6 +70,20 @@ export const BANGLA_PASSAGES: PassageItem[] = [
     title: 'সংবাদ ও প্রমিত বানান অনুশীলন',
     category: 'সংবাদ ও সম্পাদনা',
     text: 'আজ সকালে রাজধানীর কেন্দ্রীয় মিলনায়তনে জাতীয় তথ্যপ্রযুক্তি ও দক্ষতা উন্নয়ন সম্মেলন অনুষ্ঠিত হয়েছে। বক্তারা বলেন, সরকারি ও বেসরকারি খাতে দ্রুতগতির সেবা নিশ্চিত করতে কর্মীদের বাংলা ও ইংরেজি টাইপিং দক্ষতা বাড়ানো অপরিহার্য। নির্ভুল বানান ও যতিচিহ্নের সঠিক ব্যবহার পেশাদার লেখার মূল ভিত্তি।'
+  },
+  {
+    id: 'bn-exam-admin-1',
+    language: 'bn',
+    title: 'প্রশাসনিক ও দাপ্তরিক অনুচ্ছেদ',
+    category: 'পরীক্ষা প্রস্তুতি',
+    text: 'সকল সরকারি দপ্তরের নথিপত্র ডিজিটাল পদ্ধতিতে সংরক্ষণের জন্য দ্রুত ও নির্ভুল বাংলা কম্পিউটার টাইপিং জানা প্রয়োজন। প্রতিটি চিঠিপত্র, অফিস আদেশ এবং সভার কার্যবিবরণী নির্ধারিত সময়ের মধ্যে প্রস্তুত করতে হলে নিয়মিত অনুশীলনের বিকল্প নেই। মনোযোগ স্থির রেখে লিখলে ভুলের পরিমাণ দ্রুত কমে আসে।'
+  },
+  {
+    id: 'bn-society-development-1',
+    language: 'bn',
+    title: 'শিক্ষা, সংস্কৃতি ও নাগরিক দায়িত্ব',
+    category: 'সমাজ ও উন্নয়ন',
+    text: 'একটি দেশের টেকসই উন্নয়নের জন্য শিক্ষিত ও দক্ষ জনশক্তি গড়ে তোলা সবচেয়ে গুরুত্বপূর্ণ কাজ। আধুনিক কর্মক্ষেত্রে যোগাযোগ দক্ষতার পাশাপাশি তথ্যপ্রযুক্তির ব্যবহারিক জ্ঞান থাকা অপরিহার্য। সময়ানুবর্তিতা, নিষ্ঠা ও সততার সাথে দায়িত্ব পালন করলে যেকোনো প্রতিষ্ঠানের সেবার মান বহুগুণ বৃদ্ধি পায়।'
   }
 ];
 
@@ -129,6 +143,20 @@ export const ENGLISH_PASSAGES: PassageItem[] = [
     title: 'Business Reports & Numbers Drill',
     category: 'Numbers & Symbols',
     text: 'In Q3 2026, revenue grew by 24.8% across 14 regional hubs, reaching $48,950 in monthly recurring volume. Team #7 processed 1,025 tickets with a 99.2% resolution rate; please verify items #104, #218, and #390 before 5:30 PM on Friday.'
+  },
+  {
+    id: 'en-exam-office-1',
+    language: 'en',
+    title: 'Public Administration & Office Standards',
+    category: 'Exam Preparation',
+    text: 'Public service offices rely on accurate documentation, timely correspondence, and organized digital records. Candidates preparing for computer typing assessments should maintain steady rhythm without looking back at every word, allowing accuracy and confidence to grow naturally together.'
+  },
+  {
+    id: 'en-exam-global-1',
+    language: 'en',
+    title: 'Digital Literacy and Workplace Readiness',
+    category: 'Exam Preparation',
+    text: 'Strong keyboard proficiency enables professionals to prepare official reports, verify financial summaries, and respond to public inquiries without unnecessary delay. Practicing with timed passages builds stamina for five-minute and ten-minute examination sessions across diverse administrative topics.'
   },
   {
     id: 'en-coding-1',

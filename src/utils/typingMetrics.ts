@@ -38,10 +38,126 @@ export function normalizeSpaces(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+export function getExamWordCountForDuration(seconds: number): number {
+  if (seconds <= 60) return 40;
+  if (seconds <= 120) return 75;
+  if (seconds <= 300) return 170;
+  return 340;
+}
+
+export interface AlignedWordOp {
+  targetIndex: number;
+  expected: string;
+  typed: string;
+  kind: 'match' | 'sub' | 'skip' | 'extra';
+}
+
+export function alignWordSequences(
+  targetWords: string[],
+  typedTokens: string[]
+): AlignedWordOp[] {
+  const n = targetWords.length;
+  const m = typedTokens.length;
+  if (m === 0) return [];
+  if (n === 0) {
+    return typedTokens.map((t, idx) => ({
+      targetIndex: idx,
+      expected: '(অতিরিক্ত)',
+      typed: t,
+      kind: 'extra',
+    }));
+  }
+
+  const cols = m + 1;
+  const dp = new Float32Array((n + 1) * cols);
+  // op: 1 = match/sub (diag), 2 = skip target (up), 3 = extra typed (left)
+  const op = new Uint8Array((n + 1) * cols);
+
+  for (let i = 1; i <= n; i++) {
+    dp[i * cols] = i;
+    op[i * cols] = 2;
+  }
+  for (let j = 1; j <= m; j++) {
+    dp[j] = j;
+    op[j] = 3;
+  }
+
+  for (let i = 1; i <= n; i++) {
+    const exp = targetWords[i - 1];
+    for (let j = 1; j <= m; j++) {
+      const typ = typedTokens[j - 1];
+      const diagCost = dp[(i - 1) * cols + (j - 1)] + (exp === typ ? 0 : 1.2);
+      const skipCost = dp[(i - 1) * cols + j] + 1.0;
+      const extraCost = dp[i * cols + (j - 1)] + 1.0;
+
+      if (diagCost <= skipCost && diagCost <= extraCost) {
+        dp[i * cols + j] = diagCost;
+        op[i * cols + j] = 1;
+      } else if (skipCost <= extraCost) {
+        dp[i * cols + j] = skipCost;
+        op[i * cols + j] = 2;
+      } else {
+        dp[i * cols + j] = extraCost;
+        op[i * cols + j] = 3;
+      }
+    }
+  }
+
+  // Semi-global end: pick best prefix K of targetWords aligned to all M typedTokens
+  let bestI = 0;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (let i = 0; i <= n; i++) {
+    const score = dp[i * cols + m];
+    if (score < bestScore) {
+      bestScore = score;
+      bestI = i;
+    }
+  }
+
+  const ops: AlignedWordOp[] = [];
+  let i = bestI;
+  let j = m;
+  while (i > 0 || j > 0) {
+    const code = op[i * cols + j];
+    if (i > 0 && j > 0 && code === 1) {
+      const expected = targetWords[i - 1];
+      const typed = typedTokens[j - 1];
+      ops.push({
+        targetIndex: i - 1,
+        expected,
+        typed,
+        kind: expected === typed ? 'match' : 'sub',
+      });
+      i -= 1;
+      j -= 1;
+    } else if (i > 0 && (j === 0 || code === 2)) {
+      ops.push({
+        targetIndex: i - 1,
+        expected: targetWords[i - 1],
+        typed: '(বাদ পড়েছে)',
+        kind: 'skip',
+      });
+      i -= 1;
+    } else {
+      ops.push({
+        targetIndex: Math.max(0, i - 1),
+        expected: '(অতিরিক্ত)',
+        typed: typedTokens[j - 1],
+        kind: 'extra',
+      });
+      j -= 1;
+    }
+  }
+
+  ops.reverse();
+  return ops;
+}
+
 export function evaluateTyping(
   targetText: string,
   typedText: string,
-  elapsedSeconds: number
+  elapsedSeconds: number,
+  options?: { alignWords?: boolean }
 ): TypingEvaluation {
   const targetWords = normalizeSpaces(targetText).split(' ').filter(Boolean);
 
@@ -75,6 +191,84 @@ export function evaluateTyping(
   let correctWordsCount = 0;
   let wrongWordsCount = 0;
   const mistypedWords: MistypedWord[] = [];
+
+  if (options?.alignWords) {
+    const tokensToAlign = rawTokens.slice(0, Math.min(rawTokens.length, targetWords.length + 60));
+    const aligned = alignWordSequences(targetWords, tokensToAlign);
+    let lastAlignedTargetIdx = 0;
+
+    for (const item of aligned) {
+      if (item.kind === 'match') {
+        const expG = splitGraphemes(item.expected);
+        totalTypedChars += expG.length + 1;
+        correctChars += expG.length + 1;
+        correctWordsCount += 1;
+        lastAlignedTargetIdx = Math.max(lastAlignedTargetIdx, item.targetIndex + 1);
+      } else if (item.kind === 'sub') {
+        const expG = splitGraphemes(item.expected);
+        const typG = splitGraphemes(item.typed);
+        totalTypedChars += Math.max(1, typG.length) + 1;
+        wrongWordsCount += 1;
+        mistypedWords.push({
+          index: item.targetIndex,
+          expected: item.expected,
+          typed: item.typed,
+        });
+        const minLen = Math.min(expG.length, typG.length);
+        let matched = 0;
+        for (let j = 0; j < minLen; j++) {
+          if (expG[j] === typG[j]) matched += 1;
+        }
+        const wordErrors = Math.max(expG.length, typG.length) - matched;
+        correctChars += matched + 1;
+        errorCount += Math.max(1, wordErrors);
+        lastAlignedTargetIdx = Math.max(lastAlignedTargetIdx, item.targetIndex + 1);
+      } else if (item.kind === 'skip') {
+        const expG = splitGraphemes(item.expected);
+        wrongWordsCount += 1;
+        errorCount += Math.max(1, expG.length);
+        mistypedWords.push({
+          index: item.targetIndex,
+          expected: item.expected,
+          typed: '(বাদ পড়েছে)',
+        });
+        lastAlignedTargetIdx = Math.max(lastAlignedTargetIdx, item.targetIndex + 1);
+      } else {
+        const typG = splitGraphemes(item.typed);
+        wrongWordsCount += 1;
+        totalTypedChars += typG.length + 1;
+        errorCount += Math.max(1, typG.length);
+        mistypedWords.push({
+          index: item.targetIndex,
+          expected: '(অতিরিক্ত)',
+          typed: item.typed,
+        });
+      }
+    }
+
+    const safeElapsedMin = Math.max(elapsedSeconds, 1) / 60;
+    const grossWpm = totalTypedChars > 0 ? Math.round((totalTypedChars / 5) / safeElapsedMin) : 0;
+    const netWpm = totalTypedChars > 0 ? Math.max(0, Math.round((correctChars / 5) / safeElapsedMin)) : 0;
+    const cpm = totalTypedChars > 0 ? Math.round(correctChars / safeElapsedMin) : 0;
+    const denom = Math.max(totalTypedChars, correctChars + errorCount);
+    const errorRate = denom > 0 ? Math.min(100, Number(((errorCount / denom) * 100).toFixed(1))) : 0;
+    const accuracy = denom > 0 ? Math.max(0, Number((100 - errorRate).toFixed(1))) : 100;
+
+    return {
+      totalTypedChars,
+      correctChars,
+      errorCount,
+      grossWpm,
+      netWpm,
+      cpm,
+      accuracy,
+      errorRate,
+      wordsCompleted: rawTokens.length,
+      correctWordsCount,
+      wrongWordsCount,
+      mistypedWords,
+    };
+  }
 
   // Evaluate completed words
   for (let i = 0; i < completedCount && i < targetWords.length; i++) {

@@ -7,6 +7,7 @@ import {
   Clock,
   Download,
   Edit3,
+  EyeOff,
   FileCheck2,
   Flame,
   Gauge,
@@ -43,6 +44,7 @@ import { playKeySound } from '../utils/soundEffects';
 import {
   evaluateTyping,
   formatClock,
+  getExamWordCountForDuration,
   getTodayDateKey,
   normalizeSpaces,
   splitGraphemes,
@@ -88,18 +90,25 @@ const WORD_GOAL_OPTIONS = [25, 50, 100] as const;
 type WordGoalOption = (typeof WORD_GOAL_OPTIONS)[number];
 type FontSizeOption = 'sm' | 'md' | 'lg';
 
-const ARENA_PREFS_KEY = 'bornogoti_arena_prefs_v1';
+const ARENA_PREFS_KEY = 'bornogoti_arena_prefs_v2';
 
 function loadArenaPrefs(): {
   fontSize: FontSizeOption;
   strictMode: boolean;
   lockBackspace: boolean;
   zenMode: boolean;
+  blindExamMode: boolean;
 } {
   try {
     const raw = localStorage.getItem(ARENA_PREFS_KEY);
     if (!raw) {
-      return { fontSize: 'md', strictMode: false, lockBackspace: false, zenMode: false };
+      return {
+        fontSize: 'md',
+        strictMode: false,
+        lockBackspace: false,
+        zenMode: false,
+        blindExamMode: true,
+      };
     }
     const parsed = JSON.parse(raw);
     return {
@@ -108,9 +117,16 @@ function loadArenaPrefs(): {
       strictMode: Boolean(parsed.strictMode),
       lockBackspace: Boolean(parsed.lockBackspace),
       zenMode: Boolean(parsed.zenMode),
+      blindExamMode: parsed.blindExamMode !== false,
     };
   } catch {
-    return { fontSize: 'md', strictMode: false, lockBackspace: false, zenMode: false };
+    return {
+      fontSize: 'md',
+      strictMode: false,
+      lockBackspace: false,
+      zenMode: false,
+      blindExamMode: true,
+    };
   }
 }
 
@@ -156,6 +172,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [strictMode, setStrictMode] = useState<boolean>(initialPrefs.strictMode);
   const [lockBackspace, setLockBackspace] = useState<boolean>(initialPrefs.lockBackspace);
   const [zenMode, setZenMode] = useState<boolean>(initialPrefs.zenMode);
+  const [blindExamMode, setBlindExamMode] = useState<boolean>(initialPrefs.blindExamMode);
   const [strictHint, setStrictHint] = useState<string | null>(null);
 
   const [typedText, setTypedText] = useState('');
@@ -242,12 +259,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     try {
       localStorage.setItem(
         ARENA_PREFS_KEY,
-        JSON.stringify({ fontSize, strictMode, lockBackspace, zenMode })
+        JSON.stringify({ fontSize, strictMode, lockBackspace, zenMode, blindExamMode })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [fontSize, strictMode, lockBackspace, zenMode]);
+  }, [fontSize, strictMode, lockBackspace, zenMode, blindExamMode]);
 
   useEffect(() => {
     if (!strictHint) return;
@@ -257,6 +274,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const effectiveGoalMode: 'time' | 'words' =
     activeLesson || isCustomMode || isExamMode ? 'time' : goalMode;
+
+  const effectiveBlindExam = !activeLesson && (blindExamMode || isExamMode);
 
   const availablePassages = useMemo(
     () => (activeSessionLanguage === 'bn' ? BANGLA_PASSAGES : ENGLISH_PASSAGES),
@@ -271,30 +290,54 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const targetText = useMemo(() => {
     if (activeLesson) return activeLesson.text;
-    if (isExamMode) {
-      if (examStage === 'bn') {
-        const formal = BANGLA_PASSAGES.find((p) => p.id === 'bn-news-formal-1') ?? BANGLA_PASSAGES[0];
-        const office = BANGLA_PASSAGES.find((p) => p.id === 'bn-office-numbers-1') ?? BANGLA_PASSAGES[1];
-        return `${formal.text} ${office.text}`;
-      }
-      const career = ENGLISH_PASSAGES.find((p) => p.id === 'en-career-1') ?? ENGLISH_PASSAGES[0];
-      const nums = ENGLISH_PASSAGES.find((p) => p.id === 'en-numbers-1') ?? ENGLISH_PASSAGES[1];
-      return `${career.text} ${nums.text}`;
-    }
     if (isCustomMode && customActiveText.trim()) return normalizeSpaces(customActiveText);
 
-    if (effectiveGoalMode === 'words') {
+    const buildWordPoolText = (pool: PassageItem[], startIdx: number, count: number): string => {
       const collected: string[] = [];
       let offset = 0;
-      while (collected.length < wordGoal && offset < availablePassages.length * 4) {
-        const p = availablePassages[(currentPassageIdx + offset) % availablePassages.length];
+      const safePool = pool.length > 0 ? pool : availablePassages;
+      while (collected.length < count && offset < safePool.length * 8) {
+        const p = safePool[(startIdx + offset) % safePool.length];
         collected.push(...normalizeSpaces(p.text).split(' ').filter(Boolean));
         offset += 1;
       }
-      return collected.slice(0, wordGoal).join(' ');
+      return collected.slice(0, count).join(' ');
+    };
+
+    if (effectiveGoalMode === 'words') {
+      const prosePool =
+        currentPassage.id === 'en-coding-1'
+          ? availablePassages
+          : availablePassages.filter((p) => p.id !== 'en-coding-1');
+      const startIndex = Math.max(0, prosePool.findIndex((p) => p.id === currentPassage.id));
+      return buildWordPoolText(prosePool, startIndex, wordGoal);
     }
 
-    return currentPassage.text;
+    const timedWordCount = getExamWordCountForDuration(duration);
+
+    if (isExamMode) {
+      if (examStage === 'bn') {
+        const orderedBn = [
+          ...BANGLA_PASSAGES.filter((p) => p.id === 'bn-news-formal-1' || p.id === 'bn-exam-admin-1' || p.id === 'bn-office-numbers-1'),
+          ...BANGLA_PASSAGES.filter((p) => p.id !== 'bn-news-formal-1' && p.id !== 'bn-exam-admin-1' && p.id !== 'bn-office-numbers-1'),
+        ];
+        return buildWordPoolText(orderedBn, 0, timedWordCount);
+      }
+      const proseEn = ENGLISH_PASSAGES.filter((p) => p.id !== 'en-coding-1');
+      const orderedEn = [
+        ...proseEn.filter((p) => p.id === 'en-career-1' || p.id === 'en-exam-office-1' || p.id === 'en-exam-global-1'),
+        ...proseEn.filter((p) => p.id !== 'en-career-1' && p.id !== 'en-exam-office-1' && p.id !== 'en-exam-global-1'),
+      ];
+      return buildWordPoolText(orderedEn, 0, timedWordCount);
+    }
+
+    if (currentPassage.id === 'en-coding-1') {
+      return currentPassage.text;
+    }
+
+    const prosePool = availablePassages.filter((p) => p.id !== 'en-coding-1');
+    const startIndex = Math.max(0, prosePool.findIndex((p) => p.id === currentPassage.id));
+    return buildWordPoolText(prosePool, startIndex, timedWordCount);
   }, [
     activeLesson,
     isExamMode,
@@ -303,8 +346,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     customActiveText,
     effectiveGoalMode,
     wordGoal,
+    duration,
     availablePassages,
-    currentPassageIdx,
     currentPassage,
   ]);
 
@@ -402,7 +445,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           : Math.max(1, duration - timeLeft);
       const lastFrameMs =
         rebuiltFrames.length > 0 ? rebuiltFrames[rebuiltFrames.length - 1].tMs : elapsed * 1000;
-      const evaluation = evaluateTyping(targetText, finalTyped, elapsed);
+      const evaluation = evaluateTyping(targetText, finalTyped, elapsed, {
+        alignWords: effectiveBlindExam,
+      });
 
       if (evaluation.totalTypedChars >= 5) {
         recordSessionKeyErrors(targetText, finalTyped);
@@ -455,6 +500,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       activeLesson,
       isExamMode,
       examStage,
+      effectiveBlindExam,
       isCustomMode,
       currentPassage.id,
       recordTextFrame,
@@ -489,6 +535,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   }, [status, effectiveGoalMode, timeLeft, finishTest]);
 
   useEffect(() => {
+    if (effectiveBlindExam) return;
     if (activeWordRef.current && promptBoxRef.current) {
       const wordEl = activeWordRef.current;
       const boxEl = promptBoxRef.current;
@@ -499,7 +546,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         boxEl.scrollTo({ top: Math.max(0, wordTop - 48), behavior: 'smooth' });
       }
     }
-  }, [typedText]);
+  }, [typedText, effectiveBlindExam]);
 
   const { completedCount, typedTokens, activeToken } = useMemo(() => {
     const endsWithSpace = /\s$/.test(typedText);
@@ -553,7 +600,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           const converted = transliteratePhoneticWord(wordToConvert);
           const expectedWord = targetWords[completedCount];
 
-          if (strictMode && expectedWord && converted !== expectedWord) {
+          if (strictMode && !effectiveBlindExam && expectedWord && converted !== expectedWord) {
             setStrictHint(`সঠিক শব্দ "${expectedWord}" লিখে তারপর স্পেস চাপুন`);
             if (soundEnabled) playKeySound('error');
             return;
@@ -566,7 +613,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           if (soundEnabled) playKeySound('click');
 
           const nextTokens = nextTyped.trimStart().split(/\s+/).filter(Boolean);
-          if (nextTokens.length >= targetWords.length && /\s$/.test(nextTyped)) {
+          if (!effectiveBlindExam && nextTokens.length >= targetWords.length && /\s$/.test(nextTyped)) {
             finishTest(nextTyped);
           }
           return;
@@ -598,7 +645,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         let acc = typedText;
         for (const ch of delta) {
           if (ch === ' ' || ch === '\n') {
-            if (strictMode) {
+            if (strictMode && !effectiveBlindExam) {
               const tokensNow = acc.trimStart().split(/\s+/).filter(Boolean);
               const wordCountNow = /\s$/.test(acc) ? tokensNow.length : Math.max(0, tokensNow.length - 1);
               const typedWord = !/\s$/.test(acc) && tokensNow.length > 0 ? tokensNow[tokensNow.length - 1] : '';
@@ -624,6 +671,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         const tokens = acc.trimStart().split(/\s+/).filter(Boolean);
         const lastTarget = targetWords[targetWords.length - 1] ?? '';
         if (
+          !effectiveBlindExam &&
           tokens.length >= targetWords.length &&
           (endsWithSpace || tokens[targetWords.length - 1] === lastTarget)
         ) {
@@ -636,6 +684,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     // Strict mode check when committing a space on standard/system keyboard
     if (
       strictMode &&
+      !effectiveBlindExam &&
       !isComposingRef.current &&
       rawVal.length > typedText.length &&
       /[\s\n]$/.test(rawVal)
@@ -656,7 +705,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       playKeySound('click');
     }
 
-    if (!isComposingRef.current) {
+    if (!isComposingRef.current && !effectiveBlindExam) {
       const endsWithSpace = /\s$/.test(rawVal);
       const tokens = rawVal.trimStart().split(/\s+/).filter(Boolean);
       const lastTarget = targetWords[targetWords.length - 1] ?? '';
@@ -683,6 +732,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (activeLesson) onClearLesson();
     setIsCustomMode(false);
     setIsExamMode(true);
+    setBlindExamMode(true);
     setExamStage('bn');
     setExamBnResult(null);
     setGoalMode('time');
@@ -813,9 +863,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               ? `${activeLesson.level} · লক্ষ্য: ${effectiveTargetWpm} WPM এবং ${activeLesson.targetAccuracy}% সঠিকতা`
               : isExamMode
                 ? 'মানদণ্ড: বাংলায় ন্যূনতম ২০ WPM এবং ইংরেজিতে ৩০ WPM (৮৫%+ সঠিকতা) পেলে উত্তীর্ণ ও সনদ ডাউনলোড।'
-                : languageMode === 'bn-en'
-                  ? 'লগইন ছাড়াই টেস্ট দিন। বাংলা শেষ হলে ইংরেজি শুরু হবে।'
-                  : '১, ২, ৫ বা ১০ মিনিট নির্বাচন করে এখনই টাইপ শুরু করুন।'}
+                : effectiveBlindExam
+                  ? `কম্পিউটার পরীক্ষা মোড: ${toBanglaDigits(Math.round(duration / 60))} মিনিটে ${toBanglaDigits(targetWords.length)} শব্দ। টাইপের সময় কোনো ইঙ্গিত বা ভুল দেখাবে না, শেষে গতি ও ভুলের হিসাব দেখুন।`
+                  : languageMode === 'bn-en'
+                    ? 'লগইন ছাড়াই টেস্ট দিন। বাংলা শেষ হলে ইংরেজি শুরু হবে।'
+                    : '১, ২, ৫ বা ১০ মিনিট নির্বাচন করে এখনই টাইপ শুরু করুন।'}
           </p>
         </div>
 
@@ -1016,6 +1068,41 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {!activeLesson && !isExamMode && (
+            <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+              <button
+                type="button"
+                onClick={() => {
+                  setBlindExamMode(true);
+                  resetSession(duration);
+                }}
+                title="কম্পিউটার পরীক্ষার মতো কোনো শব্দ বা ভুলের ইঙ্গিত ছাড়া অনুশীলন"
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  blindExamMode
+                    ? 'bg-blue-800 text-white shadow-sm dark:bg-blue-600'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+                <span>পরীক্ষা (ইঙ্গিতহীন)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBlindExamMode(false);
+                  resetSession(duration);
+                }}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  !blindExamMode
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                প্র্যাকটিস (ইঙ্গিতসহ)
+              </button>
             </div>
           )}
 
@@ -1242,74 +1329,128 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       )}
 
       {/* Live Metrics Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {effectiveGoalMode === 'words' ? 'অতিক্রান্ত সময়' : 'অবশিষ্ট সময়'}
-            </p>
-            <p
-              className={`text-2xl font-bold font-mono-tabular mt-0.5 ${
-                effectiveGoalMode === 'time' && timeLeft <= 10 && status === 'running'
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-slate-900 dark:text-slate-100'
-              }`}
-            >
-              {effectiveGoalMode === 'words'
-                ? formatClock(stopwatchSeconds)
-                : formatClock(timeLeft)}
-            </p>
-          </div>
-          <Clock className="w-5 h-5 text-slate-400 dark:text-slate-500" />
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">টাইপিং গতি (WPM)</p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-bold font-mono-tabular text-blue-800 dark:text-blue-400">
-                {displayedEval.netWpm}
-              </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
-                {activeLesson
-                  ? `টার্গেট: ${effectiveTargetWpm}`
-                  : `${displayedEval.cpm} CPM`}
-              </span>
+      {effectiveBlindExam && status !== 'finished' ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {effectiveGoalMode === 'words' ? 'অতিক্রান্ত সময়' : 'অবশিষ্ট সময়'}
+              </p>
+              <p
+                className={`text-2xl font-bold font-mono-tabular mt-0.5 ${
+                  effectiveGoalMode === 'time' && timeLeft <= 10 && status === 'running'
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-slate-900 dark:text-slate-100'
+                }`}
+              >
+                {effectiveGoalMode === 'words'
+                  ? formatClock(stopwatchSeconds)
+                  : formatClock(timeLeft)}
+              </p>
             </div>
+            <Clock className="w-5 h-5 text-slate-400 dark:text-slate-500" />
           </div>
-          <Gauge className="w-5 h-5 text-blue-700/70 dark:text-blue-400/70" />
-        </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">ভুলের হার (%)</p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className={`text-2xl font-bold font-mono-tabular ${errorBadgeInfo.cls}`}>
-                {displayedEval.errorRate.toFixed(1)}%
-              </span>
-              <span className={`text-xs font-semibold ${errorBadgeInfo.cls}`}>
-                {errorBadgeInfo.label}
-              </span>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">নির্ধারিত শব্দ</p>
+              <p className="text-2xl font-bold font-mono-tabular text-blue-800 dark:text-blue-400 mt-0.5">
+                {toBanglaDigits(targetWords.length)} টি
+              </p>
             </div>
+            <Target className="w-5 h-5 text-blue-700/70 dark:text-blue-400/70" />
           </div>
-          <AlertCircle className={`w-5 h-5 opacity-75 ${errorBadgeInfo.cls}`} />
-        </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">সঠিকতা (%)</p>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-bold font-mono-tabular text-emerald-700 dark:text-emerald-400">
-                {displayedEval.accuracy.toFixed(1)}%
-              </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
-                {displayedEval.wordsCompleted}/{targetWords.length} শব্দ
-              </span>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">পরীক্ষার নিয়ম</p>
+              <p className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-1">
+                কোনো ইঙ্গিত বা ভুল নেই
+              </p>
             </div>
+            <EyeOff className="w-5 h-5 text-slate-400 dark:text-slate-500" />
           </div>
-          <CheckCircle2 className="w-5 h-5 text-emerald-600/75 dark:text-emerald-400/75" />
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">গতি ও ভুলের হিসাব</p>
+              <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-1">
+                লেখা শেষে দেখাবে
+              </p>
+            </div>
+            <Award className="w-5 h-5 text-emerald-600/75 dark:text-emerald-400/75" />
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {effectiveGoalMode === 'words' ? 'অতিক্রান্ত সময়' : 'অবশিষ্ট সময়'}
+              </p>
+              <p
+                className={`text-2xl font-bold font-mono-tabular mt-0.5 ${
+                  effectiveGoalMode === 'time' && timeLeft <= 10 && status === 'running'
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-slate-900 dark:text-slate-100'
+                }`}
+              >
+                {effectiveGoalMode === 'words'
+                  ? formatClock(stopwatchSeconds)
+                  : formatClock(timeLeft)}
+              </p>
+            </div>
+            <Clock className="w-5 h-5 text-slate-400 dark:text-slate-500" />
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">টাইপিং গতি (WPM)</p>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-2xl font-bold font-mono-tabular text-blue-800 dark:text-blue-400">
+                  {displayedEval.netWpm}
+                </span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
+                  {activeLesson
+                    ? `টার্গেট: ${effectiveTargetWpm}`
+                    : `${displayedEval.cpm} CPM`}
+                </span>
+              </div>
+            </div>
+            <Gauge className="w-5 h-5 text-blue-700/70 dark:text-blue-400/70" />
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">ভুলের হার (%)</p>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className={`text-2xl font-bold font-mono-tabular ${errorBadgeInfo.cls}`}>
+                  {displayedEval.errorRate.toFixed(1)}%
+                </span>
+                <span className={`text-xs font-semibold ${errorBadgeInfo.cls}`}>
+                  {errorBadgeInfo.label}
+                </span>
+              </div>
+            </div>
+            <AlertCircle className={`w-5 h-5 opacity-75 ${errorBadgeInfo.cls}`} />
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">সঠিকতা (%)</p>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-2xl font-bold font-mono-tabular text-emerald-700 dark:text-emerald-400">
+                  {displayedEval.accuracy.toFixed(1)}%
+                </span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
+                  {displayedEval.wordsCompleted}/{targetWords.length} শব্দ
+                </span>
+              </div>
+            </div>
+            <CheckCircle2 className="w-5 h-5 text-emerald-600/75 dark:text-emerald-400/75" />
+          </div>
+        </div>
+      )}
 
       {/* Main Typing Workspace OR Result Summary */}
       {status === 'finished' && finalEval ? (
@@ -1390,7 +1531,23 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-              <p className="text-xs text-slate-500 dark:text-slate-400">ভুলের হার</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">মোট ভুল (কয়টা ভুল)</p>
+              <p
+                className={`text-3xl font-bold font-mono-tabular mt-1 ${
+                  finalEval.wrongWordsCount === 0
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-red-700 dark:text-red-400'
+                }`}
+              >
+                {toBanglaDigits(finalEval.wrongWordsCount)} শব্দ
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono-tabular">
+                ভুল অক্ষর: {toBanglaDigits(finalEval.errorCount)} টি
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+              <p className="text-xs text-slate-500 dark:text-slate-400">ভুলের হার (%)</p>
               <p
                 className={`text-3xl font-bold font-mono-tabular mt-1 ${
                   finalEval.errorRate <= 2
@@ -1403,27 +1560,20 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 {finalEval.errorRate.toFixed(1)}%
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono-tabular">
-                ভুল অক্ষর: {finalEval.errorCount} টি
+                সঠিকতা: {finalEval.accuracy.toFixed(1)}%
               </p>
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-              <p className="text-xs text-slate-500 dark:text-slate-400">সঠিকতা (Accuracy)</p>
-              <p className="text-3xl font-bold font-mono-tabular text-emerald-700 dark:text-emerald-400 mt-1">
-                {finalEval.accuracy.toFixed(1)}%
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono-tabular">
-                সঠিক অক্ষর: {finalEval.correctChars} টি
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-              <p className="text-xs text-slate-500 dark:text-slate-400">সম্পন্ন শব্দ</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">সম্পন্ন ও সঠিক শব্দ</p>
               <p className="text-3xl font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-1">
-                {finalEval.wordsCompleted}
+                {toBanglaDigits(finalEval.wordsCompleted)}
+                <span className="text-base font-medium text-slate-500 dark:text-slate-400">
+                  /{toBanglaDigits(targetWords.length)}
+                </span>
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono-tabular">
-                সঠিক: {finalEval.correctWordsCount} · ভুল: {finalEval.wrongWordsCount}
+                সঠিক শব্দ: {toBanglaDigits(finalEval.correctWordsCount)} টি
               </p>
             </div>
           </div>
@@ -1543,6 +1693,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             totalDurationMs={playbackTotalMs}
             frames={playbackFrames}
             language={activeSessionLanguage}
+            alignWords={effectiveBlindExam}
             onStartWeakKeyDrill={handleStartWeakKeyDrill}
           />
 
@@ -1651,13 +1802,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
       ) : (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs">
-          {/* Thin passage completion indicator */}
-          <div className="h-1 bg-slate-100 dark:bg-slate-800 w-full">
-            <div
-              className="h-full bg-blue-700 dark:bg-blue-500 transition-all duration-150"
-              style={{ width: `${passageProgressPct}%` }}
-            />
-          </div>
+          {/* Thin passage completion indicator (hidden in blind exam mode so position stays unindicated) */}
+          {!effectiveBlindExam && (
+            <div className="h-1 bg-slate-100 dark:bg-slate-800 w-full">
+              <div
+                className="h-full bg-blue-700 dark:bg-blue-500 transition-all duration-150"
+                style={{ width: `${passageProgressPct}%` }}
+              />
+            </div>
+          )}
 
           <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
@@ -1687,13 +1840,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                       : customTitle}
                 </span>
               )}
-              {(strictMode || lockBackspace) && (
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-300">
+                মোট {toBanglaDigits(targetWords.length)} শব্দ
+              </span>
+              {(strictMode && !effectiveBlindExam) || lockBackspace ? (
                 <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                  · {strictMode ? 'নিখুঁত মোড' : ''}
-                  {strictMode && lockBackspace ? ' + ' : ''}
+                  · {strictMode && !effectiveBlindExam ? 'নিখুঁত মোড' : ''}
+                  {strictMode && !effectiveBlindExam && lockBackspace ? ' + ' : ''}
                   {lockBackspace ? 'ব্যাকস্পেস লক' : ''}
                 </span>
-              )}
+              ) : null}
             </div>
 
             <div className="flex items-center gap-2">
@@ -1732,9 +1889,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     <button
                       type="button"
                       onClick={() => finishTest()}
-                      className="px-2.5 py-1.5 text-xs font-semibold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-md transition-colors"
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 rounded-md transition-colors whitespace-nowrap"
                     >
-                      ফলাফল দেখুন
+                      {effectiveBlindExam ? 'লেখা শেষ · ফলাফল দেখুন' : 'ফলাফল দেখুন'}
                     </button>
                   )}
                 </>
@@ -1772,76 +1929,82 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           <div
             ref={promptBoxRef}
             onClick={() => textareaRef.current?.focus()}
-            className="p-5 sm:p-7 max-h-60 overflow-y-auto border-b border-slate-200 dark:border-slate-800 cursor-text select-none"
+            className={`p-5 sm:p-7 ${effectiveBlindExam ? 'max-h-72' : 'max-h-60'} overflow-y-auto border-b border-slate-200 dark:border-slate-800 cursor-text select-none`}
           >
-            <p className={`typing-passage ${fontTextClass} text-slate-800 dark:text-slate-200 flex flex-wrap gap-x-2.5 gap-y-1`}>
-              {targetWords.map((word, wIdx) => {
-                if (wIdx < completedCount) {
-                  const typedWord = typedTokens[wIdx] ?? '';
-                  const isCorrect = typedWord === word;
-                  return (
-                    <span
-                      key={wIdx}
-                      className={
-                        isCorrect
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-red-600 dark:text-red-400 underline decoration-red-400/80 decoration-2 underline-offset-4'
-                      }
-                    >
-                      {word}
-                    </span>
-                  );
-                }
+            {effectiveBlindExam ? (
+              <p className={`typing-passage ${fontTextClass} text-slate-800 dark:text-slate-200 leading-relaxed`}>
+                {targetWords.join(' ')}
+              </p>
+            ) : (
+              <p className={`typing-passage ${fontTextClass} text-slate-800 dark:text-slate-200 flex flex-wrap gap-x-2.5 gap-y-1`}>
+                {targetWords.map((word, wIdx) => {
+                  if (wIdx < completedCount) {
+                    const typedWord = typedTokens[wIdx] ?? '';
+                    const isCorrect = typedWord === word;
+                    return (
+                      <span
+                        key={wIdx}
+                        className={
+                          isCorrect
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-red-600 dark:text-red-400 underline decoration-red-400/80 decoration-2 underline-offset-4'
+                        }
+                      >
+                        {word}
+                      </span>
+                    );
+                  }
 
-                if (wIdx === completedCount) {
-                  const expG = splitGraphemes(word);
-                  const liveActive =
-                    activeSessionLanguage === 'bn' &&
-                    preferredInputMode === 'phonetic' &&
-                    phoneticBuffer
-                      ? transliteratePhoneticWord(phoneticBuffer)
-                      : activeToken;
-                  const actG = splitGraphemes(liveActive);
+                  if (wIdx === completedCount) {
+                    const expG = splitGraphemes(word);
+                    const liveActive =
+                      activeSessionLanguage === 'bn' &&
+                      preferredInputMode === 'phonetic' &&
+                      phoneticBuffer
+                        ? transliteratePhoneticWord(phoneticBuffer)
+                        : activeToken;
+                    const actG = splitGraphemes(liveActive);
 
-                  return (
-                    <span
-                      key={wIdx}
-                      ref={activeWordRef}
-                      className="px-1.5 -mx-1 rounded-md bg-blue-50 dark:bg-blue-950/60 ring-1 ring-blue-200 dark:ring-blue-800"
-                    >
-                      {expG.map((g, gIdx) => {
-                        if (gIdx < actG.length) {
-                          const ok = actG[gIdx] === g;
+                    return (
+                      <span
+                        key={wIdx}
+                        ref={activeWordRef}
+                        className="px-1.5 -mx-1 rounded-md bg-blue-50 dark:bg-blue-950/60 ring-1 ring-blue-200 dark:ring-blue-800"
+                      >
+                        {expG.map((g, gIdx) => {
+                          if (gIdx < actG.length) {
+                            const ok = actG[gIdx] === g;
+                            return (
+                              <span
+                                key={gIdx}
+                                className={
+                                  ok
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-red-600 dark:text-red-400 underline'
+                                }
+                              >
+                                {g}
+                              </span>
+                            );
+                          }
                           return (
-                            <span
-                              key={gIdx}
-                              className={
-                                ok
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-red-600 dark:text-red-400 underline'
-                              }
-                            >
+                            <span key={gIdx} className="text-slate-900 dark:text-slate-100 font-medium">
                               {g}
                             </span>
                           );
-                        }
-                        return (
-                          <span key={gIdx} className="text-slate-900 dark:text-slate-100 font-medium">
-                            {g}
-                          </span>
-                        );
-                      })}
+                        })}
+                      </span>
+                    );
+                  }
+
+                  return (
+                    <span key={wIdx} className="text-slate-500 dark:text-slate-400">
+                      {word}
                     </span>
                   );
-                }
-
-                return (
-                  <span key={wIdx} className="text-slate-500 dark:text-slate-400">
-                    {word}
-                  </span>
-                );
-              })}
-            </p>
+                })}
+              </p>
+            )}
           </div>
 
           {activeSessionLanguage === 'bn' && preferredInputMode === 'phonetic' && (
@@ -1947,7 +2110,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           <VisualKeyboard
             language={activeSessionLanguage}
             banglaLayout={preferredInputMode === 'bijoy' ? 'bijoy' : 'phonetic'}
-            highlightChar={nextHighlightChar}
+            highlightChar={effectiveBlindExam ? undefined : nextHighlightChar}
             errorCounts={keyErrorCounts}
             showHeatmap={showLiveHeatmap}
           />

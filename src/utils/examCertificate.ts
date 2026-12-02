@@ -63,7 +63,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
 
   ctx.fillStyle = '#93c5fd';
   ctx.font = '600 18px "Hind Siliguri", "Inter", sans-serif';
-  ctx.fillText('বর্ণগতি · চাকরির টাইপিং পরীক্ষা সিমুলেশন', 92, 102);
+  ctx.fillText('যোবায়েরগতি · চাকরির টাইপিং পরীক্ষা সিমুলেশন', 92, 102);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 34px "Hind Siliguri", "Inter", sans-serif';
@@ -180,7 +180,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.fillStyle = '#64748b';
   ctx.font = '500 16px "Hind Siliguri", "Inter", sans-serif';
   ctx.fillText(
-    'বর্ণগতি · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও (স্বয়ংক্রিয়ভাবে প্রস্তুতকৃত ফলাফল কার্ড)',
+    'যোবায়েরগতি · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও (স্বয়ংক্রিয়ভাবে প্রস্তুতকৃত ফলাফল কার্ড)',
     92,
     height - 96
   );
@@ -193,7 +193,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   const dataUrl = canvas.toDataURL('image/png');
   const link = document.createElement('a');
   link.href = dataUrl;
-  link.download = `bornogoti-exam-result-${Date.now()}.png`;
+  link.download = `jobayergoti-exam-result-${Date.now()}.png`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

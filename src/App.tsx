@@ -11,6 +11,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { KeyboardGuide } from './components/KeyboardGuide';
 import { LessonsView } from './components/LessonsView';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { ProgressDashboard } from './components/ProgressDashboard';
 import { TypingArena } from './components/TypingArena';
 import {
@@ -425,7 +426,7 @@ export default function App() {
 
         <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-            <span>বর্ণগতি · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও</span>
+            <span>যোবায়েরগতি · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও</span>
             <div className="flex items-center gap-4">
               <button
                 type="button"
@@ -482,6 +483,7 @@ export default function App() {
           onClose={() => setAuthModalOpen(false)}
           onSuccess={(msg) => setStatusNotice(msg)}
         />
+        <OfflineIndicator />
       </div>
     </ErrorBoundary>
   );

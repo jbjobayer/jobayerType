@@ -9,6 +9,7 @@ import {
   MoreVertical,
 } from 'lucide-react';
 import { NavTab, SessionLanguage } from '../types/typing';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   activeTab: NavTab;
@@ -94,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
             <circle cx="20.5" cy="18.5" r="1.5" fill="#93C5FD" />
           </svg>
           <span className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
-            বর্ণগতি
+            যোবায়েরগতি
           </span>
         </button>
 
@@ -153,8 +154,9 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </nav>
 
-        {/* Zone 3: Primary Action + 3-Dot Menu (3-dot shown after login) */}
+        {/* Zone 3: Install Prompt + Primary Action + 3-Dot Menu */}
         <div className="flex items-center gap-2 shrink-0" ref={menuRef}>
+          <PWAInstallButton />
           {authLoading ? (
             <div className="h-9 w-28 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
           ) : user ? (
