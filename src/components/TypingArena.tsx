@@ -90,6 +90,61 @@ const DIFFICULTY_OPTIONS: Array<{ id: DifficultyLevel; label: string }> = [
 
 type FontSizeOption = 'sm' | 'md' | 'lg';
 const ARENA_PREFS_KEY = 'bornogoti_arena_prefs_v4';
+const SEEN_PASSAGES_KEY = 'besttype_seen_passages_v1';
+
+function getPassagesForPool(language: SessionLanguage, difficulty: DifficultyLevel): PassageItem[] {
+  const allForLang =
+    language === 'bn'
+      ? BANGLA_PASSAGES
+      : language === 'ar'
+        ? ARABIC_PASSAGES
+        : ENGLISH_PASSAGES;
+  const filtered = allForLang.filter((p) => p.difficulty === difficulty);
+  return filtered.length > 0 ? filtered : allForLang;
+}
+
+function loadSeenPassageIds(): string[] {
+  try {
+    const raw = localStorage.getItem(SEEN_PASSAGES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSeenPassageIds(ids: string[]) {
+  try {
+    localStorage.setItem(SEEN_PASSAGES_KEY, JSON.stringify(ids.slice(-120)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function pickUnseenPassageIndex(passages: PassageItem[], excludeIndex?: number): number {
+  if (passages.length <= 1) return 0;
+  const seen = loadSeenPassageIds();
+  let candidates = passages
+    .map((p, idx) => ({ id: p.id, idx }))
+    .filter((item) => item.idx !== excludeIndex && !seen.includes(item.id));
+
+  let nextSeen = seen;
+  if (candidates.length === 0) {
+    const poolIds = new Set(passages.map((p) => p.id));
+    nextSeen = seen.filter((id) => !poolIds.has(id));
+    candidates = passages
+      .map((p, idx) => ({ id: p.id, idx }))
+      .filter((item) => item.idx !== excludeIndex);
+  }
+
+  const picked =
+    candidates[Math.floor(Math.random() * candidates.length)] ??
+    { id: passages[0].id, idx: 0 };
+
+  saveSeenPassageIds([...nextSeen, picked.id]);
+  return picked.idx;
+}
 
 function loadArenaPrefs(): {
   fontSize: FontSizeOption;
@@ -148,7 +203,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [languageMode, setLanguageMode] = useState<LanguageMode>('en');
   const [difficultyMode, setDifficultyMode] = useState<DifficultyLevel>('easy');
   const [duration, setDuration] = useState<DurationOption>(60);
-  const [passageOffset, setPassageOffset] = useState<number>(0);
+  const [passageOffset, setPassageOffset] = useState<number>(() =>
+    pickUnseenPassageIndex(getPassagesForPool('en', 'easy'))
+  );
+  const [runSeed, setRunSeed] = useState<number>(() => Math.floor(Math.random() * 1000) + 1);
 
   const [isCustomMode, setIsCustomMode] = useState(false);
   const [customTitle, setCustomTitle] = useState('নিজের লেখা দিয়ে টাইপিং অনুশীলন');
@@ -250,16 +308,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const activeZenMode = isSignedIn && zenMode;
   const effectiveBlindExam = isSignedIn && !activeLesson && blindExamMode;
 
-  const availablePassages = useMemo(() => {
-    const allForLang =
-      activeSessionLanguage === 'bn'
-        ? BANGLA_PASSAGES
-        : activeSessionLanguage === 'ar'
-          ? ARABIC_PASSAGES
-          : ENGLISH_PASSAGES;
-    const filtered = allForLang.filter((p) => p.difficulty === difficultyMode);
-    return filtered.length > 0 ? filtered : allForLang;
-  }, [activeSessionLanguage, difficultyMode]);
+  const availablePassages = useMemo(
+    () => getPassagesForPool(activeSessionLanguage, difficultyMode),
+    [activeSessionLanguage, difficultyMode]
+  );
 
   const currentPassage: PassageItem = useMemo(() => {
     return availablePassages[passageOffset % availablePassages.length];
@@ -270,18 +322,30 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (isCustomMode && customActiveText.trim()) return normalizeSpaces(customActiveText);
 
     const timedWordCount = getExamWordCountForDuration(duration);
-    const startIdx = passageOffset % availablePassages.length;
+    const totalPool = availablePassages.length;
+    const startIdx = passageOffset % totalPool;
+    const remaining = availablePassages
+      .map((_, idx) => idx)
+      .filter((idx) => idx !== startIdx);
+
+    // Deterministic permutation of follow-up passages per runSeed so longer tests also stay fresh
+    for (let i = remaining.length - 1; i > 0; i--) {
+      const j = (runSeed * (i + 3) + i * 7) % (i + 1);
+      [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+    }
+
+    const sequence = [startIdx, ...remaining];
     const collected: string[] = [];
     let offset = 0;
 
-    while (collected.length < timedWordCount && offset < availablePassages.length * 10) {
-      const p = availablePassages[(startIdx + offset) % availablePassages.length];
+    while (collected.length < timedWordCount && offset < sequence.length * 10) {
+      const p = availablePassages[sequence[offset % sequence.length]];
       collected.push(...normalizeSpaces(p.text).split(' ').filter(Boolean));
       offset += 1;
     }
 
     return collected.slice(0, timedWordCount).join(' ');
-  }, [activeLesson, isCustomMode, customActiveText, duration, passageOffset, availablePassages]);
+  }, [activeLesson, isCustomMode, customActiveText, duration, passageOffset, runSeed, availablePassages]);
 
   const targetWords = useMemo(
     () => normalizeSpaces(targetText).normalize('NFC').split(' ').filter(Boolean),
@@ -342,7 +406,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   }, []);
 
   const resetSession = useCallback(
-    (newTime?: number) => {
+    (newTime?: number, advancePassage = false) => {
       finishingRef.current = false;
       isComposingRef.current = false;
       setStrictHint(null);
@@ -352,6 +416,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       setTimeLeft(newTime ?? duration);
       setFinalEval(null);
       setLastElapsed(duration);
+      if (advancePassage && !activeLesson && !isCustomMode) {
+        setPassageOffset((prev) => pickUnseenPassageIndex(availablePassages, prev));
+        setRunSeed((s) => s + 1);
+      }
       requestAnimationFrame(() => {
         const el = hiddenInputRef.current;
         if (el) {
@@ -359,7 +427,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         }
       });
     },
-    [duration]
+    [duration, activeLesson, isCustomMode, availablePassages]
   );
 
   useEffect(() => {
@@ -588,7 +656,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const handleHiddenKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
-      resetSession(duration);
+      resetSession(duration, true);
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && liveEvaluation.charsWithSpaces >= 5) {
@@ -609,7 +677,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (activeLesson) onClearLesson();
     setIsCustomMode(false);
     setLanguageMode(mode);
-    setPassageOffset(0);
+    setPassageOffset(pickUnseenPassageIndex(getPassagesForPool(mode, difficultyMode)));
+    setRunSeed((s) => s + 1);
     resetSession(duration);
   };
 
@@ -617,7 +686,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (activeLesson) onClearLesson();
     setIsCustomMode(false);
     setDifficultyMode(level);
-    setPassageOffset(0);
+    setPassageOffset(pickUnseenPassageIndex(getPassagesForPool(languageMode, level)));
+    setRunSeed((s) => s + 1);
     resetSession(duration);
   };
 
@@ -637,7 +707,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       return;
     }
     if (status === 'finished') {
-      resetSession(duration);
+      resetSession(duration, true);
       setStatus('running');
       requestAnimationFrame(() => hiddenInputRef.current?.focus({ preventScroll: true }));
       return;
@@ -649,7 +719,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const handleNextPassage = () => {
     if (activeLesson) onClearLesson();
     setIsCustomMode(false);
-    setPassageOffset((prev) => (prev + 1) % availablePassages.length);
+    setPassageOffset((prev) => pickUnseenPassageIndex(availablePassages, prev));
+    setRunSeed((s) => s + 1);
     resetSession(duration);
   };
 
@@ -1639,7 +1710,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   <>
                     <button
                       type="button"
-                      onClick={() => resetSession(duration)}
+                      onClick={() => resetSession(duration, true)}
                       className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
                         activeLesson && canAdvance
                           ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700'
@@ -2003,7 +2074,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           <div className="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-[0_2px_10px_rgba(15,23,42,0.03)] text-xs">
             <button
               type="button"
-              onClick={() => resetSession(duration)}
+              onClick={() => resetSession(duration, true)}
               className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
