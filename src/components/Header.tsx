@@ -11,7 +11,6 @@ import {
   Moon,
   Sun,
   Trophy,
-  User as UserIcon,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -131,11 +130,11 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </button>
 
-        {/* Right: Theme Toggle, Sound Toggle, Leaderboard, History, User Profile */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          <PWAInstallButton />
+        {/* Right: Guest shows ONLY Dark Mode + Login; Signed-in shows full controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {user && <PWAInstallButton />}
 
-          {/* Dark / Light Theme Toggle */}
+          {/* Dark / Light Theme Toggle (Always visible) */}
           <button
             type="button"
             onClick={onToggleDarkMode}
@@ -151,146 +150,155 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </button>
 
-          {/* Sound Toggle */}
-          <button
-            type="button"
-            onClick={onToggleSound}
-            aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'টাইপিং শব্দ বন্ধ করুন' : 'টাইপিং শব্দ চালু করুন'}
-            title={soundEnabled ? 'শব্দ চালু আছে' : 'শব্দ বন্ধ আছে'}
-            className={`w-9 h-9 rounded-lg inline-flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-              soundEnabled
-                ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            {soundEnabled ? (
-              <Volume2 className="w-[18px] h-[18px]" />
-            ) : (
-              <VolumeX className="w-[18px] h-[18px]" />
-            )}
-          </button>
-
-          {/* Leaderboard (Personal Best & Milestones Popover) */}
-          <div className="relative">
+          {authLoading ? (
+            <div className="h-9 w-20 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
+          ) : !user ? (
             <button
               type="button"
-              onClick={() => {
-                setLeaderboardOpen((v) => !v);
-                setProfileOpen(false);
-              }}
-              aria-expanded={leaderboardOpen}
-              aria-haspopup="dialog"
-              className={`h-9 px-2.5 sm:px-3 rounded-lg inline-flex items-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                leaderboardOpen
-                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-              }`}
+              onClick={onOpenAuthModal}
+              className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             >
-              <Trophy className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Leaderboard</span>
+              <LogIn className="w-4 h-4 shrink-0" />
+              <span>লগইন</span>
             </button>
-
-            {leaderboardOpen && (
-              <div
-                role="dialog"
-                aria-label="সেরা টাইপিং স্কোর"
-                className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg p-4 z-50 space-y-3"
+          ) : (
+            <>
+              {/* Sound Toggle */}
+              <button
+                type="button"
+                onClick={onToggleSound}
+                aria-pressed={soundEnabled}
+                aria-label={soundEnabled ? 'টাইপিং শব্দ বন্ধ করুন' : 'টাইপিং শব্দ চালু করুন'}
+                title={soundEnabled ? 'শব্দ চালু আছে' : 'শব্দ বন্ধ আছে'}
+                className={`w-9 h-9 rounded-lg inline-flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                  soundEnabled
+                    ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }`}
               >
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <Award className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      ব্যক্তিগত সেরা গতি
-                    </span>
-                  </div>
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
-                    {toBanglaDigits(sessions.length)} সেশন
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">English</p>
-                    <p className="text-sm font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
-                      {personalBestData.bestEn} WPM
-                    </p>
-                  </div>
-                  <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">বাংলা</p>
-                    <p className="text-sm font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
-                      {personalBestData.bestBn} WPM
-                    </p>
-                  </div>
-                  <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">আরবি</p>
-                    <p className="text-sm font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
-                      {personalBestData.bestAr} WPM
-                    </p>
-                  </div>
-                </div>
-
-                {personalBestData.topRuns.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 py-2 text-center">
-                    এখনো কোনো রেকর্ড সংরক্ষিত নেই। একটি টেস্ট সম্পন্ন করলে আপনার সেরা গতি এখানে দেখাবে।
-                  </p>
+                {soundEnabled ? (
+                  <Volume2 className="w-[18px] h-[18px]" />
                 ) : (
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      শীর্ষ ৫টি স্কোর
-                    </p>
-                    {personalBestData.topRuns.map((run, idx) => (
-                      <div
-                        key={run.id}
-                        className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-slate-50/70 dark:bg-slate-800/40"
-                      >
-                        <span className="text-slate-700 dark:text-slate-200 font-medium">
-                          #{toBanglaDigits(idx + 1)} ·{' '}
-                          {run.language === 'bn'
-                            ? 'বাংলা'
-                            : run.language === 'ar'
-                              ? 'আরবি'
-                              : 'English'}
-                        </span>
-                        <span className="font-mono-tabular font-semibold text-blue-600 dark:text-blue-400">
-                          {run.wpm} WPM ({run.accuracy.toFixed(0)}%)
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <VolumeX className="w-[18px] h-[18px]" />
                 )}
+              </button>
 
+              {/* Leaderboard (Personal Best & Milestones Popover) */}
+              <div className="relative">
                 <button
                   type="button"
-                  onClick={() => handleNavClick('progress')}
-                  className="w-full py-2 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors"
+                  onClick={() => {
+                    setLeaderboardOpen((v) => !v);
+                    setProfileOpen(false);
+                  }}
+                  aria-expanded={leaderboardOpen}
+                  aria-haspopup="dialog"
+                  className={`h-9 px-2.5 sm:px-3 rounded-lg inline-flex items-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    leaderboardOpen
+                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                  }`}
                 >
-                  অর্জন ও বিস্তারিত ইতিহাস দেখুন →
+                  <Trophy className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Leaderboard</span>
                 </button>
+
+                {leaderboardOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="সেরা টাইপিং স্কোর"
+                    className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg p-4 z-50 space-y-3"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <Award className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          ব্যক্তিগত সেরা গতি
+                        </span>
+                      </div>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
+                        {toBanglaDigits(sessions.length)} সেশন
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">English</p>
+                        <p className="text-sm font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
+                          {personalBestData.bestEn} WPM
+                        </p>
+                      </div>
+                      <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">বাংলা</p>
+                        <p className="text-sm font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
+                          {personalBestData.bestBn} WPM
+                        </p>
+                      </div>
+                      <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">আরবি</p>
+                        <p className="text-sm font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
+                          {personalBestData.bestAr} WPM
+                        </p>
+                      </div>
+                    </div>
+
+                    {personalBestData.topRuns.length === 0 ? (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 py-2 text-center">
+                        এখনো কোনো রেকর্ড সংরক্ষিত নেই। একটি টেস্ট সম্পন্ন করলে আপনার সেরা গতি এখানে দেখাবে।
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          শীর্ষ ৫টি স্কোর
+                        </p>
+                        {personalBestData.topRuns.map((run, idx) => (
+                          <div
+                            key={run.id}
+                            className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-slate-50/70 dark:bg-slate-800/40"
+                          >
+                            <span className="text-slate-700 dark:text-slate-200 font-medium">
+                              #{toBanglaDigits(idx + 1)} ·{' '}
+                              {run.language === 'bn'
+                                ? 'বাংলা'
+                                : run.language === 'ar'
+                                  ? 'আরবি'
+                                  : 'English'}
+                            </span>
+                            <span className="font-mono-tabular font-semibold text-blue-600 dark:text-blue-400">
+                              {run.wpm} WPM ({run.accuracy.toFixed(0)}%)
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleNavClick('progress')}
+                      className="w-full py-2 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors"
+                    >
+                      অর্জন ও বিস্তারিত ইতিহাস দেখুন →
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {/* History (Navigates to Progress & History Dashboard) */}
-          <button
-            type="button"
-            onClick={() => handleNavClick('progress')}
-            className={`h-9 px-2.5 sm:px-3 rounded-lg inline-flex items-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-              activeTab === 'progress'
-                ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <History className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline">History</span>
-          </button>
+              {/* History (Navigates to Progress & History Dashboard) */}
+              <button
+                type="button"
+                onClick={() => handleNavClick('progress')}
+                className={`h-9 px-2.5 sm:px-3 rounded-lg inline-flex items-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                  activeTab === 'progress'
+                    ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <History className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">History</span>
+              </button>
 
-          {/* User Profile & Courses Menu */}
-          <div className="relative pl-1">
-            {authLoading ? (
-              <div className="h-9 w-12 rounded-full bg-slate-100 dark:bg-slate-800 animate-pulse" />
-            ) : (
-              <>
+              {/* User Profile & Courses Menu */}
+              <div className="relative pl-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -302,15 +310,9 @@ export const Header: React.FC<HeaderProps> = ({
                   aria-label="প্রোফাইল ও মেনু"
                   className="h-9 pl-1 pr-2 rounded-full inline-flex items-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 >
-                  {user ? (
-                    <span className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shadow-xs">
-                      {avatarInitial}
-                    </span>
-                  ) : (
-                    <span className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center">
-                      <UserIcon className="w-4 h-4" />
-                    </span>
-                  )}
+                  <span className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shadow-xs">
+                    {avatarInitial}
+                  </span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 transition-transform duration-150 ${
                       profileOpen ? 'rotate-180' : ''
@@ -323,30 +325,14 @@ export const Header: React.FC<HeaderProps> = ({
                     role="menu"
                     className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg overflow-hidden z-50"
                   >
-                    {user ? (
-                      <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                          {displayName}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          {user.email || user.phoneNumber || 'ক্লাউড সিঙ্ক সক্রিয়'}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="p-3 border-b border-slate-100 dark:border-slate-800">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            onOpenAuthModal();
-                          }}
-                          className="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
-                        >
-                          <LogIn className="w-3.5 h-3.5" />
-                          <span>শিক্ষার্থী প্রবেশ / রেজিস্ট্রেশন</span>
-                        </button>
-                      </div>
-                    )}
+                    <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {displayName}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {user.email || user.phoneNumber || 'ক্লাউড সিঙ্ক সক্রিয়'}
+                      </p>
+                    </div>
 
                     <div className="p-1.5 space-y-0.5">
                       <button
@@ -375,20 +361,18 @@ export const Header: React.FC<HeaderProps> = ({
                         আমার প্রগ্রেস ও ইতিহাস
                       </button>
 
-                      {user && (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => handleNavClick('keyboard')}
-                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
-                            activeTab === 'keyboard'
-                              ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-semibold'
-                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                          }`}
-                        >
-                          কীবোর্ড গাইড
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick('keyboard')}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+                          activeTab === 'keyboard'
+                            ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-semibold'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        কীবোর্ড গাইড
+                      </button>
                     </div>
 
                     <div className="p-1.5 border-t border-slate-100 dark:border-slate-800 space-y-0.5">
@@ -423,27 +407,25 @@ export const Header: React.FC<HeaderProps> = ({
                       </button>
                     </div>
 
-                    {user && (
-                      <div className="p-1.5 border-t border-slate-100 dark:border-slate-800">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            onSignOut();
-                          }}
-                          className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 inline-flex items-center gap-2 transition-colors"
-                        >
-                          <LogOut className="w-4 h-4" />
-                          <span>লগ-আউট</span>
-                        </button>
-                      </div>
-                    )}
+                    <div className="p-1.5 border-t border-slate-100 dark:border-slate-800">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          onSignOut();
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 inline-flex items-center gap-2 transition-colors"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>লগ-আউট</span>
+                      </button>
+                    </div>
                   </div>
                 )}
-              </>
-            )}
-          </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </header>

@@ -252,6 +252,7 @@ export default function App() {
       durationSeconds: number;
       evaluation: TypingEvaluation;
     }) => {
+      if (!user) return;
       const dateKey = getTodayDateKey();
       const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const cloudReady = isCloudSyncEligible(user);
@@ -395,7 +396,7 @@ export default function App() {
         )}
 
         <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
-          {(activeTab === 'practice' || (!user && activeTab !== 'progress')) && (
+          {(!user || activeTab === 'practice') && (
             <TypingArena
               activeLesson={user ? activeLesson : null}
               onSelectLesson={handleStartLesson}
@@ -404,7 +405,7 @@ export default function App() {
               onUpdateLessonTargetWpm={handleUpdateLessonTargetWpm}
               preferredInputMode={preferredInputMode}
               onChangeInputMode={handleChangeInputMode}
-              soundEnabled={soundEnabled}
+              soundEnabled={user ? soundEnabled : false}
               onToggleSound={() => setSoundEnabled((s) => !s)}
               isSignedIn={Boolean(user)}
               learnerDisplayName={
@@ -412,7 +413,7 @@ export default function App() {
               }
               onPromptSignIn={() => setAuthModalOpen(true)}
               onGoToProgress={() => setActiveTab('progress')}
-              sessions={sessions}
+              sessions={user ? sessions : []}
               dailyGoalMinutes={dailyGoalMinutes}
               onSessionComplete={handleSessionComplete}
             />
@@ -429,7 +430,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'progress' && (
+          {user && activeTab === 'progress' && (
             <ProgressDashboard
               sessions={sessions}
               loading={sessionsLoading}
@@ -447,17 +448,17 @@ export default function App() {
 
         <footer className="border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
           <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-            <span>BestType · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও</span>
+            <span>BestType · ইংরেজি, বাংলা ও আরবি টাইপিং অনুশীলন স্টুডিও</span>
             <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => setActiveTab('practice')}
-                className="hover:text-slate-900 dark:hover:text-slate-200"
-              >
-                টাইপিং টেস্ট
-              </button>
               {user ? (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('practice')}
+                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                  >
+                    টাইপিং টেস্ট
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -490,9 +491,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
-                  className="font-semibold text-blue-800 dark:text-blue-400 hover:underline"
+                  className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                 >
-                  প্রগ্রেস ও কোর্স দেখতে প্রবেশ করুন
+                  সব সুবিধা পেতে লগইন করুন
                 </button>
               )}
             </div>

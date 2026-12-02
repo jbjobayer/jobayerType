@@ -8,6 +8,7 @@ import {
   Edit3,
   FileText,
   Globe,
+  Lock,
   Pause,
   Play,
   RefreshCw,
@@ -231,7 +232,19 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  const effectiveBlindExam = !activeLesson && blindExamMode;
+  useEffect(() => {
+    if (!isSignedIn) {
+      setShowAdvancedMenu(false);
+      setShowCustomModal(false);
+      setIsCustomMode(false);
+    }
+  }, [isSignedIn]);
+
+  const activeFontSize: FontSizeOption = isSignedIn ? fontSize : 'md';
+  const activeStrictMode = isSignedIn && strictMode;
+  const activeLockBackspace = isSignedIn && lockBackspace;
+  const activeZenMode = isSignedIn && zenMode;
+  const effectiveBlindExam = isSignedIn && !activeLesson && blindExamMode;
 
   const availablePassages = useMemo(() => {
     const allForLang =
@@ -329,7 +342,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         alignWords: effectiveBlindExam,
       });
 
-      if (evaluation.totalTypedChars >= 5) {
+      if (isSignedIn && evaluation.totalTypedChars >= 5) {
         recordSessionKeyErrors(targetText, finalTyped);
       }
 
@@ -422,7 +435,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (status === 'finished' || status === 'paused') return;
     const rawVal = e.target.value;
 
-    if (lockBackspace && rawVal.length < typedText.length) {
+    if (activeLockBackspace && rawVal.length < typedText.length) {
       setStrictHint('ব্যাকস্পেস লক (Exam) চালু আছে — ভুল সংশোধন করা যাবে না');
       return;
     }
@@ -432,7 +445,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     }
 
     if (
-      strictMode &&
+      activeStrictMode &&
       !effectiveBlindExam &&
       !isComposingRef.current &&
       rawVal.length > typedText.length &&
@@ -565,13 +578,13 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     : 0;
 
   const fontTextClass =
-    fontSize === 'sm'
+    activeFontSize === 'sm'
       ? 'text-lg leading-relaxed'
-      : fontSize === 'lg'
+      : activeFontSize === 'lg'
         ? 'text-2xl sm:text-[25px] leading-relaxed'
         : 'text-xl sm:text-[22px] leading-relaxed';
 
-  const isZenActive = zenMode && status !== 'finished';
+  const isZenActive = activeZenMode && status !== 'finished';
 
   const durationSummaryLabel =
     DURATION_OPTIONS.find((d) => d.seconds === duration)?.label ?? '১ মিনিট';
@@ -604,15 +617,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       {/* Compact Centered Hero Section */}
       {!isZenActive && (
         <div className="text-center pt-1 pb-1 space-y-2.5 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 text-xs font-medium text-amber-800 dark:text-amber-300">
-            <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
-            <span>
-              Daily Challenge: Improve Your Typing Skills
-              {quickStats.todayMin > 0
-                ? ` · আজ ${toBanglaDigits(quickStats.todayMin)}/${toBanglaDigits(dailyGoalMinutes)} মি.`
-                : ''}
-            </span>
-          </div>
+          {isSignedIn && (
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 text-xs font-medium text-amber-800 dark:text-amber-300">
+              <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
+              <span>
+                Daily Challenge: Improve Your Typing Skills
+                {quickStats.todayMin > 0
+                  ? ` · আজ ${toBanglaDigits(quickStats.todayMin)}/${toBanglaDigits(dailyGoalMinutes)} মি.`
+                  : ''}
+              </span>
+            </div>
+          )}
 
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
             Master the <span className="text-blue-600 dark:text-blue-400">Art</span> of Typing
@@ -692,7 +707,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </div>
 
             {/* 3. Duration Selector */}
-            <div className="relative flex items-center px-3.5 h-11">
+            <div className={`relative flex items-center px-3.5 h-11 ${!isSignedIn ? 'rounded-r-xl' : ''}`}>
               <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mr-2" />
               <select
                 aria-label="সময় নির্ধারণ"
@@ -713,27 +728,28 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5" />
             </div>
 
-            {/* 4. Advanced Settings Popover Trigger */}
-            <div className="relative" ref={advancedMenuRef}>
-              <button
-                type="button"
-                onClick={() => setShowAdvancedMenu((v) => !v)}
-                aria-expanded={showAdvancedMenu}
-                aria-haspopup="dialog"
-                className={`h-11 px-4 inline-flex items-center gap-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 rounded-r-xl ${
-                  showAdvancedMenu || strictMode || lockBackspace || zenMode || blindExamMode || isCustomMode
-                    ? 'text-blue-600 dark:text-blue-400 bg-blue-50/60 dark:bg-blue-950/40'
-                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                }`}
-              >
-                <Settings className="w-4 h-4 shrink-0" />
-                <span>সেটিংস</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
-                    showAdvancedMenu ? 'rotate-180' : ''
+            {/* 4. Advanced Settings Popover Trigger (Logged-in users only) */}
+            {isSignedIn && (
+              <div className="relative" ref={advancedMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedMenu((v) => !v)}
+                  aria-expanded={showAdvancedMenu}
+                  aria-haspopup="dialog"
+                  className={`h-11 px-4 inline-flex items-center gap-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 rounded-r-xl ${
+                    showAdvancedMenu || strictMode || lockBackspace || zenMode || blindExamMode || isCustomMode
+                      ? 'text-blue-600 dark:text-blue-400 bg-blue-50/60 dark:bg-blue-950/40'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                   }`}
-                />
-              </button>
+                >
+                  <Settings className="w-4 h-4 shrink-0" />
+                  <span>সেটিংস</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
+                      showAdvancedMenu ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
               {showAdvancedMenu && (
                 <div
@@ -859,7 +875,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   </div>
                 </div>
               )}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* 5. Prominent Blue Primary Action Button */}
@@ -986,97 +1003,112 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 </label>
               </div>
 
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">সাইজ:</span>
-                  {(
-                    [
-                      { id: 'sm', label: 'ছোট' },
-                      { id: 'md', label: 'মাঝারি' },
-                      { id: 'lg', label: 'বড়' },
-                    ] as const
-                  ).map((sz) => (
+              {isSignedIn ? (
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">সাইজ:</span>
+                    {(
+                      [
+                        { id: 'sm', label: 'ছোট' },
+                        { id: 'md', label: 'মাঝারি' },
+                        { id: 'lg', label: 'বড়' },
+                      ] as const
+                    ).map((sz) => (
+                      <button
+                        key={sz.id}
+                        type="button"
+                        onClick={() => setFontSize(sz.id)}
+                        className={`px-2.5 py-1.5 text-xs font-medium rounded-md ${
+                          fontSize === sz.id
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {sz.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
                     <button
-                      key={sz.id}
                       type="button"
-                      onClick={() => setFontSize(sz.id)}
-                      className={`px-2.5 py-1.5 text-xs font-medium rounded-md ${
-                        fontSize === sz.id
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      onClick={() => {
+                        setBlindExamMode((v) => !v);
+                        resetSession(duration);
+                      }}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${
+                        blindExamMode
+                          ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {sz.label}
+                      হিন্টস ছাড়া পরীক্ষা
                     </button>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBlindExamMode((v) => !v);
-                      resetSession(duration);
-                    }}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${
-                      blindExamMode
-                        ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    হিন্টস ছাড়া পরীক্ষা
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStrictMode((v) => !v)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${
-                      strictMode
-                        ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    নিখুঁত মোড
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLockBackspace((v) => !v)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${
-                      lockBackspace
-                        ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    ব্যাকস্পেস লক
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onToggleSound}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${
-                      soundEnabled
-                        ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {soundEnabled ? 'সাউন্ড চালু' : 'সাউন্ড বন্ধ'}
-                  </button>
-                  {!activeLesson && (
                     <button
                       type="button"
-                      onClick={() => setShowCustomModal((v) => !v)}
-                      className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                      onClick={() => setStrictMode((v) => !v)}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${
+                        strictMode
+                          ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
                     >
-                      নিজের লেখা
+                      নিখুঁত মোড
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => setLockBackspace((v) => !v)}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${
+                        lockBackspace
+                          ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      ব্যাকস্পেস লক
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onToggleSound}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${
+                        soundEnabled
+                          ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {soundEnabled ? 'সাউন্ড চালু' : 'সাউন্ড বন্ধ'}
+                    </button>
+                    {!activeLesson && (
+                      <button
+                        type="button"
+                        onClick={() => setShowCustomModal((v) => !v)}
+                        className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                      >
+                        নিজের লেখা
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    সেটিংস, কাস্টম লেখা ও প্রগ্রেস সুবিধা পেতে লগইন করুন
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onPromptSignIn}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white shrink-0"
+                  >
+                    লগইন
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
       </div>
 
-      {/* Custom Passage Drawer */}
-      {showCustomModal && (
+      {/* Custom Passage Drawer (Logged-in only) */}
+      {isSignedIn && showCustomModal && (
         <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -1212,10 +1244,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   ) : (
                     <>
                       মোড: {difficultySummaryLabel} · সময়: {toBanglaDigits(lastElapsed)} সেকেন্ড · CPM:{' '}
-                      {finalEval.cpm} ·{' '}
-                      {isSignedIn && activeSessionLanguage !== 'ar'
-                        ? 'ক্লাউড প্রগ্রেসে সংরক্ষিত'
-                        : 'ব্রাউজারে সংরক্ষিত'}
+                      {finalEval.cpm}
+                      {isSignedIn
+                        ? activeSessionLanguage !== 'ar'
+                          ? ' · ক্লাউড প্রগ্রেসে সংরক্ষিত'
+                          : ' · ব্রাউজারে সংরক্ষিত'
+                        : ' · লগইন না করায় সংরক্ষিত হয়নি'}
                     </>
                   )}
                 </p>
@@ -1226,9 +1260,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               <button
                 type="button"
                 onClick={onPromptSignIn}
-                className="self-start sm:self-auto px-3.5 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-lg transition-colors whitespace-nowrap"
+                className="self-start sm:self-auto px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
               >
-                লগইন করে প্রগ্রেস সেভ করুন
+                লগইন করে সব সুবিধা নিন
               </button>
             )}
           </div>
@@ -1373,74 +1407,101 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </div>
           )}
 
-          {/* Word Count Statistics & 5-Char Breakdown */}
-          <div className="border-t border-b border-slate-200 dark:border-slate-800 py-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Word Count Statistics ও গতি হিসাব (৫ ক্যারেক্টার = ১ ওয়ার্ড)
-              </h3>
-              <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
-                অতিক্রান্ত সময়: {formatTrimmedNumber(lastElapsed / 60, 2)} মিনিট (
-                {toBanglaDigits(lastElapsed)} সে.) · {finalEval.cpm} CPM
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-sm">
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/80">
-                <span className="text-slate-600 dark:text-slate-300">
-                  Characters (with spaces) · স্পেসসহ ক্যারেক্টার
-                </span>
-                <span className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
-                  {toBanglaDigits(finalEval.charsWithSpaces)} টি →{' '}
-                  {formatTrimmedNumber(finalEval.wordsBy5WithSpaces, 1)} ওয়ার্ড (
-                  <span className="text-blue-600 dark:text-blue-400">
-                    {formatTrimmedNumber(finalEval.wpmWithSpaces, 1)} WPM
+          {isSignedIn ? (
+            <>
+              {/* Word Count Statistics & 5-Char Breakdown */}
+              <div className="border-t border-b border-slate-200 dark:border-slate-800 py-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Word Count Statistics ও গতি হিসাব (৫ ক্যারেক্টার = ১ ওয়ার্ড)
+                  </h3>
+                  <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
+                    অতিক্রান্ত সময়: {formatTrimmedNumber(lastElapsed / 60, 2)} মিনিট (
+                    {toBanglaDigits(lastElapsed)} সে.) · {finalEval.cpm} CPM
                   </span>
-                  )
-                </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-sm">
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/80">
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Characters (with spaces) · স্পেসসহ ক্যারেক্টার
+                    </span>
+                    <span className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
+                      {toBanglaDigits(finalEval.charsWithSpaces)} টি →{' '}
+                      {formatTrimmedNumber(finalEval.wordsBy5WithSpaces, 1)} ওয়ার্ড (
+                      <span className="text-blue-600 dark:text-blue-400">
+                        {formatTrimmedNumber(finalEval.wpmWithSpaces, 1)} WPM
+                      </span>
+                      )
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/80">
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Characters (no spaces) · স্পেস ছাড়া ক্যারেক্টার
+                    </span>
+                    <span className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
+                      {toBanglaDigits(finalEval.charsWithoutSpaces)} টি →{' '}
+                      {formatTrimmedNumber(finalEval.wordsBy5WithoutSpaces, 1)} ওয়ার্ড (
+                      <span className="text-blue-600 dark:text-blue-400">
+                        {formatTrimmedNumber(finalEval.wpmWithoutSpaces, 1)} WPM
+                      </span>
+                      )
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/80 md:border-b-0">
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Words · প্রকৃত টাইপ করা শব্দ
+                    </span>
+                    <span className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
+                      {toBanglaDigits(finalEval.actualWordCount)} টি (সঠিক:{' '}
+                      {toBanglaDigits(finalEval.correctWordsCount)}, ভুল:{' '}
+                      {toBanglaDigits(finalEval.wrongWordsCount)})
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between py-1.5">
+                    <span className="text-slate-600 dark:text-slate-300">Lines · লাইন সংখ্যা</span>
+                    <span className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
+                      {toBanglaDigits(finalEval.lineCount)} লাইন · নিট গতি: {finalEval.netWpm} WPM
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/80">
-                <span className="text-slate-600 dark:text-slate-300">
-                  Characters (no spaces) · স্পেস ছাড়া ক্যারেক্টার
+              <SessionErrorAnalysis
+                targetText={targetText}
+                finalTypedText={finalTypedSnapshot}
+                language={activeSessionLanguage}
+                alignWords={effectiveBlindExam}
+                onStartWeakKeyDrill={handleStartWeakKeyDrill}
+              />
+            </>
+          ) : (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <span className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Lock className="w-4 h-4" />
                 </span>
-                <span className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
-                  {toBanglaDigits(finalEval.charsWithoutSpaces)} টি →{' '}
-                  {formatTrimmedNumber(finalEval.wordsBy5WithoutSpaces, 1)} ওয়ার্ড (
-                  <span className="text-blue-600 dark:text-blue-400">
-                    {formatTrimmedNumber(finalEval.wpmWithoutSpaces, 1)} WPM
-                  </span>
-                  )
-                </span>
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    সকল সুযোগ-সুবিধা লগইন করার পর পাবেন
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    বিস্তারিত ভুল বিশ্লেষণ, দুর্বল অক্ষর ড্রিল, ৩০+৩০ লেসন কোর্স, লিডারবোর্ড, কাস্টম লেখা, অ্যাডভান্সড সেটিংস এবং প্রগ্রেস ইতিহাস দেখতে লগইন করুন।
+                  </p>
+                </div>
               </div>
-
-              <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/80 md:border-b-0">
-                <span className="text-slate-600 dark:text-slate-300">
-                  Words · প্রকৃত টাইপ করা শব্দ
-                </span>
-                <span className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
-                  {toBanglaDigits(finalEval.actualWordCount)} টি (সঠিক:{' '}
-                  {toBanglaDigits(finalEval.correctWordsCount)}, ভুল:{' '}
-                  {toBanglaDigits(finalEval.wrongWordsCount)})
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between py-1.5">
-                <span className="text-slate-600 dark:text-slate-300">Lines · লাইন সংখ্যা</span>
-                <span className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
-                  {toBanglaDigits(finalEval.lineCount)} লাইন · নিট গতি: {finalEval.netWpm} WPM
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={onPromptSignIn}
+                className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
+              >
+                লগইন করুন
+              </button>
             </div>
-          </div>
-
-          <SessionErrorAnalysis
-            targetText={targetText}
-            finalTypedText={finalTypedSnapshot}
-            language={activeSessionLanguage}
-            alignWords={effectiveBlindExam}
-            onStartWeakKeyDrill={handleStartWeakKeyDrill}
-          />
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -1495,7 +1556,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 );
               })()}
 
-              {!activeLesson && !isCustomMode && (
+              {isSignedIn && !activeLesson && !isCustomMode && (
                 <button
                   type="button"
                   onClick={handleNextPassage}
@@ -1507,13 +1568,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={onGoToProgress}
-              className="text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-            >
-              প্রতিদিনের প্রগ্রেস ও ইতিহাস দেখুন →
-            </button>
+            {isSignedIn && (
+              <button
+                type="button"
+                onClick={onGoToProgress}
+                className="text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                প্রতিদিনের প্রগ্রেস ও ইতিহাস দেখুন →
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -1536,7 +1599,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Typing Passage
               </h2>
-              {!activeLesson && !isCustomMode && (
+              {isSignedIn && !activeLesson && !isCustomMode && (
                 <>
                   <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
                     ·
@@ -1577,7 +1640,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     : `English · ${difficultySummaryLabel}`}
               </span>
 
-              {!activeLesson && !isCustomMode && (
+              {isSignedIn && !activeLesson && !isCustomMode && (
                 <button
                   type="button"
                   onClick={handleNextPassage}
