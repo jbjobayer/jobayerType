@@ -10,6 +10,7 @@ import { AuthModal } from './components/AuthModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { KeyboardGuide } from './components/KeyboardGuide';
+import { LeaderboardView } from './components/LeaderboardView';
 import { LessonsView } from './components/LessonsView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ProgressDashboard } from './components/ProgressDashboard';
@@ -23,12 +24,15 @@ import {
   saveCloudTypingSession,
   saveLocalProfile,
   saveLocalSessions,
+  subscribeGlobalLeaderboard,
   subscribeUserSessions,
   syncLocalSessionsToCloud,
+  syncUserLeaderboardEntry,
   updateUserPreferences,
 } from './services/progressService';
 import {
   InputMode,
+  LeaderboardEntry,
   LessonItem,
   NavTab,
   PracticeMode,
@@ -50,6 +54,8 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
 
   const [sessions, setSessions] = useState<TypingSessionRecord[]>(() => loadLocalSessions());
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState<number>(
@@ -126,6 +132,11 @@ export default function App() {
         const unsub = subscribeUserSessions(currentUser.uid, (cloudSessions) => {
           setSessions(cloudSessions);
           setSessionsLoading(false);
+          if (cloudSessions.length > 0) {
+            syncUserLeaderboardEntry(currentUser, cloudSessions, profile.displayName).catch(
+              (err) => console.error(err)
+            );
+          }
         });
         setUnsub(unsub);
       } catch (err) {
@@ -139,6 +150,7 @@ export default function App() {
 
   useEffect(() => {
     let unsubSessions: (() => void) | null = null;
+    let unsubLeaderboard: (() => void) | null = null;
 
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -148,14 +160,31 @@ export default function App() {
         unsubSessions();
         unsubSessions = null;
       }
+      if (unsubLeaderboard) {
+        unsubLeaderboard();
+        unsubLeaderboard = null;
+      }
 
       if (currentUser) {
+        setLeaderboardLoading(true);
+        unsubLeaderboard = subscribeGlobalLeaderboard(
+          (entries) => {
+            setLeaderboardEntries(entries);
+            setLeaderboardLoading(false);
+          },
+          () => {
+            setLeaderboardLoading(false);
+          }
+        );
+
         await attachCloudSync(currentUser, (fn) => {
           unsubSessions = fn;
         });
       } else {
         setActiveTab('practice');
         setActiveLesson(null);
+        setLeaderboardEntries([]);
+        setLeaderboardLoading(false);
         setSessions(loadLocalSessions());
         const localProf = loadLocalProfile();
         setDailyGoalMinutes(localProf.dailyGoalMinutes);
@@ -168,6 +197,7 @@ export default function App() {
     return () => {
       unsubAuth();
       if (unsubSessions) unsubSessions();
+      if (unsubLeaderboard) unsubLeaderboard();
     };
   }, [attachCloudSync]);
 
@@ -281,7 +311,7 @@ export default function App() {
       const nextLocal = [record, ...loadLocalSessions()];
       saveLocalSessions(nextLocal);
 
-      if (user && cloudReady && record.language !== 'ar') {
+      if (user && cloudReady) {
         try {
           await saveCloudTypingSession(
             user.uid,
@@ -303,6 +333,7 @@ export default function App() {
             },
             sessionId
           );
+          await syncUserLeaderboardEntry(user, [record, ...sessions]);
         } catch (err) {
           console.error(err);
           setStatusNotice('সেশন ক্লাউডে সেভ করতে সমস্যা হয়েছে, তবে ব্রাউজারে সংরক্ষিত আছে।');
@@ -311,7 +342,7 @@ export default function App() {
         setSessions(nextLocal);
       }
     },
-    [user]
+    [user, sessions]
   );
 
   const handleDeleteSession = async (sessionId: string) => {
@@ -333,6 +364,13 @@ export default function App() {
     setActiveTab('practice');
   };
 
+  const handleSelectTab = (tab: NavTab) => {
+    if (tab === 'exam' || tab === 'practice') {
+      setActiveLesson(null);
+    }
+    setActiveTab(tab);
+  };
+
   const needsEmailVerification = Boolean(user && !isCloudSyncEligible(user));
 
   return (
@@ -340,14 +378,13 @@ export default function App() {
       <div className="min-h-screen flex flex-col bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <Header
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={handleSelectTab}
           learnLanguage={learnLanguage}
           onSelectLearnLanguage={(lang) => setLearnLanguage(lang)}
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode((d) => !d)}
           soundEnabled={soundEnabled}
           onToggleSound={() => setSoundEnabled((s) => !s)}
-          sessions={sessions}
           user={user}
           authLoading={authLoading}
           onOpenAuthModal={() => setAuthModalOpen(true)}
@@ -396,9 +433,9 @@ export default function App() {
         )}
 
         <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
-          {(!user || activeTab === 'practice') && (
+          {(!user || activeTab === 'practice' || activeTab === 'exam') && (
             <TypingArena
-              activeLesson={user ? activeLesson : null}
+              activeLesson={user && activeTab === 'practice' ? activeLesson : null}
               onSelectLesson={handleStartLesson}
               onClearLesson={() => setActiveLesson(null)}
               lessonTargetWpm={lessonTargetWpm}
@@ -408,6 +445,7 @@ export default function App() {
               soundEnabled={user ? soundEnabled : false}
               onToggleSound={() => setSoundEnabled((s) => !s)}
               isSignedIn={Boolean(user)}
+              isExamView={Boolean(user && activeTab === 'exam')}
               learnerDisplayName={
                 user?.displayName || user?.email?.split('@')[0] || user?.phoneNumber || 'শিক্ষার্থী'
               }
@@ -430,6 +468,16 @@ export default function App() {
             />
           )}
 
+          {user && activeTab === 'leaderboard' && (
+            <LeaderboardView
+              entries={leaderboardEntries}
+              loading={leaderboardLoading}
+              currentUserId={user.uid}
+              onStartExam={() => handleSelectTab('exam')}
+              onStartPractice={() => handleSelectTab('practice')}
+            />
+          )}
+
           {user && activeTab === 'progress' && (
             <ProgressDashboard
               sessions={sessions}
@@ -437,7 +485,7 @@ export default function App() {
               dailyGoalMinutes={dailyGoalMinutes}
               onUpdateDailyGoal={handleUpdateDailyGoal}
               onDeleteSession={handleDeleteSession}
-              onStartPractice={() => setActiveTab('practice')}
+              onStartPractice={() => handleSelectTab('practice')}
               isSignedIn={Boolean(user)}
               onPromptSignIn={() => setAuthModalOpen(true)}
             />
@@ -454,37 +502,31 @@ export default function App() {
                 <>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('practice')}
+                    onClick={() => handleSelectTab('practice')}
                     className="hover:text-slate-900 dark:hover:text-slate-200"
                   >
-                    টাইপিং টেস্ট
+                    ফ্রি টাইপিং
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setLearnLanguage('bn');
-                      setActiveTab('lessons');
-                    }}
+                    onClick={() => handleSelectTab('exam')}
                     className="hover:text-slate-900 dark:hover:text-slate-200"
                   >
-                    বাংলা ৩০ লেসন
+                    পরিক্ষা দিন
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setLearnLanguage('en');
-                      setActiveTab('lessons');
-                    }}
+                    onClick={() => setActiveTab('lessons')}
                     className="hover:text-slate-900 dark:hover:text-slate-200"
                   >
-                    English 30 Lessons
+                    টাইপ শিখুন
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('progress')}
+                    onClick={() => setActiveTab('leaderboard')}
                     className="hover:text-slate-900 dark:hover:text-slate-200"
                   >
-                    আমার প্রগ্রেস
+                    লিডারবোর্ড
                   </button>
                 </>
               ) : (

@@ -4,7 +4,7 @@ export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 export type DurationOption = 60 | 120 | 300 | 600;
 export type InputMode = 'system' | 'phonetic' | 'bijoy';
 export type PracticeMode = 'test' | 'lesson' | 'custom';
-export type NavTab = 'practice' | 'lessons' | 'progress' | 'keyboard';
+export type NavTab = 'practice' | 'exam' | 'lessons' | 'leaderboard' | 'progress' | 'keyboard';
 
 export interface PassageItem {
   id: string;
@@ -85,4 +85,14 @@ export interface UserProfile {
   dailyGoalMinutes: number;
   preferredInputMode: InputMode;
   lessonTargetWpm: number;
+}
+
+export interface LeaderboardEntry {
+  uid: string;
+  displayName: string;
+  bestWpm: number;
+  bestAccuracy: number;
+  bestLanguage: SessionLanguage;
+  totalSessions: number;
+  updatedAtMs: number;
 }

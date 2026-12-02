@@ -65,7 +65,7 @@
         },
         "language": {
           "type": "string",
-          "enum": ["bn", "en"],
+          "enum": ["bn", "en", "ar"],
           "description": "Language practiced in this session."
         },
         "mode": {
@@ -149,6 +149,57 @@
         "dateKey",
         "createdAt"
       ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Non-PII public leaderboard summary per user ranked by highest WPM.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Public learner display name without PII."
+        },
+        "bestWpm": {
+          "type": "number",
+          "description": "Highest net WPM achieved across sessions (0 to 400)."
+        },
+        "bestAccuracy": {
+          "type": "number",
+          "description": "Accuracy percentage corresponding to the best WPM run (0 to 100)."
+        },
+        "bestLanguage": {
+          "type": "string",
+          "enum": ["bn", "en", "ar"],
+          "description": "Language of the highest WPM session."
+        },
+        "totalSessions": {
+          "type": "number",
+          "description": "Total completed typing sessions (0 to 100000)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "bestWpm",
+        "bestAccuracy",
+        "bestLanguage",
+        "totalSessions",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -159,6 +210,10 @@
     "/users/{userId}/sessions/{sessionId}": {
       "schema": { "$ref": "#/entities/TypingSession" },
       "description": "Immutable daily typing session records belonging to the parent user."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Global signed-in leaderboard collection ordered by bestWpm without PII."
     }
   }
 }

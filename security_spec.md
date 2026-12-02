@@ -6,6 +6,7 @@
 3. `TypingSession` documents are immutable once created (`allow update: if false`), preventing retroactive tampering with recorded WPM or accuracy history.
 4. All `createdAt` and `updatedAt` timestamps must match `request.time` (server timestamps).
 5. All strings have strict `.size()` bounds, all IDs match `^[a-zA-Z0-9_\-]+$`, and all numeric metrics are bounded to realistic physical ranges.
+6. A `LeaderboardEntry` document at `/leaderboard/{userId}` stores only non-PII ranking fields (`uid`, `displayName`, `bestWpm`, `bestAccuracy`, `bestLanguage`, `totalSessions`, `updatedAt`), can be listed/read by authenticated users (`isSignedIn()`), and can only be created or updated by the verified owning user whose `/users/{userId}` profile exists.
 
 ## 2. Adversarial Payloads ("Dirty Dozen")
 1. **Unauthenticated Profile Read**: Anonymous user attempts `get` on `/users/user_123` -> `PERMISSION_DENIED`.
@@ -17,6 +18,8 @@
 7. **Unverified Email Write**: User with `email_verified: false` attempts to create a session -> `PERMISSION_DENIED`.
 8. **Orphaned Session Creation**: User A attempts to create `/users/user_A/sessions/s1` when `/users/user_A` does not exist -> `PERMISSION_DENIED`.
 9. **ID Poisoning Attack**: User A attempts to create `/users/user_A/sessions/bad$id/..` or a 2KB sessionId -> `PERMISSION_DENIED`.
-10. **Numeric Range Poisoning**: User A creates a session with `wpm: 99999` or `errorRate: -50` -> `PERMISSION_DENIED`.
+10. **Numeric Range Poisoning**: User A creates a session or leaderboard entry with `wpm: 99999` or `errorRate: -50` -> `PERMISSION_DENIED`.
 11. **Client Timestamp Spoofing**: User A creates a session with a forged past `createdAt` instead of `request.time` -> `PERMISSION_DENIED`.
 12. **Session History Mutation**: User A attempts to `update` an existing session at `/users/user_A/sessions/s1` -> `PERMISSION_DENIED`.
+13. **Cross-User Leaderboard Spoofing**: Authenticated User A attempts to write `/leaderboard/user_B` or read `/leaderboard` while unauthenticated -> `PERMISSION_DENIED`.
+

@@ -5,6 +5,7 @@ import {
   getDoc,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -14,7 +15,13 @@ import {
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { InputMode, TypingSessionRecord, UserProfile } from '../types/typing';
+import {
+  InputMode,
+  LeaderboardEntry,
+  SessionLanguage,
+  TypingSessionRecord,
+  UserProfile,
+} from '../types/typing';
 
 const LOCAL_SESSIONS_KEY = 'bornogoti_sessions_v1';
 const LOCAL_PROFILE_KEY = 'bornogoti_profile_v1';
@@ -70,6 +77,12 @@ function normalizeInputMode(raw: unknown): InputMode {
   if (raw === 'phonetic') return 'phonetic';
   if (raw === 'bijoy') return 'bijoy';
   return 'system';
+}
+
+function normalizeSessionLanguage(raw: unknown): SessionLanguage {
+  if (raw === 'bn') return 'bn';
+  if (raw === 'ar') return 'ar';
+  return 'en';
 }
 
 function normalizeLessonTargetWpm(raw: unknown): number {
@@ -234,7 +247,7 @@ export async function saveCloudTypingSession(
 
   const payload = {
     userId: safeUid,
-    language: session.language === 'en' ? 'en' : 'bn',
+    language: normalizeSessionLanguage(session.language),
     mode:
       session.mode === 'lesson' || session.mode === 'custom' ? session.mode : 'test',
     lessonId: (session.lessonId ?? '').slice(0, 80),
@@ -293,7 +306,7 @@ export function subscribeUserSessions(
         return {
           id: d.id,
           userId: String(data.userId ?? safeUid),
-          language: data.language === 'en' ? 'en' : 'bn',
+          language: normalizeSessionLanguage(data.language),
           mode:
             data.mode === 'lesson' || data.mode === 'custom' ? data.mode : 'test',
           lessonId: String(data.lessonId ?? ''),
@@ -351,4 +364,127 @@ export async function syncLocalSessionsToCloud(userId: string): Promise<void> {
 
   const marked = local.map((s) => ({ ...s, synced: true }));
   saveLocalSessions(marked);
+}
+
+export async function syncUserLeaderboardEntry(
+  user: User,
+  sessions: TypingSessionRecord[],
+  profileDisplayName?: string
+): Promise<void> {
+  if (!isCloudSyncEligible(user) || sessions.length === 0) return;
+
+  const safeUid = sanitizeId(user.uid);
+  const path = `leaderboard/${safeUid}`;
+  const docRef = doc(db, 'leaderboard', safeUid);
+
+  const bestRun = sessions.reduce<TypingSessionRecord>((best, current) => {
+    const currWpm = Number(current.wpm ?? 0);
+    const bestWpm = Number(best.wpm ?? 0);
+    if (currWpm > bestWpm) return current;
+    if (currWpm === bestWpm && Number(current.accuracy ?? 0) > Number(best.accuracy ?? 0)) {
+      return current;
+    }
+    return best;
+  }, sessions[0]);
+
+  const bestWpm = clamp(Math.round(Number(bestRun.wpm ?? 0)), 0, 400);
+  const bestAccuracy = clamp(Number((bestRun.accuracy ?? 100).toFixed(1)), 0, 100);
+  const bestLanguage = normalizeSessionLanguage(bestRun.language);
+  const totalSessions = clamp(Math.round(sessions.length), 0, 100000);
+  const displayName = sanitizeDisplayName(
+    profileDisplayName || user.displayName || user.email?.split('@')[0] || user.phoneNumber
+  );
+
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const prev = snap.data();
+      const prevBestWpm = Number(prev.bestWpm ?? 0);
+      const prevBestAcc = Number(prev.bestAccuracy ?? 0);
+      const prevTotal = Number(prev.totalSessions ?? 0);
+      const prevName = String(prev.displayName ?? '');
+      const prevLang = normalizeSessionLanguage(prev.bestLanguage);
+
+      const finalBestWpm = Math.max(prevBestWpm, bestWpm);
+      const usePrevMetrics = prevBestWpm > bestWpm;
+      const finalBestAcc = usePrevMetrics ? prevBestAcc : bestAccuracy;
+      const finalBestLang = usePrevMetrics ? prevLang : bestLanguage;
+      const finalTotal = Math.max(prevTotal, totalSessions);
+
+      if (
+        finalBestWpm === prevBestWpm &&
+        finalBestAcc === prevBestAcc &&
+        finalBestLang === prevLang &&
+        finalTotal === prevTotal &&
+        displayName === prevName
+      ) {
+        return;
+      }
+
+      await updateDoc(docRef, {
+        displayName,
+        bestWpm: clamp(Math.round(finalBestWpm), 0, 400),
+        bestAccuracy: clamp(Number(finalBestAcc.toFixed(1)), 0, 100),
+        bestLanguage: finalBestLang,
+        totalSessions: clamp(Math.round(finalTotal), 0, 100000),
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+
+    await setDoc(docRef, {
+      uid: safeUid,
+      displayName,
+      bestWpm,
+      bestAccuracy,
+      bestLanguage,
+      totalSessions,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export function subscribeGlobalLeaderboard(
+  onData: (entries: LeaderboardEntry[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const path = 'leaderboard';
+  const q = query(
+    collection(db, 'leaderboard'),
+    orderBy('bestWpm', 'desc'),
+    limit(50)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const entries: LeaderboardEntry[] = snapshot.docs.map((d) => {
+        const data = d.data();
+        const ts = data.updatedAt as Timestamp | null;
+        const updatedAtMs = ts && typeof ts.toMillis === 'function' ? ts.toMillis() : Date.now();
+        return {
+          uid: String(data.uid ?? d.id),
+          displayName: sanitizeDisplayName(data.displayName),
+          bestWpm: Number(data.bestWpm ?? 0),
+          bestAccuracy: Number(data.bestAccuracy ?? 100),
+          bestLanguage: normalizeSessionLanguage(data.bestLanguage),
+          totalSessions: Number(data.totalSessions ?? 0),
+          updatedAtMs,
+        };
+      });
+      entries.sort((a, b) => {
+        if (b.bestWpm !== a.bestWpm) return b.bestWpm - a.bestWpm;
+        return b.bestAccuracy - a.bestAccuracy;
+      });
+      onData(entries);
+    },
+    (error) => {
+      if (onError) {
+        onError(error);
+      }
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
 }
