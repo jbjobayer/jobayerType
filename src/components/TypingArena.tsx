@@ -51,7 +51,7 @@ import {
   splitGraphemes,
   toBanglaDigits,
 } from '../utils/typingMetrics';
-import { PlaybackFrame, SessionPlaybackPanel } from './SessionPlaybackPanel';
+import { SessionErrorAnalysis } from './SessionErrorAnalysis';
 import { TargetSpeedBar } from './TargetSpeedBar';
 import { VisualKeyboard } from './VisualKeyboard';
 
@@ -188,8 +188,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   );
   const [finalEval, setFinalEval] = useState<TypingEvaluation | null>(null);
   const [lastElapsed, setLastElapsed] = useState<number>(60);
-  const [playbackFrames, setPlaybackFrames] = useState<PlaybackFrame[]>([]);
-  const [playbackTotalMs, setPlaybackTotalMs] = useState<number>(1000);
   const [finalTypedSnapshot, setFinalTypedSnapshot] = useState<string>('');
 
   const isComposingRef = useRef(false);
@@ -197,32 +195,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const activeWordRef = useRef<HTMLSpanElement | null>(null);
   const promptBoxRef = useRef<HTMLDivElement | null>(null);
   const finishingRef = useRef(false);
-
-  const sessionStartMsRef = useRef<number | null>(null);
-  const pausedAtMsRef = useRef<number | null>(null);
-  const totalPausedMsRef = useRef<number>(0);
-  const deltaFramesRef = useRef<Array<{ tMs: number; p: number; add: string }>>([]);
-  const lastFrameTextRef = useRef<string>('');
-
-  const recordTextFrame = useCallback((nextText: string) => {
-    const now = performance.now();
-    if (sessionStartMsRef.current === null) {
-      sessionStartMsRef.current = now;
-    }
-    const tMs = Math.max(
-      0,
-      Math.round(now - sessionStartMsRef.current - totalPausedMsRef.current)
-    );
-    const prev = lastFrameTextRef.current;
-    if (prev === nextText) return;
-    let p = 0;
-    const minLen = Math.min(prev.length, nextText.length);
-    while (p < minLen && prev.charCodeAt(p) === nextText.charCodeAt(p)) {
-      p += 1;
-    }
-    deltaFramesRef.current.push({ tMs, p, add: nextText.slice(p) });
-    lastFrameTextRef.current = nextText;
-  }, []);
 
   // Quick daily overview for attractive hero summary strip
   const quickStats = useMemo(() => {
@@ -385,14 +357,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const resetSession = useCallback(
     (newTime?: number) => {
       finishingRef.current = false;
-      sessionStartMsRef.current = null;
-      pausedAtMsRef.current = null;
-      totalPausedMsRef.current = 0;
-      deltaFramesRef.current = [];
-      lastFrameTextRef.current = '';
       setStrictHint(null);
-      setPlaybackFrames([]);
-      setPlaybackTotalMs(1000);
       setFinalTypedSnapshot('');
       setTypedText('');
       setPhoneticBuffer('');
@@ -432,20 +397,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         setPhoneticBuffer('');
       }
 
-      recordTextFrame(finalTyped);
-      let cur = '';
-      const rebuiltFrames: PlaybackFrame[] = [];
-      for (const d of deltaFramesRef.current) {
-        cur = cur.slice(0, d.p) + d.add;
-        rebuiltFrames.push({ tMs: d.tMs, text: cur });
-      }
-
       const elapsed =
         effectiveGoalMode === 'words'
           ? Math.max(1, stopwatchSeconds)
           : Math.max(1, duration - timeLeft);
-      const lastFrameMs =
-        rebuiltFrames.length > 0 ? rebuiltFrames[rebuiltFrames.length - 1].tMs : elapsed * 1000;
       const evaluation = evaluateTyping(targetText, finalTyped, elapsed, {
         alignWords: effectiveBlindExam,
       });
@@ -460,8 +415,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       }
 
       setFinalTypedSnapshot(finalTyped);
-      setPlaybackFrames(rebuiltFrames);
-      setPlaybackTotalMs(Math.max(1000, elapsed * 1000, lastFrameMs));
       setLastElapsed(elapsed);
       setFinalEval(evaluation);
       setStatus('finished');
@@ -504,7 +457,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       effectiveBlindExam,
       isCustomMode,
       currentPassage.id,
-      recordTextFrame,
     ]
   );
 
@@ -582,9 +534,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     }
 
     if (status === 'idle' && rawVal.length > 0) {
-      sessionStartMsRef.current = performance.now();
-      totalPausedMsRef.current = 0;
-      pausedAtMsRef.current = null;
       setStatus('running');
     }
 
@@ -609,7 +558,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
           const nextTyped = `${typedText}${converted}${sep}`;
           setTypedText(nextTyped);
-          recordTextFrame(nextTyped);
           setPhoneticBuffer('');
           if (soundEnabled) playKeySound('click');
 
@@ -626,7 +574,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
       if (rawVal.length < typedText.length) {
         setTypedText(rawVal);
-        recordTextFrame(rawVal);
         setPhoneticBuffer('');
         return;
       }
@@ -664,7 +611,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         }
 
         setTypedText(acc);
-        recordTextFrame(acc);
         setPhoneticBuffer('');
         if (soundEnabled) playKeySound('click');
 
@@ -701,7 +647,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     }
 
     setTypedText(rawVal);
-    recordTextFrame(rawVal);
     if (soundEnabled && rawVal.length > typedText.length) {
       playKeySound('click');
     }
@@ -752,19 +697,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       return;
     }
 
-    if (status === 'idle') {
-      sessionStartMsRef.current = performance.now();
-      totalPausedMsRef.current = 0;
-      pausedAtMsRef.current = null;
-      setStatus('running');
-      requestAnimationFrame(() => {
-        textareaRef.current?.focus();
-      });
-    } else if (status === 'paused') {
-      if (pausedAtMsRef.current !== null) {
-        totalPausedMsRef.current += performance.now() - pausedAtMsRef.current;
-        pausedAtMsRef.current = null;
-      }
+    if (status === 'idle' || status === 'paused') {
       setStatus('running');
       requestAnimationFrame(() => {
         textareaRef.current?.focus();
@@ -1862,11 +1795,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             );
           })()}
 
-          <SessionPlaybackPanel
+          <SessionErrorAnalysis
             targetText={targetText}
             finalTypedText={finalTypedSnapshot}
-            totalDurationMs={playbackTotalMs}
-            frames={playbackFrames}
             language={activeSessionLanguage}
             alignWords={effectiveBlindExam}
             onStartWeakKeyDrill={handleStartWeakKeyDrill}
@@ -2050,17 +1981,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      setStatus((prev) => {
-                        if (prev === 'running') {
-                          pausedAtMsRef.current = performance.now();
-                          return 'paused';
-                        }
-                        if (pausedAtMsRef.current !== null) {
-                          totalPausedMsRef.current += performance.now() - pausedAtMsRef.current;
-                          pausedAtMsRef.current = null;
-                        }
-                        return 'running';
-                      })
+                      setStatus((prev) => (prev === 'running' ? 'paused' : 'running'))
                     }
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
                   >
@@ -2234,10 +2155,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    if (pausedAtMsRef.current !== null) {
-                      totalPausedMsRef.current += performance.now() - pausedAtMsRef.current;
-                      pausedAtMsRef.current = null;
-                    }
                     setStatus('running');
                     textareaRef.current?.focus();
                   }}
@@ -2259,7 +2176,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               onCompositionEnd={(e) => {
                 isComposingRef.current = false;
                 setTypedText(e.currentTarget.value);
-                recordTextFrame(e.currentTarget.value);
               }}
               disabled={status === 'paused'}
               spellCheck={false}
