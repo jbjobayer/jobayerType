@@ -46,6 +46,14 @@ export interface TypingEvaluation {
   correctWordsCount: number;
   wrongWordsCount: number;
   mistypedWords: MistypedWord[];
+  charsWithSpaces: number;
+  charsWithoutSpaces: number;
+  wordsBy5WithSpaces: number;
+  wordsBy5WithoutSpaces: number;
+  wpmWithSpaces: number;
+  wpmWithoutSpaces: number;
+  actualWordCount: number;
+  lineCount: number;
 }
 
 export interface TypingSessionRecord {

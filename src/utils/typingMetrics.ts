@@ -6,6 +6,11 @@ export function toBanglaDigits(value: number | string): string {
   return String(value).replace(/\d/g, (d) => BANGLA_DIGITS[Number(d)] ?? d);
 }
 
+export function formatTrimmedNumber(value: number, decimals = 1): string {
+  const fixed = Number(value.toFixed(decimals));
+  return Number.isInteger(fixed) ? String(fixed) : fixed.toFixed(decimals);
+}
+
 export function formatClock(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
   const hrs = Math.floor(safe / 3600);
@@ -174,9 +179,23 @@ export function evaluateTyping(
       wordsCompleted: 0,
       correctWordsCount: 0,
       wrongWordsCount: 0,
-      mistypedWords: []
+      mistypedWords: [],
+      charsWithSpaces: 0,
+      charsWithoutSpaces: 0,
+      wordsBy5WithSpaces: 0,
+      wordsBy5WithoutSpaces: 0,
+      wpmWithSpaces: 0,
+      wpmWithoutSpaces: 0,
+      actualWordCount: 0,
+      lineCount: 0,
     };
   }
+
+  // MS Word Word Count equivalent metrics (Unicode characters with/without spaces)
+  const charsWithSpaces = Array.from(typedText.replace(/[\r\n]+/g, '')).length;
+  const charsWithoutSpaces = Array.from(typedText.replace(/\s+/g, '')).length;
+  const actualWordCount = typedText.trim() ? typedText.trim().split(/\s+/).length : 0;
+  const lineCount = typedText.split(/\r?\n/).length;
 
   // Split typed text preserving whether user has pressed space after current word
   const endsWithWhitespace = /\s$/.test(typedText);
@@ -247,12 +266,19 @@ export function evaluateTyping(
     }
 
     const safeElapsedMin = Math.max(elapsedSeconds, 1) / 60;
-    const grossWpm = totalTypedChars > 0 ? Math.round((totalTypedChars / 5) / safeElapsedMin) : 0;
-    const netWpm = totalTypedChars > 0 ? Math.max(0, Math.round((correctChars / 5) / safeElapsedMin)) : 0;
-    const cpm = totalTypedChars > 0 ? Math.round(correctChars / safeElapsedMin) : 0;
+    const wordsBy5WithSpaces = Number((charsWithSpaces / 5).toFixed(2));
+    const wordsBy5WithoutSpaces = Number((charsWithoutSpaces / 5).toFixed(2));
+    const wpmWithSpaces =
+      charsWithSpaces > 0 ? Number(((charsWithSpaces / 5) / safeElapsedMin).toFixed(1)) : 0;
+    const wpmWithoutSpaces =
+      charsWithoutSpaces > 0 ? Number(((charsWithoutSpaces / 5) / safeElapsedMin).toFixed(1)) : 0;
+
     const denom = Math.max(totalTypedChars, correctChars + errorCount);
     const errorRate = denom > 0 ? Math.min(100, Number(((errorCount / denom) * 100).toFixed(1))) : 0;
     const accuracy = denom > 0 ? Math.max(0, Number((100 - errorRate).toFixed(1))) : 100;
+    const grossWpm = charsWithSpaces > 0 ? Math.round(wpmWithSpaces) : 0;
+    const netWpm = charsWithSpaces > 0 ? Math.max(0, Math.round(wpmWithSpaces * (accuracy / 100))) : 0;
+    const cpm = charsWithSpaces > 0 ? Math.round(charsWithSpaces / safeElapsedMin) : 0;
 
     return {
       totalTypedChars,
@@ -267,6 +293,14 @@ export function evaluateTyping(
       correctWordsCount,
       wrongWordsCount,
       mistypedWords,
+      charsWithSpaces,
+      charsWithoutSpaces,
+      wordsBy5WithSpaces,
+      wordsBy5WithoutSpaces,
+      wpmWithSpaces,
+      wpmWithoutSpaces,
+      actualWordCount,
+      lineCount,
     };
   }
 
@@ -327,13 +361,19 @@ export function evaluateTyping(
   }
 
   const safeElapsedMin = Math.max(elapsedSeconds, 1) / 60;
-  const grossWpm = totalTypedChars > 0 ? Math.round((totalTypedChars / 5) / safeElapsedMin) : 0;
-  const netWpm = totalTypedChars > 0 ? Math.max(0, Math.round((correctChars / 5) / safeElapsedMin)) : 0;
-  const cpm = totalTypedChars > 0 ? Math.round(correctChars / safeElapsedMin) : 0;
+  const wordsBy5WithSpaces = Number((charsWithSpaces / 5).toFixed(2));
+  const wordsBy5WithoutSpaces = Number((charsWithoutSpaces / 5).toFixed(2));
+  const wpmWithSpaces =
+    charsWithSpaces > 0 ? Number(((charsWithSpaces / 5) / safeElapsedMin).toFixed(1)) : 0;
+  const wpmWithoutSpaces =
+    charsWithoutSpaces > 0 ? Number(((charsWithoutSpaces / 5) / safeElapsedMin).toFixed(1)) : 0;
 
   const denom = Math.max(totalTypedChars, correctChars + errorCount);
   const errorRate = denom > 0 ? Math.min(100, Number(((errorCount / denom) * 100).toFixed(1))) : 0;
   const accuracy = denom > 0 ? Math.max(0, Number((100 - errorRate).toFixed(1))) : 100;
+  const grossWpm = charsWithSpaces > 0 ? Math.round(wpmWithSpaces) : 0;
+  const netWpm = charsWithSpaces > 0 ? Math.max(0, Math.round(wpmWithSpaces * (accuracy / 100))) : 0;
+  const cpm = charsWithSpaces > 0 ? Math.round(charsWithSpaces / safeElapsedMin) : 0;
 
   return {
     totalTypedChars,
@@ -347,6 +387,14 @@ export function evaluateTyping(
     wordsCompleted: completedCount,
     correctWordsCount,
     wrongWordsCount,
-    mistypedWords
+    mistypedWords,
+    charsWithSpaces,
+    charsWithoutSpaces,
+    wordsBy5WithSpaces,
+    wordsBy5WithoutSpaces,
+    wpmWithSpaces,
+    wpmWithoutSpaces,
+    actualWordCount,
+    lineCount,
   };
 }
