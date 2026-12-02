@@ -1,168 +1,241 @@
 import { PassageItem } from '../types/typing';
 
 export const BANGLA_PASSAGES: PassageItem[] = [
+  // ================= EASY (সহজ শব্দ) =================
   {
-    id: 'bn-current-affairs-1',
+    id: 'bn-easy-1',
     language: 'bn',
-    title: 'আন্তর্জাতিক রাজনীতি ও জনমত',
-    category: 'সমসাময়িক বিশ্লেষণ',
-    text: 'আমরা এই চার দেশের জাতীয় নির্বাচনের ফলাফল নিয়ে আলোচনা করে দেখতে পারি ভূরাজনীতির নতুন যুগে কীভাবে বিশ্ব জনমত গঠিত হচ্ছে এবং এক দেশের রাজনৈতিক অবস্থা অন্য দেশের নির্বাচনে কী প্রভাব ফেলে। গণতান্ত্রিক সমাজে মানুষের সচেতন অংশগ্রহণ ও সঠিক তথ্যের প্রবাহ একটি শক্তিশালী রাষ্ট্র গঠনে গুরুত্বপূর্ণ ভূমিকা রাখে।'
+    difficulty: 'easy',
+    title: 'প্রতিদিনের সহজ কথা',
+    category: 'Easy · সহজ',
+    text: 'আমরা প্রতিদিন সকালে ঘুম থেকে উঠে পড়াশোনা করি। আকাশ অনেক নীল এবং সকালের বাতাস খুব ঠান্ডা। বাড়ির পাশে একটি ছোট নদী বয়ে চলে। ভালো মানুষ সবাই ভালোবাসে। সময় মতো কাজ করা খুব ভালো অভ্যাস। বাবা ও মা আমাদের সবার জন্য অনেক কষ্ট করেন। আমরা মন দিয়ে লেখাপড়া করব এবং বড় হয়ে দেশের সেবা করব।'
   },
   {
-    id: 'bn-language-1',
+    id: 'bn-easy-2',
     language: 'bn',
+    difficulty: 'easy',
+    title: 'সবুজ গ্রাম ও প্রকৃতি',
+    category: 'Easy · সহজ',
+    text: 'আমাদের গ্রামটি খুব সুন্দর এবং শান্ত। চারদিকে সবুজ গাছ আর ফসলের মাঠ দেখা যায়। পাখিরা সকালে মিষ্টি সুরে গান গায়। পুকুরের পানি খুব পরিষ্কার ও ঠান্ডা। বিকেলে ছোট ছেলেমেয়েরা মাঠে খেলা করে। সূর্য ডুবে গেলে আকাশ লাল হয়ে যায়। রাতে আকাশে অনেক তারা ফুটে ওঠে এবং চাঁদের আলো ছড়িয়ে পড়ে।'
+  },
+  {
+    id: 'bn-easy-3',
+    language: 'bn',
+    difficulty: 'easy',
+    title: 'বই পড়া ও ভালো অভ্যাস',
+    category: 'Easy · সহজ',
+    text: 'বই আমাদের অনেক ভালো বন্ধু। নতুন বই পড়লে অনেক নতুন কথা জানা যায়। প্রতিদিন একটু করে টাইপ করলে হাতের গতি ধীরে ধীরে বাড়ে। প্রথমে ধীরে ও সঠিক করে লেখা শুরু করা দরকার। ভুল না করে লিখতে পারলে মন খুব খুশি হয়। নিয়মিত চর্চা করলে কঠিন কাজও সহজ হয়ে যায়।'
+  },
+
+  // ================= MEDIUM (মাঝারি কঠিন শব্দ) =================
+  {
+    id: 'bn-medium-1',
+    language: 'bn',
+    difficulty: 'medium',
     title: 'মাতৃভাষার সৌন্দর্য ও চর্চা',
-    category: 'সাহিত্য ও সংস্কৃতি',
+    category: 'Medium · মাঝারি',
     text: 'বাংলা আমাদের প্রাণের ভাষা এবং হাজার বছরের ঐতিহ্যের ধারক। ডিজিটাল যুগে বাংলা টাইপিংয়ের দক্ষতা কেবল ব্যক্তিগত কাজেই নয়, বরং শিক্ষা, সাংবাদিকতা ও তথ্যপ্রযুক্তির প্রতিটি ক্ষেত্রে অপরিহার্য হয়ে উঠেছে। নিয়মিত অনুশীলনের মাধ্যমে নির্ভুল ও দ্রুত বাংলা লেখা যে কেউ সহজেই আয়ত্ত করতে পারেন।'
   },
   {
-    id: 'bn-nature-1',
+    id: 'bn-medium-2',
     language: 'bn',
-    title: 'বাংলার ষড়ঋতু ও প্রকৃতি',
-    category: 'প্রকৃতি ও পরিবেশ',
-    text: 'সবুজ শ্যামল আমাদের এই দেশ ছয়টি ঋতুর অপরূপ বৈচিত্র্যে সাজানো। বর্ষার ঝুম বৃষ্টিতে যখন নদীনালা ভরে ওঠে, তখন গ্রামের মেঠোপথে কদম আর কেয়ার সুবাস ছড়িয়ে পড়ে। আবার শরতের সাদা মেঘ আর কাশফুলের দোলা মানুষের মনে এনে দেয় এক অনাবিল প্রশান্তি ও নতুন কর্মোদ্যম।'
-  },
-  {
-    id: 'bn-tech-1',
-    language: 'bn',
+    difficulty: 'medium',
     title: 'তথ্যপ্রযুক্তি ও ভবিষ্যতের দক্ষতা',
-    category: 'প্রযুক্তি ও কর্মজীবন',
-    text: 'বর্তমান বিশ্বে প্রযুক্তির দ্রুত পরিবর্তনের সঙ্গে তাল মেলাতে হলে কম্পিউটার ও কীবোর্ডে দক্ষতা অর্জন করা অত্যন্ত জরুরি। প্রতিদিন মাত্র দশ থেকে পনেরো মিনিট মনোযোগ দিয়ে অনুশীলন করলে হাতের আঙুলগুলো কীবোর্ডের অবস্থান মনে রাখতে শেখে এবং না দেখেই নির্ভুলভাবে টাইপ করা সম্ভব হয়।'
+    category: 'Medium · মাঝারি',
+    text: 'বর্তমান বিশ্বে প্রযুক্তির দ্রুত পরিবর্তনের সঙ্গে তাল মেলাতে হলে কম্পিউটার ও কীবোর্ডে দক্ষতা অর্জন করা অত্যন্ত জরুরি। প্রতিদিন মনোযোগ দিয়ে অনুশীলন করলে হাতের আঙুলগুলো কীবোর্ডের অবস্থান মনে রাখতে শেখে, আর না দেখেই নির্ভুলভাবে টাইপ করা সম্ভব হয়।'
   },
   {
-    id: 'bn-education-1',
+    id: 'bn-medium-3',
     language: 'bn',
-    title: 'নিয়মিত অভ্যাস ও সাফল্য',
-    category: 'শিক্ষা ও আত্মোন্নয়ন',
-    text: 'যেকোনো নতুন দক্ষতা অর্জনের মূল চাবিকাঠি হলো ধৈর্য এবং ধারাবাহিক অনুশীলন। প্রথম দিকে গতি কিছুটা কম থাকলেও ভুল কমিয়ে সঠিক অক্ষর চাপার দিকে মনোযোগ দেওয়া উচিত। সময়ের সাথে সাথে সঠিকতা বজায় থাকলে টাইপিংয়ের গতি স্বয়ংক্রিয়ভাবেই বহুগুণ বেড়ে যায়।'
+    difficulty: 'medium',
+    title: 'সমসাময়িক বিশ্লেষণ ও জনমত',
+    category: 'Medium · মাঝারি',
+    text: 'গণতান্ত্রিক সমাজে মানুষের সচেতন অংশগ্রহণ ও সঠিক তথ্যের প্রবাহ একটি শক্তিশালী রাষ্ট্র গঠনে গুরুত্বপূর্ণ ভূমিকা রাখে। সময়ের সঠিক ব্যবহার ও দক্ষতার সমন্বয়ে তরুণ প্রজন্ম নিজেদের জন্য ঘরে বসেই বৈশ্বিক বাজারে কাজ করার অবারিত সুযোগ তৈরি করছে।'
+  },
+
+  // ================= HARD (যুক্তবর্ণ, কঠিন শব্দ, দাড়ি, কমা, হাইফেন ও সংখ্যা) =================
+  {
+    id: 'bn-hard-1',
+    language: 'bn',
+    difficulty: 'hard',
+    title: 'প্রযুক্তি-নির্ভর শিল্পোন্নয়ন ও তথ্য-উপাত্ত',
+    category: 'Hard · যুক্তবর্ণ ও সংখ্যা',
+    text: '২০২৬-২০২৭ অর্থবছরে শিল্পোন্নত ও তথ্যপ্রযুক্তি-নির্ভর খাতগুলোর উৎকর্ষসাধন নিশ্চিত করতে ১,২৫০-১,৫০০টি উদ্ভাবনী প্রকল্প অন্তর্ভুক্তি করা হয়েছে। বৈজ্ঞানিক পর্যালোচনা ও সুস্পষ্টভাবে প্রণীত কর্মপরিকল্পনা অনুযায়ী প্রথম ধাপে ৪৫-৫০% এবং দ্বিতীয় ধাপে ৩৮.৫% বরাদ্দ দেওয়া হলো। অংশগ্রহণকারী বিশেষজ্ঞদের মস্তিষ্কপ্রসূত প্রশ্নোত্তর, স্বাস্থ্যবিধি ও শৃঙ্খলাবদ্ধ যন্ত্রপাতি ব্যবহারের ফলে উৎপাদনশীলতা ৯৯.৪% পর্যন্ত বৃদ্ধি পেয়েছে।'
   },
   {
-    id: 'bn-economy-1',
+    id: 'bn-hard-2',
     language: 'bn',
-    title: 'ডিজিটাল অর্থনীতি ও ফ্রিল্যান্সিং',
-    category: 'অর্থনীতি',
-    text: 'তরুণ প্রজন্মের জন্য ঘরে বসেই বৈশ্বিক বাজারে কাজ করার অবারিত সুযোগ তৈরি হয়েছে। ডাটা এন্ট্রি, কনটেন্ট রাইটিং, প্রোগ্রামিং কিংবা প্রশাসনিক সহায়তার মতো কাজে দ্রুত এবং নির্ভুল টাইপিংয়ের কোনো বিকল্প নেই। সময়ের সঠিক ব্যবহার ও দক্ষতার সমন্বয়ে যে কেউ নিজেকে অনন্য উচ্চতায় নিয়ে যেতে পারেন।'
+    difficulty: 'hard',
+    title: 'স্বাধীনতাসংগ্রাম, ঐতিহ্য ও প্রাকৃতিক বৈচিত্র্য',
+    category: 'Hard · যুক্তবর্ণ ও যতিচিহ্ন',
+    text: '১৯৭১ সালের মহান স্বাধীনতাসংগ্রাম আমাদের আত্মবিশ্বাস, কৃতজ্ঞতাবোধ ও নিরবচ্ছিন্ন প্রচেষ্টার চিরন্তন প্রেরণা। ব্রহ্মপুত্র-যমুনা অববাহিকার সৌন্দর্যমণ্ডিত উদ্ভিদবিজ্ঞান ও কৃষি-সংস্কৃতি রক্ষায় ৭৫-৮০টি গবেষণা কেন্দ্র দিন-রাত কাজ করছে। প্রাকৃতিক দুর্যোগে ক্ষতিগ্রস্ত অঞ্চলগুলোতে ১২-১৫ দিনের মধ্যে জরুরি ত্রাণ, শিক্ষা-সামগ্রী এবং ৩৮০-৪২০ মেট্রিক টন খাদ্যশস্য পৌঁছে দেওয়ার লক্ষ্যে স্বেচ্ছাসেবীরা স্বতঃস্ফূর্তভাবে অংশগ্রহণ করেছেন।'
   },
   {
-    id: 'bn-history-1',
+    id: 'bn-hard-3',
     language: 'bn',
-    title: 'ঐতিহ্য ও বই পড়ার আনন্দ',
-    category: 'ইতিহাস ও সমাজ',
-    text: 'বই মানুষের চিন্তার দিগন্ত প্রসারিত করে এবং অতীতের জ্ঞানকে ভবিষ্যতের প্রজন্মের কাছে পৌঁছে দেয়। একটি ভালো বই যেমন একাকিত্বের সঙ্গী হয়, তেমনি সমাজের নানা অসঙ্গতি দূর করে যুক্তিবাদী মানুষ তৈরি করতে সাহায্য করে। তাই প্রতিদিনের ব্যস্ততার মাঝেও কিছু সময় পড়ার জন্য রাখা প্রয়োজন।'
-  },
-  {
-    id: 'bn-health-1',
-    language: 'bn',
-    title: 'সঠিক ভঙ্গিতে টাইপিংয়ের নিয়ম',
-    category: 'স্বাস্থ্য ও কর্মদক্ষতা',
-    text: 'দীর্ঘ সময় কম্পিউটারে কাজ করার সময় মেরুদণ্ড সোজা রাখা এবং কবজি আরামদায়ক অবস্থানে রাখা খুবই দরকার। স্ক্রিন থেকে চোখের দূরত্ব সঠিক থাকলে এবং প্রতি ত্রিশ মিনিট পর পর সামান্য বিরতি নিলে ক্লান্তি কমে যায়। সুস্থ শরীর ও মন নিয়ে অনুশীলন করলে কাজের মান আরও উন্নত হয়।'
-  },
-  {
-    id: 'bn-office-numbers-1',
-    language: 'bn',
-    title: 'দাপ্তরিক প্রতিবেদন ও সংখ্যা চর্চা',
-    category: 'অফিস ও সংখ্যা',
-    text: '২০২৬ সালের ১লা জানুয়ারি থেকে ৩০শে জুন পর্যন্ত মোট ১২৫টি প্রকল্পের মূল্যায়ন সম্পন্ন হয়েছে। প্রথম ধাপে ৪৫% এবং দ্বিতীয় ধাপে ৩৮.৫% বরাদ্দ অনুমোদন করা হয়েছে। প্রতিটি দপ্তরকে আগামী ১৫ কার্যদিবসের মধ্যে ৫০০ শব্দের সংক্ষিপ্ত প্রতিবেদন জমা দেওয়ার অনুরোধ করা হলো।'
-  },
-  {
-    id: 'bn-news-formal-1',
-    language: 'bn',
-    title: 'সংবাদ ও প্রমিত বানান অনুশীলন',
-    category: 'সংবাদ ও সম্পাদনা',
-    text: 'আজ সকালে রাজধানীর কেন্দ্রীয় মিলনায়তনে জাতীয় তথ্যপ্রযুক্তি ও দক্ষতা উন্নয়ন সম্মেলন অনুষ্ঠিত হয়েছে। বক্তারা বলেন, সরকারি ও বেসরকারি খাতে দ্রুতগতির সেবা নিশ্চিত করতে কর্মীদের বাংলা ও ইংরেজি টাইপিং দক্ষতা বাড়ানো অপরিহার্য। নির্ভুল বানান ও যতিচিহ্নের সঠিক ব্যবহার পেশাদার লেখার মূল ভিত্তি।'
-  },
-  {
-    id: 'bn-exam-admin-1',
-    language: 'bn',
-    title: 'প্রশাসনিক ও দাপ্তরিক অনুচ্ছেদ',
-    category: 'পরীক্ষা প্রস্তুতি',
-    text: 'সকল সরকারি দপ্তরের নথিপত্র ডিজিটাল পদ্ধতিতে সংরক্ষণের জন্য দ্রুত ও নির্ভুল বাংলা কম্পিউটার টাইপিং জানা প্রয়োজন। প্রতিটি চিঠিপত্র, অফিস আদেশ এবং সভার কার্যবিবরণী নির্ধারিত সময়ের মধ্যে প্রস্তুত করতে হলে নিয়মিত অনুশীলনের বিকল্প নেই। মনোযোগ স্থির রেখে লিখলে ভুলের পরিমাণ দ্রুত কমে আসে।'
-  },
-  {
-    id: 'bn-society-development-1',
-    language: 'bn',
-    title: 'শিক্ষা, সংস্কৃতি ও নাগরিক দায়িত্ব',
-    category: 'সমাজ ও উন্নয়ন',
-    text: 'একটি দেশের টেকসই উন্নয়নের জন্য শিক্ষিত ও দক্ষ জনশক্তি গড়ে তোলা সবচেয়ে গুরুত্বপূর্ণ কাজ। আধুনিক কর্মক্ষেত্রে যোগাযোগ দক্ষতার পাশাপাশি তথ্যপ্রযুক্তির ব্যবহারিক জ্ঞান থাকা অপরিহার্য। সময়ানুবর্তিতা, নিষ্ঠা ও সততার সাথে দায়িত্ব পালন করলে যেকোনো প্রতিষ্ঠানের সেবার মান বহুগুণ বৃদ্ধি পায়।'
+    difficulty: 'hard',
+    title: 'উচ্চতর প্রশাসনিক ও পরিসংখ্যান প্রতিবেদন',
+    category: 'Hard · দাড়ি-কমা-হাইফেন',
+    text: 'আন্তর্জাতিক প্রতিদ্বন্দ্বিতায় টিকে থাকতে হলে কর্মক্ষেত্রে স্বচ্ছতা, জবাবদিহিতা-বোধ এবং সময়-ব্যবস্থাপনার কোনো বিকল্প নেই। গত ২৪-৩০ জুন পর্যন্ত পরিচালিত জরিপে দেখা গেছে, কিংকর্তব্যবিমূঢ় না হয়ে ধৈর্যশীল ও উদ্যমী কর্মীরা ০৯-১০ ঘণ্টার কার্যদিবসে ৮৫.৭৫% নির্ভুলতা বজায় রেখে ৫০০-৬০০ শব্দের জটিল দাপ্তরিক নথিপত্র, অর্থনৈতিক বিবরণী ও পরিসংখ্যান প্রস্তুত করতে সক্ষম হন।'
   }
 ];
 
 export const ENGLISH_PASSAGES: PassageItem[] = [
+  // ================= EASY (Simple Words) =================
   {
-    id: 'en-focus-1',
+    id: 'en-easy-1',
     language: 'en',
+    difficulty: 'easy',
+    title: 'Simple Daily Habits',
+    category: 'Easy',
+    text: 'We wake up early every day to learn new things and do good work. The sky is blue and the morning air feels fresh and cool. A clean desk helps the mind stay calm and clear. Take small steps each day to build strong skills. Good habits grow fast when you keep trying without rush.'
+  },
+  {
+    id: 'en-easy-2',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Calm Focus at Work',
+    category: 'Easy',
+    text: 'Typing gets easy when you keep your hands relaxed on the keys. Look at the screen and let your eyes follow each word slowly. Short words help your fingers find the right path without stress. Practice for ten minutes a day and you will see real progress in a short time.'
+  },
+  {
+    id: 'en-easy-3',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'A Walk in the Park',
+    category: 'Easy',
+    text: 'Green trees line the quiet path near the lake. Birds sing soft songs in the warm sun while children play on the grass. Reading a good book under a shady tree brings peace to a busy day. Simple joys make life bright and happy for everyone around us.'
+  },
+
+  // ================= MEDIUM (Moderate Vocabulary) =================
+  {
+    id: 'en-medium-1',
+    language: 'en',
+    difficulty: 'medium',
     title: 'The Art of Consistent Practice',
-    category: 'Productivity',
+    category: 'Medium',
     text: 'Typing is a foundational digital skill that rewards patience and steady repetition. When you focus on accuracy before chasing raw speed, your fingers build reliable muscle memory across every row of the keyboard. Within a few weeks of daily practice, effortless flow replaces hesitation.'
   },
   {
-    id: 'en-tech-1',
+    id: 'en-medium-2',
     language: 'en',
+    difficulty: 'medium',
     title: 'Modern Software Craftsmanship',
-    category: 'Technology',
-    text: 'Great software is rarely written in a single burst of inspiration. Instead, it emerges from clear thinking, careful refactoring, and small improvements tested over time. Developers who communicate clearly in writing often produce cleaner code and more resilient systems for their teams.'
+    category: 'Medium',
+    text: 'Great software rarely emerges from a single burst of inspiration. Instead, it grows from clear thinking, thoughtful architecture, and careful improvements tested over time. Teams that communicate clearly in writing produce cleaner code and more resilient digital systems.'
   },
   {
-    id: 'en-science-1',
+    id: 'en-medium-3',
     language: 'en',
+    difficulty: 'medium',
     title: 'Curiosity and Observation',
-    category: 'Science',
-    text: 'Every scientific breakthrough begins with a simple question about why the natural world behaves the way it does. Careful observation, honest measurement, and the willingness to revise a hypothesis when evidence points elsewhere remain the bedrock of human discovery.'
+    category: 'Medium',
+    text: 'Every scientific breakthrough begins with a thoughtful question about why the natural world behaves the way it does. Careful observation, honest measurement, and the willingness to revise a hypothesis when evidence points elsewhere remain the bedrock of human discovery.'
+  },
+
+  // ================= HARD (Complex Words, Hyphens, Punctuation & Numbers) =================
+  {
+    id: 'en-hard-1',
+    language: 'en',
+    difficulty: 'hard',
+    title: 'Enterprise Operations & Financial Metrics',
+    category: 'Hard',
+    text: 'During the 2026-2027 fiscal review, cross-functional engineering teams achieved a 99.85% synchronization benchmark across 14-day deployment cycles, processing 1,250-3,400 transactions per minute. Well-documented acknowledgement protocols, conscientious troubleshooting, and high-precision telemetry reduced infrastructure bottlenecks by 48.75%.'
   },
   {
-    id: 'en-career-1',
+    id: 'en-hard-2',
     language: 'en',
-    title: 'Clear Communication at Work',
-    category: 'Communication',
-    text: 'Writing concise messages saves time for everyone on a team. Whether you are drafting a project proposal, summarizing a meeting, or replying to a client inquiry, choosing direct words and organizing ideas logically makes your work far easier to act upon.'
+    difficulty: 'hard',
+    title: 'Interdisciplinary Research & Instrumentation',
+    category: 'Hard',
+    text: 'State-of-the-art pharmaceutical and bio-engineering laboratories require uninterrupted, real-time calibration between 08:30-17:45 daily. Scientists analyzing micro-architectural specimens documented 240-315 anomalous measurements, cross-referencing multi-variable spreadsheets, hyphenated classifications, and long-term environmental sustainability indices with 96.4% accuracy.'
   },
   {
-    id: 'en-design-1',
+    id: 'en-hard-3',
     language: 'en',
-    title: 'Simplicity in Everyday Tools',
-    category: 'Design',
-    text: 'The best everyday tools fade into the background while you work. A well balanced chair, a crisp notebook, or a responsive keyboard lets your attention stay on the task at hand rather than fighting friction in the interface itself.'
+    difficulty: 'hard',
+    title: 'Algorithmic Reliability & Cybersecurity Audit',
+    category: 'Hard',
+    text: 'Entrepreneurship in high-frequency cloud platforms demands uncompromising cryptographic verification, fault-tolerant load-balancing, and zero-latency failover mechanisms. Quarterly penetration-testing audits (#104, #218, and #390) confirmed that automated multi-factor authentication blocked 18,950 unauthorized attempts between Q1-Q3 without compromising end-user responsiveness.'
+  }
+];
+
+export const ARABIC_PASSAGES: PassageItem[] = [
+  // ================= EASY (كلمات سهلة وبسيطة) =================
+  {
+    id: 'ar-easy-1',
+    language: 'ar',
+    difficulty: 'easy',
+    title: 'العلم والعمل اليومي',
+    category: 'Easy · سهل',
+    text: 'العلم نور والجهل ظلام. القراءة تفتح باب المعرفة وتزيد الفهم عند الناس. الصدق طريق النجاح في الحياة اليومية. نحب العمل الجاد والتعاون بين الأصدقاء في كل وقت. الكتاب الجيد خير رفيق في كل مكان.'
   },
   {
-    id: 'en-learning-1',
-    language: 'en',
-    title: 'Deep Focus in a Noisy World',
-    category: 'Learning',
-    text: 'Setting aside twenty quiet minutes each morning without notifications allows the mind to settle into deeper concentration. Over months and years, those protected pockets of attention compound into remarkable mastery across any craft you choose to pursue.'
+    id: 'ar-easy-2',
+    language: 'ar',
+    difficulty: 'easy',
+    title: 'جمال الطبيعة والصباح',
+    category: 'Easy · سهل',
+    text: 'تشرق الشمس في الصباح وتنشر النور في كل مكان. السماء صافية والهواء نقي ولطيف. يخرج الفلاح إلى الحقل بنشاط وأمل جديد. الماء الصافي نعمة كبيرة يجب أن نحافظ عليها دائماً.'
   },
   {
-    id: 'en-ergonomics-1',
-    language: 'en',
-    title: 'Posture and Finger Placement',
-    category: 'Ergonomics',
-    text: 'Resting your index fingers gently on the tactile bumps of F and J anchors both hands without looking down. Keep your wrists floating neutrally above the desk, strike each key with a light touch, and let your eyes stay fixed on the upcoming words.'
+    id: 'ar-easy-3',
+    language: 'ar',
+    difficulty: 'easy',
+    title: 'تعلم الكتابة السريعة',
+    category: 'Easy · سهل',
+    text: 'التدريب اليومي يجعل الكتابة أسهل وأسرع مع الوقت. ركز أولاً على كتابة الحروف الصحيحة دون تسرع. عندما تتعلم أماكن المفاتيح تصبح الكتابة مريحة وواضحة جداً.'
+  },
+
+  // ================= MEDIUM (كلمات متوسطة وتعبير رسمي) =================
+  {
+    id: 'ar-medium-1',
+    language: 'ar',
+    difficulty: 'medium',
+    title: 'التكنولوجيا وتطوير المهارات',
+    category: 'Medium · متوسط',
+    text: 'تشهد المجتمعات المعاصرة تحولاً رقمياً متسارعاً، مما يجعل إتقان مهارات الحاسوب والكتابة السريعة ضرورة أساسية في التعليم وسوق العمل. يساهم التدريب المنتظم في تعزيز التركيز وتنظيم الأفكار، كما يساعد الأفراد على إنجاز مهامهم الإدارية بدقة وكفاءة عالية.'
   },
   {
-    id: 'en-numbers-1',
-    language: 'en',
-    title: 'Business Reports & Numbers Drill',
-    category: 'Numbers & Symbols',
-    text: 'In Q3 2026, revenue grew by 24.8% across 14 regional hubs, reaching $48,950 in monthly recurring volume. Team #7 processed 1,025 tickets with a 99.2% resolution rate; please verify items #104, #218, and #390 before 5:30 PM on Friday.'
+    id: 'ar-medium-2',
+    language: 'ar',
+    difficulty: 'medium',
+    title: 'الاستدامة والمسؤولية الاجتماعية',
+    category: 'Medium · متوسط',
+    text: 'تعتمد التنمية المستدامة على التخطيط السليم والاستثمار في قدرات الإنسان والبحث العلمي. عندما يتكاتف أفراد المجتمع لحماية البيئة وترشيد الموارد الطبيعية، تتحقق نهضة شاملة تضمن للأجيال القادمة مستقبلاً آمناً ومزدهراً.'
   },
   {
-    id: 'en-exam-office-1',
-    language: 'en',
-    title: 'Public Administration & Office Standards',
-    category: 'Exam Preparation',
-    text: 'Public service offices rely on accurate documentation, timely correspondence, and organized digital records. Candidates preparing for computer typing assessments should maintain steady rhythm without looking back at every word, allowing accuracy and confidence to grow naturally together.'
+    id: 'ar-medium-3',
+    language: 'ar',
+    difficulty: 'medium',
+    title: 'فن التواصل الفعال في العمل',
+    category: 'Medium · متوسط',
+    text: 'يمثل التعبير الواضح والمباشر ركيزة أساسية في نجاح المؤسسات الحديثة، سواء عند إعداد التقارير المهنية أو صياغة المراسلات الرسمية. اختيار الكلمات الدقيقة وتجنب الأخطاء الإملائية يعكس الاحترافية ويوفر الوقت للجميع.'
+  },
+
+  // ================= HARD (مصطلحات مركبة وأرقام وعلامات ترقيم) =================
+  {
+    id: 'ar-hard-1',
+    language: 'ar',
+    difficulty: 'hard',
+    title: 'الذكاء الاصطناعي والاقتصاد المعرفي',
+    category: 'Hard · متقدم',
+    text: 'خلال الفترة ٢٠٢٦-٢٠٢٧، شهدت مبادرات الذكاء-الاصطناعي والبنية-التحتية الرقمية توسعاً ملحوظاً بنسبة ٤٨.٥%، حيث تم تنفيذ ١,٢٥٠-٣,٤٠٠ مشروع تقني متخصص. أظهرت التقارير الإحصائية أن الالتزام بالمعايير التنظيمية، وتحديث الأنظمة التشغيلية بين الساعة ٠٨:٣٠-١٧:٠٠، يرفع كفاءة الأداء المؤسسي إلى ٩٩.٤% مع تقليص الأخطاء البرمجية.'
   },
   {
-    id: 'en-exam-global-1',
-    language: 'en',
-    title: 'Digital Literacy and Workplace Readiness',
-    category: 'Exam Preparation',
-    text: 'Strong keyboard proficiency enables professionals to prepare official reports, verify financial summaries, and respond to public inquiries without unnecessary delay. Practicing with timed passages builds stamina for five-minute and ten-minute examination sessions across diverse administrative topics.'
+    id: 'ar-hard-2',
+    language: 'ar',
+    difficulty: 'hard',
+    title: 'البحث العلمي والمختبرات المتقدمة',
+    category: 'Hard · مركب وأرقام',
+    text: 'تتطلب الدراسات البيئية والهندسية الدقيقة توثيقاً مستمراً للبيانات التجريبية، لا سيما في الاختبارات الميدانية التي تمتد ١٥-٢٠ يوماً متواصلاً. وقد سجل الباحثون نحو ٣٨٠-٤٢٠ قراءة معملية في التخصصات متعددة-المجالات، مما ساعد في صياغة توصيات استراتيجية، ووضع ضوابط دقيقة لجودة النتائج بنسبة موثوقية تبلغ ٩٧.٨%.'
   },
   {
-    id: 'en-coding-1',
-    language: 'en',
-    title: 'Developer Syntax & Punctuation',
-    category: 'Coding & Syntax',
-    text: 'const fetchProfile = async (userId: string) => { if (!userId) return null; const res = await fetch(`/api/users/${userId}`); return res.ok ? await res.json() : []; };'
+    id: 'ar-hard-3',
+    language: 'ar',
+    difficulty: 'hard',
+    title: 'إدارة المشاريع والبيانات المالية',
+    category: 'Hard · ترقيم وأرقام',
+    text: 'تعتمد المؤسسات الاستشارية الكبرى على التحليل الكمي الدقيق، والمراجعة الدورية للمؤشرات المالية خلال الربعين الأول-الثالث من العام. وبحسب الميزانية المعتمدة للمشاريع رقم ١٠٤-٢١٨-٣٩٠، ارتفعت الإنتاجية بنسبة ٦٢.٧٥% بفضل التنسيق الفعال، وتطبيق بروتوكولات الأمان السيبراني والتحقق متعدد-العوامل على مدار ٢٤ ساعة.'
   }
 ];

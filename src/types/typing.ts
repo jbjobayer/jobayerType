@@ -1,5 +1,6 @@
-export type LanguageMode = 'bn' | 'en' | 'bn-en';
-export type SessionLanguage = 'bn' | 'en';
+export type LanguageMode = 'en' | 'bn' | 'ar';
+export type SessionLanguage = 'en' | 'bn' | 'ar';
+export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 export type DurationOption = 60 | 120 | 300 | 600;
 export type InputMode = 'system' | 'phonetic' | 'bijoy';
 export type PracticeMode = 'test' | 'lesson' | 'custom';
@@ -8,6 +9,7 @@ export type NavTab = 'practice' | 'lessons' | 'progress' | 'keyboard';
 export interface PassageItem {
   id: string;
   language: SessionLanguage;
+  difficulty: DifficultyLevel;
   title: string;
   category: string;
   text: string;

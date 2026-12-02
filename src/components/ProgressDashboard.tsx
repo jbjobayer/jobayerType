@@ -41,7 +41,7 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
   isSignedIn,
   onPromptSignIn,
 }) => {
-  const [langFilter, setLangFilter] = useState<'all' | 'bn' | 'en'>('all');
+  const [langFilter, setLangFilter] = useState<'all' | 'en' | 'bn' | 'ar'>('all');
   const [durFilter, setDurFilter] = useState<'all' | DurationOption>('all');
   const [chartMetric, setChartMetric] = useState<'wpm' | 'errorRate'>('wpm');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -616,8 +616,9 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
               {(
                 [
                   { id: 'all', label: 'সব' },
-                  { id: 'bn', label: 'বাংলা' },
                   { id: 'en', label: 'English' },
+                  { id: 'bn', label: 'বাংলা' },
+                  { id: 'ar', label: 'আরবি' },
                 ] as const
               ).map((item) => (
                 <button
@@ -770,8 +771,12 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
             {hoveredIdx !== null && chartPoints[hoveredIdx] && (
               <div className="mt-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {chartPoints[hoveredIdx].record.language === 'bn' ? 'বাংলা' : 'English'} ·{' '}
-                  {formatSessionTime(chartPoints[hoveredIdx].record.createdAtMs)}
+                  {chartPoints[hoveredIdx].record.language === 'bn'
+                    ? 'বাংলা'
+                    : chartPoints[hoveredIdx].record.language === 'ar'
+                      ? 'আরবি'
+                      : 'English'}{' '}
+                  · {formatSessionTime(chartPoints[hoveredIdx].record.createdAtMs)}
                 </span>
                 <span className="font-mono-tabular text-slate-700 dark:text-slate-300">
                   গতি: <strong>{chartPoints[hoveredIdx].record.wpm} WPM</strong> · ভুল:{' '}
@@ -820,7 +825,7 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
                       {formatSessionTime(s.createdAtMs)}
                     </td>
                     <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                      {s.language === 'bn' ? 'বাংলা' : 'English'} ·{' '}
+                      {s.language === 'bn' ? 'বাংলা' : s.language === 'ar' ? 'আরবি' : 'English'} ·{' '}
                       {s.mode === 'lesson'
                         ? 'পাঠ অনুশীলন'
                         : s.mode === 'custom'

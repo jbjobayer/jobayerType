@@ -3,8 +3,8 @@
 
 @layer base {
   :root {
-    --font-sans: 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
-    --font-display: 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Inter', 'Noto Sans Bengali', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+    --font-display: 'Inter', 'Noto Sans Bengali', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
@@ -27,9 +27,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Smooth prompt reading typography for English (Inter) & Bangla (Noto Sans Bengali) */
+/* Smooth prompt reading typography for English (Inter), Bangla (Noto Sans Bengali) & Arabic (Noto Sans Arabic) */
 .typing-passage {
-  font-family: 'Inter', 'Noto Sans Bengali', system-ui, sans-serif;
+  font-family: 'Inter', 'Noto Sans Bengali', 'Noto Sans Arabic', system-ui, sans-serif;
   line-height: 1.85;
   letter-spacing: 0.005em;
 }

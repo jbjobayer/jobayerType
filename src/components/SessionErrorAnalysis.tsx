@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { AlertTriangle, CheckCircle2, Target } from 'lucide-react';
-import { BANGLA_PASSAGES, ENGLISH_PASSAGES } from '../data/passages';
+import { ARABIC_PASSAGES, BANGLA_PASSAGES, ENGLISH_PASSAGES } from '../data/passages';
 import { SessionLanguage } from '../types/typing';
 import {
   alignWordSequences,
@@ -181,7 +181,13 @@ export const SessionErrorAnalysis: React.FC<SessionErrorAnalysisProps> = ({
       .map((c) => c.expected)
       .filter((ch) => ch && !ch.startsWith('('));
 
-    const corpus = (language === 'bn' ? BANGLA_PASSAGES : ENGLISH_PASSAGES)
+    const corpus = (
+      language === 'bn'
+        ? BANGLA_PASSAGES
+        : language === 'ar'
+          ? ARABIC_PASSAGES
+          : ENGLISH_PASSAGES
+    )
       .flatMap((p) => normalizeSpaces(p.text).split(' '))
       .filter(Boolean);
 
@@ -275,7 +281,10 @@ export const SessionErrorAnalysis: React.FC<SessionErrorAnalysisProps> = ({
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     সঠিক শব্দ (#{toBanglaDigits(diff.wordIndex + 1)})
                   </p>
-                  <p className="font-semibold text-sm truncate mt-0.5">
+                  <p
+                    dir={language === 'ar' ? 'rtl' : 'ltr'}
+                    className="font-semibold text-sm truncate mt-0.5"
+                  >
                     {diff.expectedParts.map((part, pIdx) => (
                       <span
                         key={pIdx}
@@ -293,7 +302,10 @@ export const SessionErrorAnalysis: React.FC<SessionErrorAnalysisProps> = ({
 
                 <div className="text-right min-w-0">
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">আপনার লেখা</p>
-                  <p className="font-semibold text-sm truncate mt-0.5">
+                  <p
+                    dir={language === 'ar' ? 'rtl' : 'ltr'}
+                    className="font-semibold text-sm truncate mt-0.5"
+                  >
                     {diff.typedParts.map((part, pIdx) => (
                       <span
                         key={pIdx}

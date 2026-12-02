@@ -7,8 +7,8 @@ import { TargetSpeedBar } from './TargetSpeedBar';
 
 interface LessonsViewProps {
   sessions: TypingSessionRecord[];
-  selectedLanguage: SessionLanguage;
-  onChangeLanguage: (lang: SessionLanguage) => void;
+  selectedLanguage: 'bn' | 'en';
+  onChangeLanguage: (lang: 'bn' | 'en') => void;
   onStartLesson: (lesson: LessonItem) => void;
   lessonTargetWpm: number;
   onUpdateLessonTargetWpm: (wpm: number) => void;

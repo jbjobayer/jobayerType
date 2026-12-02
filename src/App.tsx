@@ -43,7 +43,7 @@ const SOUND_STORAGE_KEY = 'bornogoti_sound_v1';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('practice');
-  const [learnLanguage, setLearnLanguage] = useState<SessionLanguage>('bn');
+  const [learnLanguage, setLearnLanguage] = useState<'bn' | 'en'>('bn');
   const [activeLesson, setActiveLesson] = useState<LessonItem | null>(null);
 
   const [user, setUser] = useState<User | null>(null);
@@ -280,7 +280,7 @@ export default function App() {
       const nextLocal = [record, ...loadLocalSessions()];
       saveLocalSessions(nextLocal);
 
-      if (user && cloudReady) {
+      if (user && cloudReady && record.language !== 'ar') {
         try {
           await saveCloudTypingSession(
             user.uid,

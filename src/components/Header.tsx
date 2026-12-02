@@ -15,15 +15,15 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { NavTab, SessionLanguage, TypingSessionRecord } from '../types/typing';
+import { NavTab, TypingSessionRecord } from '../types/typing';
 import { toBanglaDigits } from '../utils/typingMetrics';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
-  onSelectLearnLanguage: (lang: SessionLanguage) => void;
-  learnLanguage: SessionLanguage;
+  onSelectLearnLanguage: (lang: 'bn' | 'en') => void;
+  learnLanguage: 'bn' | 'en';
   darkMode: boolean;
   onToggleDarkMode: () => void;
   soundEnabled: boolean;
@@ -77,20 +77,23 @@ export const Header: React.FC<HeaderProps> = ({
 
   const personalBestData = useMemo(() => {
     const topRuns = [...sessions].sort((a, b) => b.wpm - a.wpm).slice(0, 5);
-    const bestBn = sessions
-      .filter((s) => s.language === 'bn')
-      .reduce((max, s) => Math.max(max, s.wpm), 0);
     const bestEn = sessions
       .filter((s) => s.language === 'en')
       .reduce((max, s) => Math.max(max, s.wpm), 0);
-    return { topRuns, bestBn, bestEn };
+    const bestBn = sessions
+      .filter((s) => s.language === 'bn')
+      .reduce((max, s) => Math.max(max, s.wpm), 0);
+    const bestAr = sessions
+      .filter((s) => s.language === 'ar')
+      .reduce((max, s) => Math.max(max, s.wpm), 0);
+    return { topRuns, bestEn, bestBn, bestAr };
   }, [sessions]);
 
   const displayName =
     user?.displayName || user?.email?.split('@')[0] || user?.phoneNumber || 'শিক্ষার্থী';
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || 'U';
 
-  const handleChooseLearn = (lang: SessionLanguage) => {
+  const handleChooseLearn = (lang: 'bn' | 'en') => {
     if (!user) {
       setProfileOpen(false);
       onOpenAuthModal();
@@ -206,17 +209,23 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-3 py-2">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">বাংলা সেরা</p>
-                    <p className="text-base font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">English</p>
+                    <p className="text-sm font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
+                      {personalBestData.bestEn} WPM
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">বাংলা</p>
+                    <p className="text-sm font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
                       {personalBestData.bestBn} WPM
                     </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-3 py-2">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">English Best</p>
-                    <p className="text-base font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
-                      {personalBestData.bestEn} WPM
+                  <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60 px-2.5 py-2">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">আরবি</p>
+                    <p className="text-sm font-bold font-mono-tabular text-slate-900 dark:text-slate-100 mt-0.5">
+                      {personalBestData.bestAr} WPM
                     </p>
                   </div>
                 </div>
@@ -236,7 +245,12 @@ export const Header: React.FC<HeaderProps> = ({
                         className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-slate-50/70 dark:bg-slate-800/40"
                       >
                         <span className="text-slate-700 dark:text-slate-200 font-medium">
-                          #{toBanglaDigits(idx + 1)} · {run.language === 'bn' ? 'বাংলা' : 'English'}
+                          #{toBanglaDigits(idx + 1)} ·{' '}
+                          {run.language === 'bn'
+                            ? 'বাংলা'
+                            : run.language === 'ar'
+                              ? 'আরবি'
+                              : 'English'}
                         </span>
                         <span className="font-mono-tabular font-semibold text-blue-600 dark:text-blue-400">
                           {run.wpm} WPM ({run.accuracy.toFixed(0)}%)
