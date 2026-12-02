@@ -320,12 +320,14 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <div className="min-h-screen flex flex-col bg-[#eef2f6] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <Header
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           learnLanguage={learnLanguage}
           onSelectLearnLanguage={(lang) => setLearnLanguage(lang)}
+          darkMode={darkMode}
+          onToggleDarkMode={() => setDarkMode((d) => !d)}
           user={user}
           authLoading={authLoading}
           onOpenAuthModal={() => setAuthModalOpen(true)}
@@ -383,8 +385,6 @@ export default function App() {
               onUpdateLessonTargetWpm={handleUpdateLessonTargetWpm}
               preferredInputMode={preferredInputMode}
               onChangeInputMode={handleChangeInputMode}
-              darkMode={darkMode}
-              onToggleDarkMode={() => setDarkMode((d) => !d)}
               isSignedIn={Boolean(user)}
               learnerDisplayName={
                 user?.displayName || user?.email?.split('@')[0] || user?.phoneNumber || 'শিক্ষার্থী'

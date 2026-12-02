@@ -158,17 +158,17 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl self-start md:self-auto">
+        <div className="flex items-center p-1 neu-well rounded-xl gap-1 self-start md:self-auto">
           <button
             type="button"
             onClick={() => {
               onChangeLanguage('bn');
               setTierFilter(0);
             }}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
               selectedLanguage === 'bn'
-                ? 'bg-blue-800 text-white shadow-sm dark:bg-blue-600'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                ? 'neu-btn-primary'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
             }`}
           >
             বাংলা (৩০ লেসন)
@@ -179,10 +179,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               onChangeLanguage('en');
               setTierFilter(0);
             }}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
               selectedLanguage === 'en'
-                ? 'bg-blue-800 text-white shadow-sm dark:bg-blue-600'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                ? 'neu-btn-primary'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
             }`}
           >
             English (30 Lessons)
@@ -219,7 +219,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
         <button
           type="button"
           onClick={() => onStartLesson(currentActiveLesson)}
-          className="self-start lg:self-auto inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
+          className="self-start lg:self-auto neu-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl whitespace-nowrap shrink-0"
         >
           <span>
             {passedCount === 0
@@ -231,16 +231,14 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
       </div>
 
       {/* Tier Filter Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto py-1">
         {tiers.map((t) => (
           <button
             key={t.tier}
             type="button"
             onClick={() => setTierFilter(t.tier)}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-              tierFilter === t.tier
-                ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+            className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
+              tierFilter === t.tier ? 'neu-btn-primary' : 'neu-btn'
             }`}
           >
             {t.label}
@@ -338,10 +336,8 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onStartLesson(lesson)}
-                    className={`inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                      isCurrent
-                        ? 'text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700'
-                        : 'text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    className={`inline-flex items-center gap-1 px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 ${
+                      isCurrent ? 'neu-btn-primary' : 'neu-btn'
                     }`}
                   >
                     <span>{stats ? 'আবার চর্চা' : 'শুরু করুন'}</span>

@@ -12,13 +12,11 @@ import {
   Flame,
   Gauge,
   Keyboard,
-  Moon,
   Pause,
   Play,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
-  Sun,
   Target,
   Volume2,
   VolumeX,
@@ -63,8 +61,6 @@ interface TypingArenaProps {
   onUpdateLessonTargetWpm: (wpm: number) => void;
   preferredInputMode: InputMode;
   onChangeInputMode: (mode: InputMode) => void;
-  darkMode: boolean;
-  onToggleDarkMode: () => void;
   isSignedIn: boolean;
   learnerDisplayName?: string;
   onPromptSignIn: () => void;
@@ -139,8 +135,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   onUpdateLessonTargetWpm,
   preferredInputMode,
   onChangeInputMode,
-  darkMode,
-  onToggleDarkMode,
   isSignedIn,
   learnerDisplayName,
   onPromptSignIn,
@@ -913,10 +907,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       )}
 
       {/* Workspace Control Toolbar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex flex-wrap items-center gap-2.5">
           {!activeLesson && (
-            <div className="flex flex-wrap items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg gap-0.5">
+            <div className="flex flex-wrap items-center p-1 neu-well rounded-xl gap-1">
               {(
                 [
                   { id: 'bn', label: 'বাংলা' },
@@ -930,10 +924,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleLanguageChange(item.id)}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-blue-800 text-white shadow-sm dark:bg-blue-600'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        ? 'neu-btn-primary'
+                        : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
                     {item.label}
@@ -943,10 +937,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               <button
                 type="button"
                 onClick={handleStartJobExam}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   isExamMode
-                    ? 'bg-emerald-700 text-white shadow-sm dark:bg-emerald-600'
-                    : 'text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white'
+                    ? 'neu-btn-emerald'
+                    : 'text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
@@ -957,17 +951,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
           {/* Time Mode (1,2,5,10m) or Word Count Mode (25,50,100 words) */}
           {!activeLesson && !isCustomMode && !isExamMode && (
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+            <div className="flex items-center p-1 neu-well rounded-xl gap-1">
               <button
                 type="button"
                 onClick={() => {
                   setGoalMode('time');
                   resetSession(duration);
                 }}
-                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   goalMode === 'time'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300'
+                    ? 'neu-tab-active'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 সময়
@@ -978,10 +972,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   setGoalMode('words');
                   resetSession(duration);
                 }}
-                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   goalMode === 'words'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300'
+                    ? 'neu-tab-active'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 শব্দ
@@ -990,7 +984,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           )}
 
           {effectiveGoalMode === 'time' ? (
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+            <div className="flex items-center p-1 neu-well rounded-xl gap-1">
               {DURATION_OPTIONS.map((opt) => {
                 const active = duration === opt.seconds;
                 return (
@@ -1001,10 +995,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                       setDuration(opt.seconds);
                       resetSession(opt.seconds);
                     }}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        ? 'neu-tab-active'
+                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
                     {opt.label}
@@ -1013,7 +1007,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               })}
             </div>
           ) : (
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+            <div className="flex items-center p-1 neu-well rounded-xl gap-1">
               {WORD_GOAL_OPTIONS.map((count) => {
                 const active = wordGoal === count;
                 return (
@@ -1024,10 +1018,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                       setWordGoal(count);
                       resetSession(duration);
                     }}
-                    className={`px-3 py-1.5 text-xs font-semibold font-mono-tabular rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    className={`px-3 py-1.5 text-xs font-semibold font-mono-tabular rounded-lg transition-all whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        ? 'neu-tab-active'
+                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
                     {toBanglaDigits(count)} শব্দ
@@ -1038,7 +1032,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           )}
 
           {!activeLesson && !isExamMode && (
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+            <div className="flex items-center p-1 neu-well rounded-xl gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -1048,10 +1042,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   resetSession(duration);
                 }}
                 title="পরীক্ষা মোড: ৫ ক্যারেক্টারে ১ ওয়ার্ড হিসাব ও কোনো ইঙ্গিত ছাড়া টাইপিং পরীক্ষা"
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   blindExamMode
-                    ? 'bg-blue-800 text-white shadow-sm dark:bg-blue-600'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'neu-btn-primary'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 <EyeOff className="w-3.5 h-3.5" />
@@ -1063,10 +1057,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   setBlindExamMode(false);
                   resetSession(duration);
                 }}
-                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   !blindExamMode
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'neu-tab-active'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 প্র্যাকটিস (ইঙ্গিতসহ)
@@ -1078,10 +1072,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             <button
               type="button"
               onClick={() => setShowCustomModal((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-                isCustomMode
-                  ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
+                isCustomMode ? 'neu-btn-primary' : 'neu-btn'
               }`}
             >
               <Edit3 className="w-3.5 h-3.5" />
@@ -1090,19 +1082,19 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {activeSessionLanguage === 'bn' && (
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+            <div className="flex items-center p-1 neu-well rounded-xl gap-1">
               <button
                 type="button"
                 onClick={() => {
                   onChangeInputMode('system');
                   setPhoneticBuffer('');
                 }}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   preferredInputMode === 'system'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300'
+                    ? 'neu-tab-active'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 সিস্টেম
@@ -1113,10 +1105,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   onChangeInputMode('phonetic');
                   setPhoneticBuffer('');
                 }}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   preferredInputMode === 'phonetic'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300'
+                    ? 'neu-tab-active'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 ফোনেটিক (অভ্র)
@@ -1127,10 +1119,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   onChangeInputMode('bijoy');
                   setPhoneticBuffer('');
                 }}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                   preferredInputMode === 'bijoy'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300'
+                    ? 'neu-tab-active'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 বিজয় (UniBijoy)
@@ -1142,10 +1134,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             type="button"
             onClick={() => setShowSettingsBar((v) => !v)}
             aria-expanded={showSettingsBar}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
               showSettingsBar || strictMode || lockBackspace || zenMode
-                ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                ? 'neu-btn-primary'
+                : 'neu-btn'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1156,10 +1148,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             type="button"
             onClick={() => setShowKeyboard((v) => !v)}
             aria-pressed={showKeyboard}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-              showKeyboard
-                ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 ${
+              showKeyboard ? 'neu-btn-primary' : 'neu-btn'
             }`}
           >
             <Keyboard className="w-3.5 h-3.5" />
@@ -1171,30 +1161,23 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             onClick={() => setSoundEnabled((v) => !v)}
             aria-pressed={soundEnabled}
             title={soundEnabled ? 'শব্দ বন্ধ করুন' : 'শব্দ চালু করুন'}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className={`p-2.5 rounded-xl transition-all ${
+              soundEnabled ? 'neu-btn-primary' : 'neu-btn'
+            }`}
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleDarkMode}
-            title={darkMode ? 'হালকা থিম' : 'ডার্ক থিম'}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-          >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
       {/* Practice Customization Strip */}
       {showSettingsBar && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               লেখার সাইজ:
             </span>
-            <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+            <div className="flex items-center p-1 neu-well rounded-xl gap-1">
               {(
                 [
                   { id: 'sm', label: 'ছোট' },
@@ -1206,10 +1189,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   key={sz.id}
                   type="button"
                   onClick={() => setFontSize(sz.id)}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
                     fontSize === sz.id
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300'
+                      ? 'neu-tab-active'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
                   {sz.label}
@@ -1223,10 +1206,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               type="button"
               onClick={() => setStrictMode((v) => !v)}
               aria-pressed={strictMode}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
-                strictMode
-                  ? 'bg-blue-800 text-white border-blue-800 dark:bg-blue-600 dark:border-blue-600'
-                  : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${
+                strictMode ? 'neu-btn-primary' : 'neu-btn'
               }`}
             >
               নিখুঁত মোড (সঠিক করে এগোন)
@@ -1236,10 +1217,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               type="button"
               onClick={() => setLockBackspace((v) => !v)}
               aria-pressed={lockBackspace}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
-                lockBackspace
-                  ? 'bg-amber-700 text-white border-amber-700 dark:bg-amber-600 dark:border-amber-600'
-                  : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${
+                lockBackspace ? 'neu-btn-amber' : 'neu-btn'
               }`}
             >
               ব্যাকস্পেস লক (Exam)
@@ -1249,10 +1228,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               type="button"
               onClick={() => setZenMode((v) => !v)}
               aria-pressed={zenMode}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
-                zenMode
-                  ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:border-emerald-600'
-                  : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              className={`px-3.5 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${
+                zenMode ? 'neu-btn-emerald' : 'neu-btn'
               }`}
             >
               ফোকাস (Zen) মোড
@@ -1735,7 +1712,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                         dateLabel: new Date().toLocaleDateString('bn-BD'),
                       })
                     }
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+                    className="neu-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl whitespace-nowrap"
                   >
                     <Download className="w-4 h-4" />
                     <span>সার্টিফিকেট / রেজাল্ট কার্ড ডাউনলোড (PNG)</span>
@@ -1830,12 +1807,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                           ? handleStartJobExam()
                           : resetSession(duration)
                       }
-                      className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
-                        activeLesson && !canAdvance
-                          ? 'text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700'
-                          : activeLesson && canAdvance
-                            ? 'text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
-                            : 'text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700'
+                      className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl ${
+                        activeLesson && canAdvance ? 'neu-btn' : 'neu-btn-primary'
                       }`}
                     >
                       <RotateCcw className="w-4 h-4" />
@@ -1852,7 +1825,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectLesson(nextLessonItem)}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors"
+                        className="neu-btn-emerald inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl"
                       >
                         <span>
                           পরবর্তী লেসন ({String(nextLessonItem.order).padStart(2, '0')}/৩০)
@@ -1868,7 +1841,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 <button
                   type="button"
                   onClick={handleNextPassage}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                  className="neu-btn inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl"
                 >
                   <RefreshCw className="w-4 h-4" />
                   <span>পরবর্তী অনুচ্ছেদ</span>
@@ -1879,7 +1852,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 <button
                   type="button"
                   onClick={handleStartCombinedEnglish}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors"
+                  className="neu-btn-emerald inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl"
                 >
                   <span>ইংরেজি ধাপ শুরু করুন</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1959,13 +1932,13 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               ) : null}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               {!activeLesson &&
                 (!blindExamMode || effectiveGoalMode !== 'time' || isCustomMode || status === 'idle') && (
                   <button
                     type="button"
                     onClick={handleExamButtonClick}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 rounded-md transition-colors whitespace-nowrap shrink-0"
+                    className="neu-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
                   >
                     <FileCheck2 className="w-3.5 h-3.5" />
                     <span>
@@ -1983,7 +1956,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     onClick={() =>
                       setStatus((prev) => (prev === 'running' ? 'paused' : 'running'))
                     }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                    className="neu-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
                   >
                     {status === 'paused' ? (
                       <>
@@ -2001,7 +1974,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     <button
                       type="button"
                       onClick={() => finishTest()}
-                      className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 rounded-md transition-colors whitespace-nowrap"
+                      className="neu-btn-primary px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
                     >
                       {effectiveBlindExam ? 'লেখা শেষ · ফলাফল দেখুন' : 'ফলাফল দেখুন'}
                     </button>
@@ -2012,7 +1985,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               <button
                 type="button"
                 onClick={() => resetSession(duration)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+                className="neu-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>রিসেট</span>
@@ -2022,7 +1995,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 <button
                   type="button"
                   onClick={handleNextPassage}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-800 dark:text-blue-400 hover:underline"
+                  className="neu-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-blue-800 dark:text-blue-300 rounded-xl whitespace-nowrap shrink-0"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>নতুন অনুচ্ছেদ</span>

@@ -79,8 +79,8 @@ export const TargetSpeedBar: React.FC<TargetSpeedBarProps> = ({
         </div>
 
         {/* Speed Selector Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-lg gap-0.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center p-1 neu-well rounded-xl gap-1">
             {SPEED_PRESETS.map((speed) => {
               const active = lessonTargetWpm === speed;
               return (
@@ -88,10 +88,10 @@ export const TargetSpeedBar: React.FC<TargetSpeedBarProps> = ({
                   key={speed}
                   type="button"
                   onClick={() => onUpdateLessonTargetWpm(speed)}
-                  className={`px-2.5 py-1.5 text-xs font-semibold font-mono-tabular rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-3 py-1.5 text-xs font-semibold font-mono-tabular rounded-lg transition-all whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-blue-800 text-white shadow-sm dark:bg-blue-600'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700'
+                      ? 'neu-btn-primary'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
                   {toBanglaDigits(speed)} WPM
@@ -101,17 +101,17 @@ export const TargetSpeedBar: React.FC<TargetSpeedBarProps> = ({
             <button
               type="button"
               onClick={() => onUpdateLessonTargetWpm(0)}
-              className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 lessonTargetWpm === 0
-                  ? 'bg-blue-800 text-white shadow-sm dark:bg-blue-600'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700'
+                  ? 'neu-btn-primary'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
               }`}
             >
               স্বয়ংক্রিয় (২০-৩৫)
             </button>
           </div>
 
-          <form onSubmit={handleCustomSubmit} className="flex items-center gap-1.5">
+          <form onSubmit={handleCustomSubmit} className="flex items-center gap-2">
             <label
               htmlFor="custom-target-wpm"
               className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap"
@@ -126,11 +126,11 @@ export const TargetSpeedBar: React.FC<TargetSpeedBarProps> = ({
               value={customInput}
               onChange={(e) => setCustomInput(e.target.value)}
               placeholder="WPM"
-              className="w-16 px-2 py-1.5 text-xs font-semibold font-mono-tabular rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-16 px-2.5 py-1.5 text-xs font-semibold font-mono-tabular rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
             <button
               type="submit"
-              className="px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="neu-btn px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
             >
               সেট করুন
             </button>

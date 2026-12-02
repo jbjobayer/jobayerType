@@ -220,7 +220,7 @@ export const SessionErrorAnalysis: React.FC<SessionErrorAnalysisProps> = ({
           <button
             type="button"
             onClick={() => onStartWeakKeyDrill(weakKeyDrillText)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-800 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="neu-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-blue-800 dark:text-blue-300 rounded-xl whitespace-nowrap shrink-0"
           >
             <Target className="w-3.5 h-3.5" />
             <span>ভুল অক্ষর নিয়ে মিনি-ড্রিল শুরু করুন</span>

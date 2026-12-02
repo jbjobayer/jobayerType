@@ -6,7 +6,9 @@ import {
   GraduationCap,
   LogIn,
   LogOut,
+  Moon,
   MoreVertical,
+  Sun,
 } from 'lucide-react';
 import { NavTab, SessionLanguage } from '../types/typing';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -16,6 +18,8 @@ interface HeaderProps {
   onSelectTab: (tab: NavTab) => void;
   onSelectLearnLanguage: (lang: SessionLanguage) => void;
   learnLanguage: SessionLanguage;
+  darkMode: boolean;
+  onToggleDarkMode: () => void;
   user: User | null;
   authLoading: boolean;
   onOpenAuthModal: () => void;
@@ -33,6 +37,8 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectTab,
   onSelectLearnLanguage,
   learnLanguage,
+  darkMode,
+  onToggleDarkMode,
   user,
   authLoading,
   onOpenAuthModal,
@@ -64,8 +70,8 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+    <header className="sticky top-0 z-30 bg-[#eef2f6]/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200/90 dark:border-slate-800">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Brand Wordmark */}
         <button
           type="button"
@@ -99,10 +105,10 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </button>
 
-        {/* Zone 2: Navigation Links (Only "টাইপিং টেস্ট" for guests; full links after login) */}
+        {/* Zone 2: Navigation Tabs (Neumorphic segmented bar) */}
         <nav
           aria-label="প্রধান মেনু"
-          className="hidden md:flex items-center gap-7 text-sm font-medium"
+          className="hidden md:flex items-center gap-1 p-1 rounded-xl neu-well text-sm font-medium"
         >
           {user ? (
             <>
@@ -113,16 +119,13 @@ export const Header: React.FC<HeaderProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleNavClick(item.id)}
-                    className={`relative py-5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-sm ${
+                    className={`px-3.5 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                       isActive
-                        ? 'text-blue-800 dark:text-blue-400 font-semibold'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        ? 'neu-tab-active font-semibold'
+                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
                     {item.label}
-                    {isActive && (
-                      <span className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-700 dark:bg-blue-400" />
-                    )}
                   </button>
                 );
               })}
@@ -130,46 +133,63 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => handleNavClick('lessons')}
-                className={`relative py-5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-sm ${
+                className={`px-3.5 py-1.5 rounded-lg transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                   activeTab === 'lessons'
-                    ? 'text-blue-800 dark:text-blue-400 font-semibold'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'neu-tab-active font-semibold'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                 }`}
               >
                 টাইপ শিখুন
-                {activeTab === 'lessons' && (
-                  <span className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-700 dark:bg-blue-400" />
-                )}
               </button>
             </>
           ) : (
             <button
               type="button"
               onClick={() => handleNavClick('practice')}
-              className="relative py-5 text-blue-800 dark:text-blue-400 font-semibold whitespace-nowrap shrink-0"
+              className="px-4 py-1.5 rounded-lg neu-tab-active font-semibold whitespace-nowrap shrink-0"
             >
               টাইপিং টেস্ট
-              <span className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-700 dark:bg-blue-400" />
             </button>
           )}
         </nav>
 
-        {/* Zone 3: Install Prompt + Primary Action + 3-Dot Menu */}
-        <div className="flex items-center gap-2 shrink-0" ref={menuRef}>
+        {/* Zone 3: Theme Toggle + Install + Primary Action + 3-Dot Menu */}
+        <div className="flex items-center gap-2.5 shrink-0" ref={menuRef}>
+          <button
+            type="button"
+            onClick={onToggleDarkMode}
+            aria-pressed={darkMode}
+            aria-label={darkMode ? 'লাইট মোড চালু করুন' : 'ডার্ক মোড চালু করুন'}
+            title={darkMode ? 'লাইট মোড' : 'ডার্ক মোড'}
+            className="neu-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
+          >
+            {darkMode ? (
+              <>
+                <Sun className="w-3.5 h-3.5 text-amber-500" />
+                <span className="hidden sm:inline">লাইট</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3.5 h-3.5 text-blue-800" />
+                <span className="hidden sm:inline">ডার্ক</span>
+              </>
+            )}
+          </button>
+
           <PWAInstallButton />
           {authLoading ? (
-            <div className="h-9 w-28 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
+            <div className="h-9 w-28 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
           ) : user ? (
             <>
               <div className="flex items-center gap-2">
-                <span className="hidden sm:inline-block text-sm font-medium text-slate-700 dark:text-slate-200 max-w-[140px] truncate">
+                <span className="hidden lg:inline-block text-sm font-medium text-slate-700 dark:text-slate-200 max-w-[140px] truncate">
                   {user.displayName || user.email?.split('@')[0] || user.phoneNumber || 'শিক্ষার্থী'}
                 </span>
                 <button
                   type="button"
                   onClick={onSignOut}
                   title="লগ-আউট করুন"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="neu-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>লগ-আউট</span>
@@ -185,13 +205,13 @@ export const Header: React.FC<HeaderProps> = ({
                   aria-expanded={dotsOpen}
                   aria-label="মেনু (টাইপ শিখুন ও নেভিগেশন)"
                   title="টাইপ শিখুন ও মেনু"
-                  className={`p-2 rounded-lg border transition-colors ${
+                  className={`p-2 rounded-xl transition-all ${
                     dotsOpen || activeTab === 'lessons'
-                      ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'neu-btn-primary'
+                      : 'neu-btn'
                   }`}
                 >
-                  <MoreVertical className="w-5 h-5" />
+                  <MoreVertical className="w-4 h-4" />
                 </button>
 
                 {dotsOpen && (
@@ -287,7 +307,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-600"
+              className="neu-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-600"
             >
               <LogIn className="w-4 h-4" />
               <span>শিক্ষার্থী প্রবেশ</span>

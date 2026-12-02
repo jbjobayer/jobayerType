@@ -273,7 +273,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
             type="button"
             onClick={onClose}
             aria-label="বন্ধ করুন"
-            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="neu-btn p-2 rounded-xl text-slate-600 dark:text-slate-300"
           >
             <X className="w-4 h-4" />
           </button>
@@ -281,7 +281,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
         {/* Method Tabs */}
         <div className="px-6 pt-4">
-          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+          <div className="neu-well grid grid-cols-3 gap-1 p-1 rounded-xl">
             <button
               type="button"
               onClick={() => {
@@ -289,9 +289,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 setErrorMsg(null);
                 setInfoMsg(null);
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-lg transition-all ${
                 tab === 'email'
-                  ? 'bg-white dark:bg-slate-900 text-blue-800 dark:text-blue-400 shadow-sm'
+                  ? 'neu-tab-active'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -305,9 +305,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 setErrorMsg(null);
                 setInfoMsg(null);
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-lg transition-all ${
                 tab === 'phone'
-                  ? 'bg-white dark:bg-slate-900 text-blue-800 dark:text-blue-400 shadow-sm'
+                  ? 'neu-tab-active'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -321,9 +321,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 setErrorMsg(null);
                 setInfoMsg(null);
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-lg transition-all ${
                 tab === 'google'
-                  ? 'bg-white dark:bg-slate-900 text-blue-800 dark:text-blue-400 shadow-sm'
+                  ? 'neu-tab-active'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -408,7 +408,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors"
+                className="neu-btn-primary w-full py-2.5 px-4 text-sm font-bold disabled:opacity-60 rounded-xl"
               >
                 {busy
                   ? 'অপেক্ষা করুন...'
@@ -475,7 +475,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors"
+                    className="neu-btn-primary w-full py-2.5 px-4 text-sm font-bold disabled:opacity-60 rounded-xl"
                   >
                     {busy ? 'OTP পাঠানো হচ্ছে...' : 'OTP কোড পাঠান'}
                   </button>
@@ -508,14 +508,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                         setOtpCode('');
                         setInfoMsg(null);
                       }}
-                      className="px-3.5 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg"
+                      className="neu-btn px-3.5 py-2.5 text-xs font-bold rounded-xl"
                     >
                       নাম্বার বদলান
                     </button>
                     <button
                       type="submit"
                       disabled={busy}
-                      className="flex-1 py-2.5 px-4 text-sm font-semibold text-white bg-blue-800 hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors"
+                      className="neu-btn-primary flex-1 py-2.5 px-4 text-sm font-bold disabled:opacity-60 rounded-xl"
                     >
                       {busy ? 'যাচাই হচ্ছে...' : 'যাচাই করে লগইন করুন'}
                     </button>
@@ -536,7 +536,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 type="button"
                 disabled={busy}
                 onClick={handleGoogleLogin}
-                className="w-full py-2.5 px-4 text-sm font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center justify-center gap-2.5"
+                className="neu-btn w-full py-2.5 px-4 text-sm font-bold rounded-xl flex items-center justify-center gap-2.5"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                   <path

@@ -62,11 +62,11 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.fill();
 
   ctx.fillStyle = '#93c5fd';
-  ctx.font = '600 18px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '600 18px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('যোবায়েরগতি · চাকরির টাইপিং পরীক্ষা সিমুলেশন', 92, 102);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 34px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '700 34px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('টাইপিং দক্ষতা মূল্যায়ন সনদ ও ফলাফল', 92, 148);
 
   // Status Stamp on Top Right
@@ -81,22 +81,22 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.stroke();
 
   ctx.fillStyle = badgeColor;
-  ctx.font = '700 20px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '700 20px "SolaimanLipi", "Inter", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(badgeText, width - 220, 126);
   ctx.textAlign = 'left';
 
   // Candidate Metadata
   ctx.fillStyle = '#475569';
-  ctx.font = '500 18px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('পরীক্ষার্থীর নাম:', 92, 245);
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = '700 28px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '700 28px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText(params.candidateName || 'শিক্ষার্থী', 92, 282);
 
   ctx.fillStyle = '#475569';
-  ctx.font = '500 18px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText(`তারিখ: ${params.dateLabel}`, width - 92, 255);
   ctx.fillText('পরীক্ষার ধরণ: বাংলা + ইংরেজি যৌথ পরীক্ষা', width - 92, 285);
@@ -124,11 +124,11 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.stroke();
 
   ctx.fillStyle = '#1e3a8a';
-  ctx.font = '700 22px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '700 22px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('১. বাংলা টাইপিং পরীক্ষা', 124, cardY + 46);
 
   ctx.fillStyle = '#64748b';
-  ctx.font = '500 16px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '500 16px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও ৮৫% সঠিকতা', 124, cardY + 76);
 
   ctx.fillStyle = '#0f172a';
@@ -142,7 +142,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.font = '700 44px "JetBrains Mono", "Inter", monospace';
   ctx.fillText(`${params.bnAccuracy.toFixed(1)}%`, 340, cardY + 146);
   ctx.fillStyle = '#475569';
-  ctx.font = '600 18px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '600 18px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('সঠিকতা', 340, cardY + 178);
 
   // English Panel
@@ -155,11 +155,11 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.stroke();
 
   ctx.fillStyle = '#1e3a8a';
-  ctx.font = '700 22px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '700 22px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('২. ইংরেজি টাইপিং পরীক্ষা', enX + 32, cardY + 46);
 
   ctx.fillStyle = '#64748b';
-  ctx.font = '500 16px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '500 16px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('মানদণ্ড: ন্যূনতম ৩০ WPM ও ৮৫% সঠিকতা', enX + 32, cardY + 76);
 
   ctx.fillStyle = '#0f172a';
@@ -173,12 +173,12 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.font = '700 44px "JetBrains Mono", "Inter", monospace';
   ctx.fillText(`${params.enAccuracy.toFixed(1)}%`, enX + 248, cardY + 146);
   ctx.fillStyle = '#475569';
-  ctx.font = '600 18px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '600 18px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('Accuracy', enX + 248, cardY + 178);
 
   // Footer Bar
   ctx.fillStyle = '#64748b';
-  ctx.font = '500 16px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '500 16px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText(
     'যোবায়েরগতি · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও (স্বয়ংক্রিয়ভাবে প্রস্তুতকৃত ফলাফল কার্ড)',
     92,
@@ -186,7 +186,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   );
 
   ctx.fillStyle = '#1e3a8a';
-  ctx.font = '700 18px "Hind Siliguri", "Inter", sans-serif';
+  ctx.font = '700 18px "SolaimanLipi", "Inter", sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('সর্বনিম্ন যোগ্যতা: বাংলা ২০+ · ইংরেজি ৩০+ WPM', width - 92, height - 96);
 

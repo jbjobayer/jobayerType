@@ -1,10 +1,34 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: 'SolaimanLipi';
+  src: url('/fonts/solaimanlipi-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SolaimanLipi';
+  src: url('/fonts/solaimanlipi-bold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SolaimanLipi';
+  src: url('/fonts/solaimanlipi-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   :root {
-    --font-sans: 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-display: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+    --font-sans: 'SolaimanLipi', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-display: 'SolaimanLipi', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
@@ -27,9 +51,208 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Smooth prompt reading typography for Bangla & English */
+/* Smooth prompt reading typography for Bangla (SolaimanLipi) & English */
 .typing-passage {
-  font-family: 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif;
-  line-height: 1.95;
+  font-family: 'SolaimanLipi', 'Plus Jakarta Sans', sans-serif;
+  line-height: 1.9;
   letter-spacing: 0.005em;
+}
+
+@layer components {
+  /* Recessed neumorphic track for segmented button groups */
+  .neu-well {
+    background-color: #e6ecf3;
+    border: 1px solid rgba(203, 213, 225, 0.78);
+    box-shadow:
+      inset 2px 2px 5px rgba(15, 23, 42, 0.08),
+      inset -2px -2px 5px rgba(255, 255, 255, 0.85);
+  }
+
+  .dark .neu-well {
+    background-color: #0b1220;
+    border: 1px solid rgba(51, 65, 85, 0.55);
+    box-shadow:
+      inset 2px 2px 6px rgba(2, 6, 23, 0.82),
+      inset -1px -1px 4px rgba(51, 65, 85, 0.2);
+  }
+
+  /* Clear tactile raised neutral neumorphic button */
+  .neu-btn {
+    background: linear-gradient(145deg, #ffffff, #e9eff6);
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    color: #1e293b;
+    box-shadow:
+      3px 3px 8px rgba(15, 23, 42, 0.09),
+      -3px -3px 7px rgba(255, 255, 255, 0.95),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    transition:
+      transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      background 140ms ease,
+      color 140ms ease;
+  }
+
+  .neu-btn:hover {
+    background: linear-gradient(145deg, #ffffff, #f1f5f9);
+    transform: translateY(-1px);
+    box-shadow:
+      4px 5px 10px rgba(15, 23, 42, 0.12),
+      -3px -3px 8px rgba(255, 255, 255, 1),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+  }
+
+  .neu-btn:active {
+    transform: translateY(0);
+    box-shadow:
+      inset 2px 2px 5px rgba(15, 23, 42, 0.14),
+      inset -2px -2px 5px rgba(255, 255, 255, 0.9);
+  }
+
+  .dark .neu-btn {
+    background: linear-gradient(145deg, #1e293b, #111827);
+    border: 1px solid rgba(71, 85, 105, 0.6);
+    color: #e2e8f0;
+    box-shadow:
+      4px 4px 10px rgba(2, 6, 23, 0.72),
+      -2px -2px 6px rgba(51, 65, 85, 0.32),
+      inset 0 1px 0 rgba(148, 163, 184, 0.16);
+  }
+
+  .dark .neu-btn:hover {
+    background: linear-gradient(145deg, #273449, #172033);
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow:
+      5px 6px 12px rgba(2, 6, 23, 0.8),
+      -2px -2px 7px rgba(71, 85, 105, 0.36),
+      inset 0 1px 0 rgba(148, 163, 184, 0.22);
+  }
+
+  .dark .neu-btn:active {
+    transform: translateY(0);
+    box-shadow:
+      inset 2px 2px 6px rgba(2, 6, 23, 0.85),
+      inset -1px -1px 4px rgba(51, 65, 85, 0.25);
+  }
+
+  /* Active raised tab button inside a .neu-well */
+  .neu-tab-active {
+    background: linear-gradient(145deg, #ffffff, #f4f7fb);
+    border: 1px solid rgba(191, 219, 254, 0.95);
+    color: #1e3a8a;
+    box-shadow:
+      3px 3px 7px rgba(15, 23, 42, 0.1),
+      -2px -2px 6px rgba(255, 255, 255, 0.95),
+      inset 0 1px 0 #ffffff;
+  }
+
+  .dark .neu-tab-active {
+    background: linear-gradient(145deg, #1e293b, #0f172a);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    color: #93c5fd;
+    box-shadow:
+      3px 3px 8px rgba(2, 6, 23, 0.78),
+      -1px -1px 5px rgba(51, 65, 85, 0.3),
+      inset 0 1px 0 rgba(148, 163, 184, 0.18);
+  }
+
+  /* Crisp Primary Blue Neumorphic CTA */
+  .neu-btn-primary {
+    background: linear-gradient(145deg, #2563eb, #1d4ed8);
+    border: 1px solid #1e40af;
+    color: #ffffff;
+    box-shadow:
+      4px 4px 10px rgba(29, 78, 216, 0.3),
+      -2px -2px 6px rgba(255, 255, 255, 0.85),
+      inset 0 1px 0 rgba(191, 219, 254, 0.48);
+    transition:
+      transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      background 140ms ease;
+  }
+
+  .neu-btn-primary:hover {
+    background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+    transform: translateY(-1px);
+    box-shadow:
+      5px 6px 14px rgba(29, 78, 216, 0.36),
+      -2px -2px 7px rgba(255, 255, 255, 0.9),
+      inset 0 1px 0 rgba(219, 234, 254, 0.6);
+  }
+
+  .neu-btn-primary:active {
+    transform: translateY(0);
+    box-shadow:
+      inset 2px 2px 6px rgba(15, 23, 42, 0.35),
+      inset -1px -1px 4px rgba(96, 165, 250, 0.35);
+  }
+
+  .dark .neu-btn-primary {
+    background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+    border: 1px solid rgba(96, 165, 250, 0.55);
+    color: #ffffff;
+    box-shadow:
+      4px 4px 12px rgba(2, 6, 23, 0.78),
+      -2px -2px 6px rgba(59, 130, 246, 0.22),
+      inset 0 1px 0 rgba(191, 219, 254, 0.38);
+  }
+
+  .dark .neu-btn-primary:hover {
+    background: linear-gradient(145deg, #60a5fa, #2563eb);
+  }
+
+  /* Crisp Emerald Neumorphic Button */
+  .neu-btn-emerald {
+    background: linear-gradient(145deg, #10b981, #047857);
+    border: 1px solid #065f46;
+    color: #ffffff;
+    box-shadow:
+      4px 4px 10px rgba(4, 120, 87, 0.28),
+      -2px -2px 6px rgba(255, 255, 255, 0.85),
+      inset 0 1px 0 rgba(167, 243, 208, 0.45);
+    transition:
+      transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .neu-btn-emerald:hover {
+    background: linear-gradient(145deg, #34d399, #059669);
+    transform: translateY(-1px);
+  }
+
+  .neu-btn-emerald:active {
+    transform: translateY(0);
+    box-shadow: inset 2px 2px 6px rgba(6, 78, 59, 0.45);
+  }
+
+  .dark .neu-btn-emerald {
+    background: linear-gradient(145deg, #10b981, #059669);
+    border: 1px solid rgba(52, 211, 153, 0.5);
+    color: #ffffff;
+    box-shadow:
+      4px 4px 12px rgba(2, 6, 23, 0.75),
+      -2px -2px 6px rgba(16, 185, 129, 0.2),
+      inset 0 1px 0 rgba(167, 243, 208, 0.35);
+  }
+
+  /* Crisp Amber Neumorphic Active Button */
+  .neu-btn-amber {
+    background: linear-gradient(145deg, #f59e0b, #b45309);
+    border: 1px solid #92400e;
+    color: #ffffff;
+    box-shadow:
+      4px 4px 10px rgba(180, 83, 9, 0.28),
+      -2px -2px 6px rgba(255, 255, 255, 0.85),
+      inset 0 1px 0 rgba(254, 243, 199, 0.45);
+    transition:
+      transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dark .neu-btn-amber {
+    box-shadow:
+      4px 4px 12px rgba(2, 6, 23, 0.75),
+      -2px -2px 6px rgba(245, 158, 11, 0.22),
+      inset 0 1px 0 rgba(254, 243, 199, 0.35);
+  }
 }
