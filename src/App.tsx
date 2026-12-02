@@ -39,6 +39,7 @@ import {
 import { getTodayDateKey } from './utils/typingMetrics';
 
 const THEME_STORAGE_KEY = 'bornogoti_theme_v1';
+const SOUND_STORAGE_KEY = 'bornogoti_sound_v1';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('practice');
@@ -68,7 +69,22 @@ export default function App() {
       return false;
     }
   });
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SOUND_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SOUND_STORAGE_KEY, soundEnabled ? 'true' : 'false');
+    } catch {
+      // Ignore
+    }
+  }, [soundEnabled]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -320,7 +336,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-[#eef2f6] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <div className="min-h-screen flex flex-col bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <Header
           activeTab={activeTab}
           onSelectTab={setActiveTab}
@@ -328,6 +344,9 @@ export default function App() {
           onSelectLearnLanguage={(lang) => setLearnLanguage(lang)}
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode((d) => !d)}
+          soundEnabled={soundEnabled}
+          onToggleSound={() => setSoundEnabled((s) => !s)}
+          sessions={sessions}
           user={user}
           authLoading={authLoading}
           onOpenAuthModal={() => setAuthModalOpen(true)}
@@ -335,7 +354,7 @@ export default function App() {
         />
 
         {needsEmailVerification && (
-          <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-3">
+          <div className="max-w-[1160px] mx-auto w-full px-4 sm:px-6 pt-3">
             <div className="px-4 py-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
               <span>
                 ক্লাউড সিঙ্ক চালু করতে আপনার ইমেইলে পাঠানো ভেরিফিকেশন লিংকে ক্লিক করুন।
@@ -361,7 +380,7 @@ export default function App() {
         )}
 
         {statusNotice && (
-          <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-3">
+          <div className="max-w-[1160px] mx-auto w-full px-4 sm:px-6 pt-3">
             <div className="px-4 py-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-xs font-medium text-blue-900 dark:text-blue-200 flex items-center justify-between gap-2">
               <span>{statusNotice}</span>
               <button
@@ -375,8 +394,8 @@ export default function App() {
           </div>
         )}
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-          {(activeTab === 'practice' || !user) && (
+        <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
+          {(activeTab === 'practice' || (!user && activeTab !== 'progress')) && (
             <TypingArena
               activeLesson={user ? activeLesson : null}
               onSelectLesson={handleStartLesson}
@@ -385,6 +404,8 @@ export default function App() {
               onUpdateLessonTargetWpm={handleUpdateLessonTargetWpm}
               preferredInputMode={preferredInputMode}
               onChangeInputMode={handleChangeInputMode}
+              soundEnabled={soundEnabled}
+              onToggleSound={() => setSoundEnabled((s) => !s)}
               isSignedIn={Boolean(user)}
               learnerDisplayName={
                 user?.displayName || user?.email?.split('@')[0] || user?.phoneNumber || 'শিক্ষার্থী'
@@ -408,7 +429,7 @@ export default function App() {
             />
           )}
 
-          {user && activeTab === 'progress' && (
+          {activeTab === 'progress' && (
             <ProgressDashboard
               sessions={sessions}
               loading={sessionsLoading}
@@ -424,9 +445,9 @@ export default function App() {
           {user && activeTab === 'keyboard' && <KeyboardGuide />}
         </main>
 
-        <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-            <span>যোবায়েরগতি · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও</span>
+        <footer className="border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+            <span>BestType · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও</span>
             <div className="flex items-center gap-4">
               <button
                 type="button"

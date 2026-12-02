@@ -16,7 +16,7 @@ export const PWAInstallButton: React.FC = () => {
         type="button"
         onClick={install}
         title="অফলাইন ব্যবহারের জন্য অ্যাপ ইনস্টল করুন"
-        className="neu-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-blue-800 dark:text-blue-300 rounded-xl whitespace-nowrap shrink-0"
+        className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-medium text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
       >
         <Download className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">অ্যাপ ইনস্টল</span>
@@ -31,7 +31,7 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="neu-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
+          className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
         >
           <Smartphone className="w-3.5 h-3.5" />
           <span>হোম স্ক্রিনে যুক্ত করুন</span>
