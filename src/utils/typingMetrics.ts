@@ -159,11 +159,13 @@ export function alignWordSequences(
 }
 
 export function evaluateTyping(
-  targetText: string,
-  typedText: string,
+  rawTargetText: string,
+  rawTypedText: string,
   elapsedSeconds: number,
   options?: { alignWords?: boolean }
 ): TypingEvaluation {
+  const targetText = rawTargetText.normalize('NFC');
+  const typedText = rawTypedText.normalize('NFC');
   const targetWords = normalizeSpaces(targetText).split(' ').filter(Boolean);
 
   if (!typedText) {

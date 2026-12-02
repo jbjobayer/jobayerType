@@ -34,6 +34,31 @@
   letter-spacing: 0.005em;
 }
 
+@keyframes typing-caret-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.typing-caret {
+  animation: typing-caret-blink 1.05s steps(1, end) infinite;
+}
+
+.typing-caret-solid {
+  animation: none;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-caret {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 @layer components {
   /* Recessed neumorphic track for segmented button groups */
   .neu-well {

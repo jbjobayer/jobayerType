@@ -174,11 +174,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [finalTypedSnapshot, setFinalTypedSnapshot] = useState<string>('');
 
   const isComposingRef = useRef(false);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const hiddenInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const cursorRef = useRef<HTMLSpanElement | null>(null);
   const activeWordRef = useRef<HTMLSpanElement | null>(null);
   const promptBoxRef = useRef<HTMLDivElement | null>(null);
   const finishingRef = useRef(false);
+  const typingPulseTimerRef = useRef<number | null>(null);
   const advancedMenuRef = useRef<HTMLDivElement | null>(null);
+  const [isInputFocused, setIsInputFocused] = useState(false);
+  const [isRecentlyTyping, setIsRecentlyTyping] = useState(false);
 
   const quickStats = useMemo(() => {
     const todayKey = getTodayDateKey();
@@ -280,7 +284,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   }, [activeLesson, isCustomMode, customActiveText, duration, passageOffset, availablePassages]);
 
   const targetWords = useMemo(
-    () => normalizeSpaces(targetText).split(' ').filter(Boolean),
+    () => normalizeSpaces(targetText).normalize('NFC').split(' ').filter(Boolean),
     [targetText]
   );
 
@@ -307,9 +311,40 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     }
   }, [duration, status]);
 
+  const focusTypingInput = useCallback(() => {
+    if (status === 'finished' || status === 'paused') return;
+    const el = hiddenInputRef.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    const len = el.value.length;
+    try {
+      el.setSelectionRange(len, len);
+    } catch {
+      // Ignore selection error on unsupported input states
+    }
+  }, [status]);
+
+  useEffect(() => {
+    if (status !== 'finished' && status !== 'paused' && !showCustomModal) {
+      const id = window.requestAnimationFrame(() => {
+        hiddenInputRef.current?.focus({ preventScroll: true });
+      });
+      return () => window.cancelAnimationFrame(id);
+    }
+  }, [status, showCustomModal]);
+
+  useEffect(() => {
+    return () => {
+      if (typingPulseTimerRef.current) {
+        window.clearTimeout(typingPulseTimerRef.current);
+      }
+    };
+  }, []);
+
   const resetSession = useCallback(
     (newTime?: number) => {
       finishingRef.current = false;
+      isComposingRef.current = false;
       setStrictHint(null);
       setFinalTypedSnapshot('');
       setTypedText('');
@@ -318,7 +353,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       setFinalEval(null);
       setLastElapsed(duration);
       requestAnimationFrame(() => {
-        textareaRef.current?.focus();
+        const el = hiddenInputRef.current;
+        if (el) {
+          el.focus({ preventScroll: true });
+        }
       });
     },
     [duration]
@@ -406,21 +444,25 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   useEffect(() => {
     if (effectiveBlindExam) return;
-    if (activeWordRef.current && promptBoxRef.current) {
-      const wordEl = activeWordRef.current;
-      const boxEl = promptBoxRef.current;
-      const wordTop = wordEl.offsetTop;
-      const boxScroll = boxEl.scrollTop;
-      const boxHeight = boxEl.clientHeight;
-      if (wordTop < boxScroll + 24 || wordTop > boxScroll + boxHeight - 64) {
-        boxEl.scrollTo({ top: Math.max(0, wordTop - 48), behavior: 'smooth' });
+    const targetEl = cursorRef.current || activeWordRef.current;
+    const boxEl = promptBoxRef.current;
+    if (targetEl && boxEl) {
+      const boxRect = boxEl.getBoundingClientRect();
+      const elRect = targetEl.getBoundingClientRect();
+      const relativeTop = elRect.top - boxRect.top + boxEl.scrollTop;
+      if (elRect.bottom > boxRect.bottom - 28 || elRect.top < boxRect.top + 18) {
+        boxEl.scrollTo({
+          top: Math.max(0, relativeTop - boxEl.clientHeight * 0.35),
+          behavior: 'smooth',
+        });
       }
     }
   }, [typedText, effectiveBlindExam]);
 
   const { completedCount, typedTokens, activeToken } = useMemo(() => {
-    const endsWithSpace = /\s$/.test(typedText);
-    const tokens = typedText.trimStart().split(/\s+/).filter(Boolean);
+    const displayTyped = typedText.normalize('NFC');
+    const endsWithSpace = /\s$/.test(displayTyped);
+    const tokens = displayTyped.trimStart().split(/\s+/).filter(Boolean);
     const completed = endsWithSpace ? tokens.length : Math.max(0, tokens.length - 1);
     const active = !endsWithSpace && tokens.length > 0 ? tokens[tokens.length - 1] : '';
     return { completedCount: completed, typedTokens: tokens, activeToken: active };
@@ -431,55 +473,119 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     return Math.min(100, Math.round((completedCount / targetWords.length) * 100));
   }, [completedCount, targetWords.length]);
 
-  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    if (status === 'finished' || status === 'paused') return;
-    const rawVal = e.target.value;
-
-    if (activeLockBackspace && rawVal.length < typedText.length) {
-      setStrictHint('ব্যাকস্পেস লক (Exam) চালু আছে — ভুল সংশোধন করা যাবে না');
-      return;
+  const pulseTypingCaret = useCallback(() => {
+    setIsRecentlyTyping(true);
+    if (typingPulseTimerRef.current) {
+      window.clearTimeout(typingPulseTimerRef.current);
     }
+    typingPulseTimerRef.current = window.setTimeout(() => {
+      setIsRecentlyTyping(false);
+    }, 550);
+  }, []);
 
-    if (status === 'idle' && rawVal.length > 0) {
-      setStatus('running');
-    }
+  const commitTypedValue = useCallback(
+    (nextVal: string, addedChars: boolean) => {
+      if (status === 'finished' || status === 'paused') return;
 
-    if (
-      activeStrictMode &&
-      !effectiveBlindExam &&
-      !isComposingRef.current &&
-      rawVal.length > typedText.length &&
-      /[\s\n]$/.test(rawVal)
-    ) {
-      const candidateTokens = rawVal.trimStart().split(/\s+/).filter(Boolean);
-      const justTypedWord = candidateTokens[completedCount] ?? '';
-      const expectedWord = targetWords[completedCount];
-      if (expectedWord && justTypedWord !== expectedWord) {
-        setStrictHint(`সঠিক শব্দ "${expectedWord}" লিখে তারপর স্পেস চাপুন`);
-        if (soundEnabled) playKeySound('error');
+      if (activeLockBackspace && nextVal.length < typedText.length) {
+        setStrictHint('ব্যাকস্পেস লক (Exam) চালু আছে — ভুল সংশোধন করা যাবে না');
         return;
       }
-    }
 
-    setTypedText(rawVal);
-    if (soundEnabled && rawVal.length > typedText.length) {
-      playKeySound('click');
-    }
-
-    if (!isComposingRef.current && !effectiveBlindExam) {
-      const endsWithSpace = /\s$/.test(rawVal);
-      const tokens = rawVal.trimStart().split(/\s+/).filter(Boolean);
-      const lastTarget = targetWords[targetWords.length - 1] ?? '';
-      if (
-        tokens.length >= targetWords.length &&
-        (endsWithSpace || tokens[targetWords.length - 1] === lastTarget)
-      ) {
-        finishTest(rawVal);
+      if (!typedText && /^\s+$/.test(nextVal)) {
+        return;
       }
+
+      if (addedChars && /\s$/.test(typedText) && /\s{2,}$/.test(nextVal)) {
+        return;
+      }
+
+      if (status === 'idle' && nextVal.length > 0) {
+        setStatus('running');
+      }
+
+      if (
+        activeStrictMode &&
+        !effectiveBlindExam &&
+        addedChars &&
+        /[\s\n]$/.test(nextVal)
+      ) {
+        const candidateTokens = nextVal.trimStart().split(/\s+/).filter(Boolean);
+        const justTypedWord = candidateTokens[completedCount] ?? '';
+        const expectedWord = targetWords[completedCount];
+        if (expectedWord && justTypedWord !== expectedWord) {
+          setStrictHint(`সঠিক শব্দ "${expectedWord}" লিখে তারপর স্পেস চাপুন`);
+          if (soundEnabled) playKeySound('error');
+          return;
+        }
+      }
+
+      pulseTypingCaret();
+      setTypedText(nextVal);
+      if (soundEnabled && addedChars) {
+        playKeySound('click');
+      }
+
+      if (!effectiveBlindExam) {
+        const endsWithSpace = /\s$/.test(nextVal);
+        const tokens = nextVal.trimStart().split(/\s+/).filter(Boolean);
+        const lastTarget = targetWords[targetWords.length - 1] ?? '';
+        if (
+          tokens.length >= targetWords.length &&
+          (endsWithSpace || tokens[targetWords.length - 1] === lastTarget)
+        ) {
+          finishTest(nextVal);
+        }
+      }
+    },
+    [
+      status,
+      activeLockBackspace,
+      typedText,
+      activeStrictMode,
+      effectiveBlindExam,
+      completedCount,
+      targetWords,
+      soundEnabled,
+      pulseTypingCaret,
+      finishTest,
+    ]
+  );
+
+  const handleBeforeInput = (e: React.FormEvent<HTMLTextAreaElement>) => {
+    const nativeEvent = e.nativeEvent as InputEvent;
+    if (
+      activeLockBackspace &&
+      nativeEvent.inputType &&
+      nativeEvent.inputType.startsWith('delete')
+    ) {
+      e.preventDefault();
+      setStrictHint('ব্যাকস্পেস লক (Exam) চালু আছে — ভুল সংশোধন করা যাবে না');
     }
   };
 
-  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleHiddenInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (status === 'finished' || status === 'paused') return;
+    const rawVal = e.target.value;
+
+    if (isComposingRef.current) {
+      if (activeLockBackspace && rawVal.length < typedText.length) {
+        setStrictHint('ব্যাকস্পেস লক (Exam) চালু আছে — ভুল সংশোধন করা যাবে না');
+        return;
+      }
+      if (status === 'idle' && rawVal.length > 0) {
+        setStatus('running');
+      }
+      pulseTypingCaret();
+      setTypedText(rawVal);
+      return;
+    }
+
+    const normalized = rawVal.normalize('NFC');
+    commitTypedValue(normalized, normalized.length > typedText.normalize('NFC').length);
+  };
+
+  const handleHiddenKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
       resetSession(duration);
@@ -488,6 +594,14 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && liveEvaluation.charsWithSpaces >= 5) {
       e.preventDefault();
       finishTest();
+      return;
+    }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      return;
+    }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+      e.preventDefault();
     }
   };
 
@@ -519,17 +633,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     }
     if (status === 'paused') {
       setStatus('running');
-      requestAnimationFrame(() => textareaRef.current?.focus());
+      requestAnimationFrame(() => hiddenInputRef.current?.focus({ preventScroll: true }));
       return;
     }
     if (status === 'finished') {
       resetSession(duration);
       setStatus('running');
-      requestAnimationFrame(() => textareaRef.current?.focus());
+      requestAnimationFrame(() => hiddenInputRef.current?.focus({ preventScroll: true }));
       return;
     }
     setStatus('running');
-    requestAnimationFrame(() => textareaRef.current?.focus());
+    requestAnimationFrame(() => hiddenInputRef.current?.focus({ preventScroll: true }));
   };
 
   const handleNextPassage = () => {
@@ -579,10 +693,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const fontTextClass =
     activeFontSize === 'sm'
-      ? 'text-lg leading-relaxed'
+      ? 'text-xl sm:text-[22px] leading-[1.85]'
       : activeFontSize === 'lg'
-        ? 'text-2xl sm:text-[25px] leading-relaxed'
-        : 'text-xl sm:text-[22px] leading-relaxed';
+        ? 'text-[26px] sm:text-[30px] leading-[1.95]'
+        : 'text-2xl sm:text-[26px] leading-[1.9]';
 
   const isZenActive = activeZenMode && status !== 'finished';
 
@@ -1660,96 +1774,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </div>
           )}
 
-          {/* Passage Display Area */}
-          <div
-            ref={promptBoxRef}
-            dir={isRtl ? 'rtl' : 'ltr'}
-            onClick={() => textareaRef.current?.focus()}
-            className={`px-6 py-6 sm:px-8 sm:py-7 ${
-              effectiveBlindExam ? 'max-h-72' : 'max-h-60'
-            } overflow-y-auto cursor-text select-none`}
-          >
-            {effectiveBlindExam ? (
-              <p
-                className={`typing-passage ${fontTextClass} text-slate-800 dark:text-slate-200 leading-relaxed`}
-              >
-                {targetWords.join(' ')}
-              </p>
-            ) : (
-              <p
-                className={`typing-passage ${fontTextClass} text-slate-800 dark:text-slate-200 flex flex-wrap gap-x-2.5 gap-y-1.5`}
-              >
-                {targetWords.map((word, wIdx) => {
-                  if (wIdx < completedCount) {
-                    const typedWord = typedTokens[wIdx] ?? '';
-                    const isCorrect = typedWord === word;
-                    return (
-                      <span
-                        key={wIdx}
-                        className={
-                          isCorrect
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-red-600 dark:text-red-400 underline decoration-red-400/80 decoration-2 underline-offset-4'
-                        }
-                      >
-                        {word}
-                      </span>
-                    );
-                  }
-
-                  if (wIdx === completedCount) {
-                    const expG = splitGraphemes(word);
-                    const actG = splitGraphemes(activeToken);
-
-                    return (
-                      <span
-                        key={wIdx}
-                        ref={activeWordRef}
-                        className="px-1.5 -mx-1 rounded-md bg-blue-50 dark:bg-blue-950/60 ring-1 ring-blue-200 dark:ring-blue-800"
-                      >
-                        {expG.map((g, gIdx) => {
-                          if (gIdx < actG.length) {
-                            const ok = actG[gIdx] === g;
-                            return (
-                              <span
-                                key={gIdx}
-                                className={
-                                  ok
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-red-600 dark:text-red-400 underline'
-                                }
-                              >
-                                {g}
-                              </span>
-                            );
-                          }
-                          return (
-                            <span
-                              key={gIdx}
-                              className="text-slate-900 dark:text-slate-100 font-medium"
-                            >
-                              {g}
-                            </span>
-                          );
-                        })}
-                      </span>
-                    );
-                  }
-
-                  return (
-                    <span key={wIdx} className="text-slate-700 dark:text-slate-300">
-                      {word}
-                    </span>
-                  );
-                })}
-              </p>
-            )}
-          </div>
-
-          {/* Typing Input Area */}
-          <div className="relative px-6 pb-6 sm:px-8 sm:pb-7">
+          {/* Direct Monkeytype-style Passage Workspace (No separate visible typing box) */}
+          <div className="relative">
             {status === 'paused' && (
-              <div className="absolute inset-x-6 sm:inset-x-8 top-0 bottom-6 sm:bottom-7 z-10 rounded-xl bg-white/95 dark:bg-slate-950/95 backdrop-blur-[2px] border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-3">
+              <div className="absolute inset-0 z-20 bg-white/95 dark:bg-slate-950/95 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 p-6">
                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                   পরীক্ষা সাময়িকভাবে বিরতিতে আছে
                 </p>
@@ -1757,7 +1785,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   type="button"
                   onClick={() => {
                     setStatus('running');
-                    textareaRef.current?.focus();
+                    requestAnimationFrame(() => hiddenInputRef.current?.focus({ preventScroll: true }));
                   }}
                   className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
                 >
@@ -1767,34 +1795,203 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               </div>
             )}
 
-            <div className="rounded-xl border-2 border-slate-200 dark:border-slate-700 focus-within:border-blue-600 dark:focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-600/10 bg-white dark:bg-slate-950/60 transition-all p-4">
-              <textarea
-                ref={textareaRef}
-                dir={isRtl ? 'rtl' : 'ltr'}
-                value={typedText}
-                onChange={handleTextareaChange}
-                onKeyDown={handleTextareaKeyDown}
-                onCompositionStart={() => {
-                  isComposingRef.current = true;
-                }}
-                onCompositionEnd={(e) => {
-                  isComposingRef.current = false;
-                  setTypedText(e.currentTarget.value);
-                }}
-                disabled={status === 'paused'}
-                spellCheck={false}
-                autoCapitalize="off"
-                autoCorrect="off"
-                rows={4}
-                placeholder={
-                  activeSessionLanguage === 'bn'
-                    ? 'এখানে টাইপ করুন...'
-                    : activeSessionLanguage === 'ar'
-                      ? 'اكتب هنا...'
-                      : 'Type here...'
-                }
-                className={`w-full resize-none bg-transparent ${fontTextClass} text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none typing-passage`}
-              />
+            {/* Visually hidden Unicode + IME-compatible input capture */}
+            <textarea
+              id="direct-typing-input"
+              ref={hiddenInputRef}
+              aria-label="সরাসরি প্যাসেজের ওপর টাইপ করুন"
+              dir={isRtl ? 'rtl' : 'ltr'}
+              value={typedText}
+              onBeforeInput={handleBeforeInput}
+              onChange={handleHiddenInputChange}
+              onKeyDown={handleHiddenKeyDown}
+              onFocus={() => setIsInputFocused(true)}
+              onBlur={() => setIsInputFocused(false)}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionUpdate={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={(e) => {
+                isComposingRef.current = false;
+                const finalComposed = e.currentTarget.value.normalize('NFC');
+                commitTypedValue(finalComposed, finalComposed.length > 0);
+              }}
+              disabled={status === 'paused'}
+              spellCheck={false}
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              inputMode="text"
+              className="absolute top-6 left-6 w-px h-6 opacity-0 pointer-events-none p-0 m-0 border-0 outline-none resize-none overflow-hidden"
+            />
+
+            <div
+              ref={promptBoxRef}
+              dir={isRtl ? 'rtl' : 'ltr'}
+              onClick={focusTypingInput}
+              className={`px-6 py-8 sm:px-10 sm:py-10 ${
+                effectiveBlindExam ? 'max-h-[340px]' : 'max-h-[310px]'
+              } overflow-y-auto cursor-text select-none`}
+            >
+              <label htmlFor="direct-typing-input" className="block cursor-text">
+                {effectiveBlindExam ? (
+                  <p
+                    className={`typing-passage ${fontTextClass} text-slate-800 dark:text-slate-200 leading-relaxed`}
+                  >
+                    {targetWords.join(' ')}
+                  </p>
+                ) : (
+                  <p
+                    className={`typing-passage ${fontTextClass} flex flex-wrap gap-x-3 gap-y-2.5`}
+                  >
+                    {targetWords.map((word, wIdx) => {
+                      const expG = splitGraphemes(word);
+
+                      if (wIdx < completedCount) {
+                        const typedWord = typedTokens[wIdx] ?? '';
+                        const typG = splitGraphemes(typedWord);
+                        const hasWordError = typedWord !== word;
+                        const extraG = typG.slice(expG.length);
+
+                        return (
+                          <span
+                            key={wIdx}
+                            className={
+                              hasWordError
+                                ? 'underline decoration-red-400/70 decoration-1 underline-offset-[6px]'
+                                : undefined
+                            }
+                          >
+                            {expG.map((g, gIdx) => {
+                              if (gIdx < typG.length) {
+                                const ok = typG[gIdx] === g;
+                                return (
+                                  <span
+                                    key={gIdx}
+                                    className={
+                                      ok
+                                        ? 'text-slate-900 dark:text-slate-100'
+                                        : 'text-red-600 dark:text-red-400 bg-red-100/75 dark:bg-red-950/60 rounded-[2px]'
+                                    }
+                                  >
+                                    {g}
+                                  </span>
+                                );
+                              }
+                              return (
+                                <span
+                                  key={gIdx}
+                                  className="text-red-500/75 dark:text-red-400/75 underline decoration-red-400/80 decoration-2 underline-offset-4"
+                                >
+                                  {g}
+                                </span>
+                              );
+                            })}
+                            {extraG.map((eg, eIdx) => (
+                              <span
+                                key={`ex-${eIdx}`}
+                                className="text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/50 rounded-[2px]"
+                              >
+                                {eg}
+                              </span>
+                            ))}
+                          </span>
+                        );
+                      }
+
+                      if (wIdx === completedCount) {
+                        const actG = splitGraphemes(activeToken);
+                        const extraActG = actG.slice(expG.length);
+                        const cursorAtEndOfWord = actG.length >= expG.length;
+                        const caretClass = `pointer-events-none absolute start-0 top-[0.14em] bottom-[0.14em] w-[2.5px] rounded-full bg-blue-600 dark:bg-blue-400 ${
+                          !isInputFocused
+                            ? 'opacity-40'
+                            : isRecentlyTyping
+                              ? 'typing-caret-solid'
+                              : 'typing-caret'
+                        }`;
+
+                        return (
+                          <span key={wIdx} ref={activeWordRef} className="relative">
+                            {expG.map((g, gIdx) => {
+                              const isCaretHere = gIdx === actG.length;
+                              const isTyped = gIdx < actG.length;
+                              const ok = isTyped && actG[gIdx] === g;
+
+                              return (
+                                <span key={gIdx} className="relative inline">
+                                  {isCaretHere && (
+                                    <span ref={cursorRef} aria-hidden="true" className={caretClass} />
+                                  )}
+                                  <span
+                                    className={
+                                      !isTyped
+                                        ? 'text-slate-400 dark:text-slate-500'
+                                        : ok
+                                          ? 'text-slate-900 dark:text-slate-100'
+                                          : 'text-red-600 dark:text-red-400 bg-red-100/75 dark:bg-red-950/60 rounded-[2px]'
+                                    }
+                                  >
+                                    {g}
+                                  </span>
+                                </span>
+                              );
+                            })}
+                            {extraActG.map((eg, eIdx) => (
+                              <span
+                                key={`act-ex-${eIdx}`}
+                                className="text-red-700 dark:text-red-300 bg-red-100/80 dark:bg-red-900/50 rounded-[2px]"
+                              >
+                                {eg}
+                              </span>
+                            ))}
+                            {cursorAtEndOfWord && (
+                              <span className="relative inline-block w-0 h-[1.1em] align-middle">
+                                <span
+                                  ref={cursorRef}
+                                  aria-hidden="true"
+                                  className={`pointer-events-none absolute start-0 top-0 bottom-0 w-[2.5px] rounded-full bg-blue-600 dark:bg-blue-400 ${
+                                    !isInputFocused
+                                      ? 'opacity-40'
+                                      : isRecentlyTyping
+                                        ? 'typing-caret-solid'
+                                        : 'typing-caret'
+                                  }`}
+                                />
+                              </span>
+                            )}
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <span key={wIdx} className="text-slate-400 dark:text-slate-500">
+                          {word}
+                        </span>
+                      );
+                    })}
+                  </p>
+                )}
+              </label>
+            </div>
+
+            {/* Quiet Focus Prompt Footer inside Workspace (no separate input box) */}
+            <div
+              onClick={focusTypingInput}
+              className="px-6 sm:px-10 py-2.5 border-t border-slate-100/80 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500 cursor-text"
+            >
+              <span>
+                {!isInputFocused
+                  ? 'টাইপ শুরু করতে ওপরের লেখার যেকোনো জায়গায় ক্লিক করুন'
+                  : status === 'idle'
+                    ? 'সরাসরি লেখা শুরু করুন...'
+                    : `অগ্রগতি: ${toBanglaDigits(completedCount)}/${toBanglaDigits(targetWords.length)} শব্দ`}
+              </span>
+              {effectiveBlindExam && (
+                <span>হিন্টস ছাড়া পরীক্ষা মোড চালু</span>
+              )}
             </div>
           </div>
         </div>
