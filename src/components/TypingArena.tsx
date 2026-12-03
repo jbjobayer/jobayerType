@@ -384,23 +384,30 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (status === 'finished' || status === 'paused') return;
     const el = hiddenInputRef.current;
     if (!el) return;
-    el.focus({ preventScroll: true });
-    const len = el.value.length;
-    try {
-      el.setSelectionRange(len, len);
-    } catch {
-      // Ignore selection error on unsupported input states
+    if (document.activeElement !== el) {
+      el.focus({ preventScroll: true });
     }
-  }, [status]);
+    if (!effectiveBlindExam && !isComposingRef.current) {
+      const len = el.value.length;
+      try {
+        el.setSelectionRange(len, len);
+      } catch {
+        // Ignore selection error on unsupported input states
+      }
+    }
+  }, [status, effectiveBlindExam]);
 
   useEffect(() => {
-    if (status !== 'finished' && status !== 'paused' && !showCustomModal) {
-      const id = window.requestAnimationFrame(() => {
-        hiddenInputRef.current?.focus({ preventScroll: true });
-      });
-      return () => window.cancelAnimationFrame(id);
+    if (status === 'idle' && !showCustomModal) {
+      const el = hiddenInputRef.current;
+      if (el && document.activeElement !== el && !isComposingRef.current) {
+        const id = window.requestAnimationFrame(() => {
+          hiddenInputRef.current?.focus({ preventScroll: true });
+        });
+        return () => window.cancelAnimationFrame(id);
+      }
     }
-  }, [status, showCustomModal]);
+  }, [status, showCustomModal, effectiveBlindExam]);
 
   useEffect(() => {
     return () => {
@@ -414,6 +421,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     (newTime?: number, advancePassage = false) => {
       finishingRef.current = false;
       isComposingRef.current = false;
+      if (hiddenInputRef.current) {
+        hiddenInputRef.current.value = '';
+      }
       setStrictHint(null);
       setFinalTypedSnapshot('');
       setTypedText('');
@@ -428,6 +438,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       requestAnimationFrame(() => {
         const el = hiddenInputRef.current;
         if (el) {
+          el.value = '';
           el.focus({ preventScroll: true });
         }
       });
@@ -527,7 +538,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (effectiveBlindExam) return;
     const targetEl = cursorRef.current || activeWordRef.current;
     const boxEl = promptBoxRef.current;
-    if (targetEl && boxEl) {
+    if (targetEl && boxEl && boxEl.scrollHeight > boxEl.clientHeight + 4) {
       const boxRect = boxEl.getBoundingClientRect();
       const elRect = targetEl.getBoundingClientRect();
       const relativeTop = elRect.top - boxRect.top + boxEl.scrollTop;
@@ -565,19 +576,26 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   }, []);
 
   const commitTypedValue = useCallback(
-    (nextVal: string, addedChars: boolean) => {
+    (nextVal: string, addedChars: boolean, inputEl?: HTMLTextAreaElement | null) => {
       if (status === 'finished' || status === 'paused') return;
 
       if (activeLockBackspace && nextVal.length < typedText.length) {
         setStrictHint('ব্যাকস্পেস লক (Exam) চালু আছে — ভুল সংশোধন করা যাবে না');
+        if (inputEl && inputEl.value !== typedText) {
+          inputEl.value = typedText;
+        }
         return;
       }
 
-      if (!typedText && /^\s+$/.test(nextVal)) {
+      if (!effectiveBlindExam && !typedText && /^\s+$/.test(nextVal)) {
+        if (inputEl) inputEl.value = '';
         return;
       }
 
-      if (addedChars && /\s$/.test(typedText) && /\s{2,}$/.test(nextVal)) {
+      if (!effectiveBlindExam && addedChars && /\s$/.test(typedText) && /\s{2,}$/.test(nextVal)) {
+        if (inputEl && inputEl.value !== typedText) {
+          inputEl.value = typedText;
+        }
         return;
       }
 
@@ -591,12 +609,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         addedChars &&
         /[\s\n]$/.test(nextVal)
       ) {
-        const candidateTokens = nextVal.trimStart().split(/\s+/).filter(Boolean);
+        const candidateTokens = nextVal.normalize('NFC').trimStart().split(/\s+/).filter(Boolean);
         const justTypedWord = candidateTokens[completedCount] ?? '';
         const expectedWord = targetWords[completedCount];
         if (expectedWord && justTypedWord !== expectedWord) {
           setStrictHint(`সঠিক শব্দ "${expectedWord}" লিখে তারপর স্পেস চাপুন`);
           if (soundEnabled) playKeySound('error');
+          if (inputEl && inputEl.value !== typedText) {
+            inputEl.value = typedText;
+          }
           return;
         }
       }
@@ -608,14 +629,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       }
 
       if (!effectiveBlindExam) {
-        const endsWithSpace = /\s$/.test(nextVal);
-        const tokens = nextVal.trimStart().split(/\s+/).filter(Boolean);
+        const normalizedForEnd = nextVal.normalize('NFC');
+        const endsWithSpace = /\s$/.test(normalizedForEnd);
+        const tokens = normalizedForEnd.trimStart().split(/\s+/).filter(Boolean);
         const lastTarget = targetWords[targetWords.length - 1] ?? '';
         if (
           tokens.length >= targetWords.length &&
           (endsWithSpace || tokens[targetWords.length - 1] === lastTarget)
         ) {
-          finishTest(nextVal);
+          finishTest(normalizedForEnd);
         }
       }
     },
@@ -637,6 +659,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     const nativeEvent = e.nativeEvent as InputEvent;
     if (
       activeLockBackspace &&
+      !isComposingRef.current &&
       nativeEvent.inputType &&
       nativeEvent.inputType.startsWith('delete')
     ) {
@@ -647,7 +670,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const handleHiddenInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     if (status === 'finished' || status === 'paused') return;
-    const rawVal = e.target.value;
+    const el = e.currentTarget;
+    const rawVal = el.value;
 
     if (isComposingRef.current) {
       if (activeLockBackspace && rawVal.length < typedText.length) {
@@ -662,11 +686,14 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       return;
     }
 
-    const normalized = rawVal.normalize('NFC');
-    commitTypedValue(normalized, normalized.length > typedText.normalize('NFC').length);
+    commitTypedValue(rawVal, rawVal.length > typedText.length, el);
   };
 
   const handleHiddenKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const nativeKeyEvent = e.nativeEvent as KeyboardEvent;
+    if (nativeKeyEvent.isComposing || e.key === 'Process' || e.keyCode === 229) {
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       resetSession(duration, true);
@@ -677,7 +704,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       finishTest();
       return;
     }
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+    if (activeLockBackspace && (e.key === 'Backspace' || e.key === 'Delete')) {
+      e.preventDefault();
+      setStrictHint('ব্যাকস্পেস লক (Exam) চালু আছে — ভুল সংশোধন করা যাবে না');
+      return;
+    }
+    if (!effectiveBlindExam && e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       return;
     }
@@ -785,6 +817,33 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         ? 'text-[26px] sm:text-[30px] leading-[1.95]'
         : 'text-2xl sm:text-[26px] leading-[1.9]';
 
+  // Adaptive compact typography for longer tests (2/5/10 min) so the entire passage displays at once without scrolling
+  const isLongDuration = !activeLesson && !isCustomMode && duration >= 300;
+  const adaptivePassageTextClass =
+    !activeLesson && !isCustomMode
+      ? duration >= 600 || targetWords.length > 220
+        ? 'text-[13px] sm:text-[14px] leading-[1.52]'
+        : duration >= 300 || targetWords.length > 100
+          ? 'text-[14px] sm:text-[15px] leading-[1.58]'
+          : duration >= 120 || targetWords.length > 55
+            ? 'text-[17px] sm:text-[19px] leading-[1.76]'
+            : fontTextClass
+      : fontTextClass;
+
+  const adaptivePadClass =
+    !activeLesson && !isCustomMode && duration >= 300
+      ? 'px-5 py-3.5 sm:px-7 sm:py-4'
+      : effectiveBlindExam
+        ? 'px-6 py-5 sm:px-8 sm:py-6'
+        : 'px-6 py-7 sm:px-10 sm:py-9';
+
+  const adaptiveWordGapClass =
+    !activeLesson && !isCustomMode && duration >= 600
+      ? 'gap-x-1.5 gap-y-1'
+      : !activeLesson && !isCustomMode && duration >= 300
+        ? 'gap-x-1.5 gap-y-1'
+        : 'gap-x-3 gap-y-2.5';
+
   const isZenActive = activeZenMode && status !== 'finished';
 
   const durationSummaryLabel =
@@ -803,7 +862,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const isRtl = activeSessionLanguage === 'ar';
 
   return (
-    <section className="space-y-6">
+    <section className={isExamView || isLongDuration ? 'space-y-4' : 'space-y-6'}>
       {/* Lesson Target Speed Bar when practicing a guided lesson */}
       {activeLesson && !isZenActive && (
         <TargetSpeedBar
@@ -817,7 +876,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
       {/* Compact Centered Hero Section */}
       {!isZenActive && (
-        <div className="text-center pt-1 pb-1 space-y-2.5 max-w-2xl mx-auto">
+        <div
+          className={`text-center max-w-2xl mx-auto ${
+            isExamView || isLongDuration ? 'pt-0 pb-0 space-y-1.5' : 'pt-1 pb-1 space-y-2.5'
+          }`}
+        >
           {isSignedIn && (
             <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 text-xs font-medium text-amber-800 dark:text-amber-300">
               <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
@@ -832,7 +895,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </div>
           )}
 
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
+          <h1
+            className={`font-bold tracking-tight text-slate-900 dark:text-white text-balance ${
+              isExamView || isLongDuration ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl'
+            }`}
+          >
             {isExamView ? (
               <>
                 কম্পিউটার <span className="text-blue-600 dark:text-blue-400">টাইপিং পরীক্ষা</span>
@@ -844,7 +911,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             )}
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
             {isExamView
               ? 'উপরের লেখা দেখে নিচের বক্সে টাইপ করুন — টাইপ করার সময় কোনো ইন্ডিকেট থাকবে না; শেষে গতি ও ভুলের হিসাব দেখাবে।'
               : 'Test your speed and precision with a clean and focused typing experience.'}
@@ -1358,7 +1425,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       {/* 4 Compact Performance Statistic Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* 1. Speed (WPM) */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl px-4 py-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center gap-3.5">
+        <div
+          className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center gap-3.5 ${
+            isLongDuration ? 'px-3.5 py-2.5' : 'px-4 py-3.5'
+          }`}
+        >
           <span className="w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-500 flex items-center justify-center shrink-0">
             <Zap className="w-5 h-5 fill-amber-500" />
           </span>
@@ -1374,7 +1445,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
 
         {/* 2. Accuracy (%) */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl px-4 py-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center gap-3.5">
+        <div
+          className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center gap-3.5 ${
+            isLongDuration ? 'px-3.5 py-2.5' : 'px-4 py-3.5'
+          }`}
+        >
           <span className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Target className="w-5 h-5" />
           </span>
@@ -1387,7 +1462,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
 
         {/* 3. Time */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl px-4 py-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center gap-3.5">
+        <div
+          className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center gap-3.5 ${
+            isLongDuration ? 'px-3.5 py-2.5' : 'px-4 py-3.5'
+          }`}
+        >
           <span className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <Timer className="w-5 h-5" />
           </span>
@@ -1406,7 +1485,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
 
         {/* 4. Mistakes */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl px-4 py-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center gap-3.5">
+        <div
+          className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center gap-3.5 ${
+            isLongDuration ? 'px-3.5 py-2.5' : 'px-4 py-3.5'
+          }`}
+        >
           <span className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-500 flex items-center justify-center shrink-0">
             <XCircle className="w-5 h-5" />
           </span>
@@ -1894,27 +1977,27 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
             {effectiveBlindExam ? (
               <>
-                {/* Top Passage (Clean, NO error/active-word indicators) */}
+                {/* Top Passage (Clean, NO error/active-word indicators, full passage visible without scrolling) */}
                 <div
                   ref={promptBoxRef}
                   dir={isRtl ? 'rtl' : 'ltr'}
-                  className="px-6 py-6 sm:px-9 sm:py-7 max-h-[240px] overflow-y-auto select-none bg-slate-50/40 dark:bg-slate-900/60"
+                  className={`${adaptivePadClass} select-none bg-slate-50/40 dark:bg-slate-900/60`}
                 >
                   <p
-                    className={`typing-passage ${fontTextClass} text-slate-800 dark:text-slate-200 leading-relaxed`}
+                    className={`typing-passage ${adaptivePassageTextClass} text-slate-800 dark:text-slate-200`}
                   >
                     {targetWords.join(' ')}
                   </p>
                 </div>
 
-                {/* Bottom Visible Typing Box */}
-                <div className="px-5 py-4 sm:px-8 sm:py-5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
+                {/* Bottom Visible Typing Box (Uncontrolled for full Windows/Mac/Mobile Bangla Unicode IME compatibility) */}
+                <div className="px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <label
                       htmlFor="exam-typing-input"
                       className="font-semibold text-slate-700 dark:text-slate-200"
                     >
-                      নিচের বক্সে টাইপ করুন
+                      নিচের বক্সে টাইপ করুন (বাংলা ইউনিকোড, ইংরেজি ও আরবি সমর্থিত)
                     </label>
                     <span className="font-mono-tabular">
                       ক্যারেক্টার (স্পেসসহ): {toBanglaDigits(liveEvaluation.charsWithSpaces)} টি
@@ -1922,11 +2005,13 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   </div>
 
                   <textarea
+                    key="exam-input"
                     id="exam-typing-input"
                     ref={hiddenInputRef}
+                    lang={activeSessionLanguage}
                     dir={isRtl ? 'rtl' : 'ltr'}
-                    rows={5}
-                    value={typedText}
+                    rows={isLongDuration ? 3 : 5}
+                    defaultValue=""
                     onBeforeInput={handleBeforeInput}
                     onChange={handleHiddenInputChange}
                     onKeyDown={handleHiddenKeyDown}
@@ -1940,8 +2025,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     }}
                     onCompositionEnd={(e) => {
                       isComposingRef.current = false;
-                      const finalComposed = e.currentTarget.value.normalize('NFC');
-                      commitTypedValue(finalComposed, finalComposed.length > 0);
+                      const finalComposed = e.currentTarget.value;
+                      commitTypedValue(
+                        finalComposed,
+                        finalComposed.length > typedText.length,
+                        e.currentTarget
+                      );
                     }}
                     disabled={status === 'paused'}
                     placeholder={
@@ -1953,10 +2042,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     }
                     spellCheck={false}
                     autoComplete="off"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    inputMode="text"
-                    className={`typing-passage w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 px-4 py-3.5 text-lg sm:text-xl leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-600/15 resize-none`}
+                    className={`typing-passage w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 px-4 py-3 ${
+                      isLongDuration ? 'text-base sm:text-[17px]' : 'text-lg sm:text-xl'
+                    } leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-600/15 resize-none`}
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -1977,13 +2065,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               </>
             ) : (
               <>
-                {/* Visually hidden Unicode + IME-compatible input capture for Monkeytype direct typing */}
+                {/* Visually hidden uncontrolled Unicode + IME-compatible input capture for Monkeytype direct typing */}
                 <textarea
+                  key="direct-input"
                   id="direct-typing-input"
                   ref={hiddenInputRef}
                   aria-label="সরাসরি প্যাসেজের ওপর টাইপ করুন"
+                  lang={activeSessionLanguage}
                   dir={isRtl ? 'rtl' : 'ltr'}
-                  value={typedText}
+                  defaultValue=""
                   onBeforeInput={handleBeforeInput}
                   onChange={handleHiddenInputChange}
                   onKeyDown={handleHiddenKeyDown}
@@ -1997,15 +2087,16 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   }}
                   onCompositionEnd={(e) => {
                     isComposingRef.current = false;
-                    const finalComposed = e.currentTarget.value.normalize('NFC');
-                    commitTypedValue(finalComposed, finalComposed.length > 0);
+                    const finalComposed = e.currentTarget.value;
+                    commitTypedValue(
+                      finalComposed,
+                      finalComposed.length > typedText.length,
+                      e.currentTarget
+                    );
                   }}
                   disabled={status === 'paused'}
                   spellCheck={false}
                   autoComplete="off"
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  inputMode="text"
                   className="absolute top-6 left-6 w-px h-6 opacity-0 pointer-events-none p-0 m-0 border-0 outline-none resize-none overflow-hidden"
                 />
 
@@ -2013,11 +2104,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   ref={promptBoxRef}
                   dir={isRtl ? 'rtl' : 'ltr'}
                   onClick={focusTypingInput}
-                  className="px-6 py-8 sm:px-10 sm:py-10 max-h-[310px] overflow-y-auto cursor-text select-none"
+                  className={`${adaptivePadClass} cursor-text select-none`}
                 >
                   <label htmlFor="direct-typing-input" className="block cursor-text">
                     <p
-                      className={`typing-passage ${fontTextClass} flex flex-wrap gap-x-3 gap-y-2.5`}
+                      className={`typing-passage ${adaptivePassageTextClass} flex flex-wrap ${adaptiveWordGapClass}`}
                     >
                       {targetWords.map((word, wIdx) => {
                         const expG = splitGraphemes(word);

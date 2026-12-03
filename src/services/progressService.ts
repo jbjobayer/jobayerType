@@ -366,6 +366,8 @@ export async function syncLocalSessionsToCloud(userId: string): Promise<void> {
   saveLocalSessions(marked);
 }
 
+let leaderboardSyncQueue: Promise<void> = Promise.resolve();
+
 export async function syncUserLeaderboardEntry(
   user: User,
   sessions: TypingSessionRecord[],
@@ -373,77 +375,82 @@ export async function syncUserLeaderboardEntry(
 ): Promise<void> {
   if (!isCloudSyncEligible(user) || sessions.length === 0) return;
 
-  const safeUid = sanitizeId(user.uid);
-  const path = `leaderboard/${safeUid}`;
-  const docRef = doc(db, 'leaderboard', safeUid);
+  const task = leaderboardSyncQueue.then(async () => {
+    const safeUid = sanitizeId(user.uid);
+    const path = `leaderboard/${safeUid}`;
+    const docRef = doc(db, 'leaderboard', safeUid);
 
-  const bestRun = sessions.reduce<TypingSessionRecord>((best, current) => {
-    const currWpm = Number(current.wpm ?? 0);
-    const bestWpm = Number(best.wpm ?? 0);
-    if (currWpm > bestWpm) return current;
-    if (currWpm === bestWpm && Number(current.accuracy ?? 0) > Number(best.accuracy ?? 0)) {
-      return current;
-    }
-    return best;
-  }, sessions[0]);
+    const bestRun = sessions.reduce<TypingSessionRecord>((best, current) => {
+      const currWpm = Number(current.wpm ?? 0);
+      const bestWpm = Number(best.wpm ?? 0);
+      if (currWpm > bestWpm) return current;
+      if (currWpm === bestWpm && Number(current.accuracy ?? 0) > Number(best.accuracy ?? 0)) {
+        return current;
+      }
+      return best;
+    }, sessions[0]);
 
-  const bestWpm = clamp(Math.round(Number(bestRun.wpm ?? 0)), 0, 400);
-  const bestAccuracy = clamp(Number((bestRun.accuracy ?? 100).toFixed(1)), 0, 100);
-  const bestLanguage = normalizeSessionLanguage(bestRun.language);
-  const totalSessions = clamp(Math.round(sessions.length), 0, 100000);
-  const displayName = sanitizeDisplayName(
-    profileDisplayName || user.displayName || user.email?.split('@')[0] || user.phoneNumber
-  );
+    const bestWpm = clamp(Math.round(Number(bestRun.wpm ?? 0)), 0, 400);
+    const bestAccuracy = clamp(Number((bestRun.accuracy ?? 100).toFixed(1)), 0, 100);
+    const bestLanguage = normalizeSessionLanguage(bestRun.language);
+    const totalSessions = clamp(Math.round(sessions.length), 0, 100000);
+    const displayName = sanitizeDisplayName(
+      profileDisplayName || user.displayName || user.email?.split('@')[0] || user.phoneNumber
+    );
 
-  try {
-    const snap = await getDoc(docRef);
-    if (snap.exists()) {
-      const prev = snap.data();
-      const prevBestWpm = Number(prev.bestWpm ?? 0);
-      const prevBestAcc = Number(prev.bestAccuracy ?? 0);
-      const prevTotal = Number(prev.totalSessions ?? 0);
-      const prevName = String(prev.displayName ?? '');
-      const prevLang = normalizeSessionLanguage(prev.bestLanguage);
+    try {
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        const prev = snap.data();
+        const prevBestWpm = Number(prev.bestWpm ?? 0);
+        const prevBestAcc = Number(prev.bestAccuracy ?? 0);
+        const prevTotal = Number(prev.totalSessions ?? 0);
+        const prevName = String(prev.displayName ?? '');
+        const prevLang = normalizeSessionLanguage(prev.bestLanguage);
 
-      const finalBestWpm = Math.max(prevBestWpm, bestWpm);
-      const usePrevMetrics = prevBestWpm > bestWpm;
-      const finalBestAcc = usePrevMetrics ? prevBestAcc : bestAccuracy;
-      const finalBestLang = usePrevMetrics ? prevLang : bestLanguage;
-      const finalTotal = Math.max(prevTotal, totalSessions);
+        const finalBestWpm = Math.max(prevBestWpm, bestWpm);
+        const usePrevMetrics = prevBestWpm > bestWpm;
+        const finalBestAcc = usePrevMetrics ? prevBestAcc : bestAccuracy;
+        const finalBestLang = usePrevMetrics ? prevLang : bestLanguage;
+        const finalTotal = Math.max(prevTotal, totalSessions);
 
-      if (
-        finalBestWpm === prevBestWpm &&
-        finalBestAcc === prevBestAcc &&
-        finalBestLang === prevLang &&
-        finalTotal === prevTotal &&
-        displayName === prevName
-      ) {
+        if (
+          finalBestWpm === prevBestWpm &&
+          finalBestAcc === prevBestAcc &&
+          finalBestLang === prevLang &&
+          finalTotal === prevTotal &&
+          displayName === prevName
+        ) {
+          return;
+        }
+
+        await updateDoc(docRef, {
+          displayName,
+          bestWpm: clamp(Math.round(finalBestWpm), 0, 400),
+          bestAccuracy: clamp(Number(finalBestAcc.toFixed(1)), 0, 100),
+          bestLanguage: finalBestLang,
+          totalSessions: clamp(Math.round(finalTotal), 0, 100000),
+          updatedAt: serverTimestamp(),
+        });
         return;
       }
 
-      await updateDoc(docRef, {
+      await setDoc(docRef, {
+        uid: safeUid,
         displayName,
-        bestWpm: clamp(Math.round(finalBestWpm), 0, 400),
-        bestAccuracy: clamp(Number(finalBestAcc.toFixed(1)), 0, 100),
-        bestLanguage: finalBestLang,
-        totalSessions: clamp(Math.round(finalTotal), 0, 100000),
+        bestWpm,
+        bestAccuracy,
+        bestLanguage,
+        totalSessions,
         updatedAt: serverTimestamp(),
       });
-      return;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
     }
+  });
 
-    await setDoc(docRef, {
-      uid: safeUid,
-      displayName,
-      bestWpm,
-      bestAccuracy,
-      bestLanguage,
-      totalSessions,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
+  leaderboardSyncQueue = task.catch(() => {});
+  return task;
 }
 
 export function subscribeGlobalLeaderboard(
@@ -453,6 +460,7 @@ export function subscribeGlobalLeaderboard(
   const path = 'leaderboard';
   const q = query(
     collection(db, 'leaderboard'),
+    where('bestWpm', '>=', 0),
     orderBy('bestWpm', 'desc'),
     limit(50)
   );
