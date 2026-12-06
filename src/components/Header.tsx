@@ -188,28 +188,14 @@ export const Header: React.FC<HeaderProps> = ({
             {authLoading ? (
               <div className="h-9 w-20 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
             ) : !user ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick(activeTab === 'game' ? 'practice' : 'game')}
-                  className={`h-9 px-3 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                    activeTab === 'game'
-                      ? 'bg-slate-900 dark:bg-slate-800 text-white'
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <Gamepad2 className="w-4 h-4 shrink-0" />
-                  <span>{activeTab === 'game' ? 'Typing Test' : 'Game'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenAuthModal}
-                  className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-                >
-                  <LogIn className="w-4 h-4 shrink-0" />
-                  <span>লগইন</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={onOpenAuthModal}
+                className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              >
+                <LogIn className="w-4 h-4 shrink-0" />
+                <span>লগইন</span>
+              </button>
             ) : (
               <>
                 {/* Sound Toggle */}

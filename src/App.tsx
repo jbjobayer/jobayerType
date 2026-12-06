@@ -188,7 +188,12 @@ export default function App() {
   useEffect(() => {
     const syncFromLocation = () => {
       if (isGameRouteLocation()) {
-        setActiveTab('game');
+        if (auth.currentUser) {
+          setActiveTab('game');
+        } else if (!authLoading) {
+          setActiveTab('practice');
+          setAuthModalOpen(true);
+        }
       } else {
         setActiveTab((prev) => (prev === 'game' ? 'practice' : prev));
       }
@@ -199,7 +204,7 @@ export default function App() {
       window.removeEventListener('hashchange', syncFromLocation);
       window.removeEventListener('popstate', syncFromLocation);
     };
-  }, []);
+  }, [authLoading]);
 
   useEffect(() => {
     let unsubSessions: (() => void) | null = null;
@@ -266,7 +271,10 @@ export default function App() {
           unsubSessions = fn;
         });
       } else {
-        setActiveTab((prev) => (prev === 'game' ? 'game' : 'practice'));
+        setActiveTab('practice');
+        if (typeof window !== 'undefined' && isGameRouteLocation()) {
+          window.history.replaceState(null, '', '/');
+        }
         setActiveLesson(null);
         setLeaderboardEntries([]);
         setLeaderboardLoading(false);
@@ -459,6 +467,10 @@ export default function App() {
   };
 
   const handleSelectTab = (tab: NavTab) => {
+    if (tab === 'game' && !user) {
+      setAuthModalOpen(true);
+      return;
+    }
     if (tab === 'exam' || tab === 'practice') {
       setActiveLesson(null);
     }
@@ -536,7 +548,7 @@ export default function App() {
         )}
 
         <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
-          {activeTab !== 'game' && (!user || activeTab === 'practice' || activeTab === 'exam') && (
+          {(!user || activeTab === 'practice' || activeTab === 'exam') && (
             <TypingArena
               activeLesson={user && activeTab === 'practice' ? activeLesson : null}
               onSelectLesson={handleStartLesson}
@@ -612,7 +624,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'game' && (
+          {user && activeTab === 'game' && (
             <SpaceTypingGame
               user={user}
               gameHistory={gameHistory}
@@ -678,22 +690,13 @@ export default function App() {
                   </button>
                 </>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTab(activeTab === 'game' ? 'practice' : 'game')}
-                    className="hover:text-slate-900 dark:hover:text-slate-200 font-medium"
-                  >
-                    {activeTab === 'game' ? 'Typing Test' : 'Space Game'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAuthModalOpen(true)}
-                    className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                  >
-                    সব সুবিধা পেতে লগইন করুন
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  সব সুবিধা পেতে লগইন করুন
+                </button>
               )}
             </div>
           </div>
