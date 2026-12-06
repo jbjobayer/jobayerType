@@ -1524,6 +1524,13 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 ? 'bg-blue-600 dark:bg-blue-500'
                 : 'bg-amber-500';
 
+          const accuracyTextColor =
+            finalEval.accuracy >= 95
+              ? 'text-emerald-600 dark:text-emerald-400'
+              : finalEval.accuracy >= 85
+                ? 'text-blue-600 dark:text-blue-400'
+                : 'text-amber-600 dark:text-amber-400';
+
           const performanceSummary =
             finalEval.netWpm >= 50 && finalEval.accuracy >= 96
               ? 'চমৎকার ও পেশাদার মানের গতি'
@@ -1534,9 +1541,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   : 'সঠিকতায় মনোযোগ দিয়ে নিয়মিত অনুশীলন করুন';
 
           return (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 shadow-[0_2px_16px_rgba(15,23,42,0.04)] space-y-6">
+            <div className="space-y-5">
               {/* Top Result Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
                 <div className="flex items-center gap-3.5">
                   <div
                     className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
@@ -1629,78 +1636,134 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 </div>
               )}
 
-              {/* Primary Hero Result Split + Precision Metrics Strip (No nested boxes) */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 py-6 border-y border-slate-200/90 dark:border-slate-800 items-center">
-                {/* Left Focal Anchor: Net Speed */}
-                <div className="lg:col-span-5 lg:pr-6 lg:border-r lg:border-slate-200/80 dark:lg:border-slate-800 space-y-2.5">
+              {/* 4 Ordered Premium Result Boxes: 1. WPM, 2. Without Space, 3. With Space, 4. Percentage */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Box 1: WPM */}
+                <div className="bg-blue-50/65 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/70 rounded-xl p-5 shadow-[0_2px_14px_rgba(37,99,235,0.06)] flex flex-col justify-between gap-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      নিট টাইপিং গতি (Net WPM)
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">WPM</p>
+                      <p className="text-[11px] font-medium text-blue-700/80 dark:text-blue-300/80 mt-0.5">
+                        নিট টাইপিং গতি
+                      </p>
+                    </div>
+                    <span className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <Zap className="w-4 h-4 fill-white" />
                     </span>
-                    {isNewPersonalBest ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                        <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-                        <span>নতুন রেকর্ড! (+{finalEval.netWpm - (prevBestWpm ?? 0)})</span>
-                      </span>
-                    ) : prevBestWpm !== null ? (
-                      <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
-                        সর্বোচ্চ: {prevBestWpm} WPM
-                      </span>
-                    ) : null}
                   </div>
 
-                  <div className="flex items-baseline gap-2.5">
-                    <span className="text-5xl sm:text-6xl font-bold font-mono-tabular tracking-tight text-blue-600 dark:text-blue-400 leading-none">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-4xl font-bold font-mono-tabular tracking-tight text-blue-600 dark:text-blue-400 leading-none">
                       {finalEval.netWpm}
                     </span>
-                    <span className="text-base font-semibold text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-semibold text-blue-700/75 dark:text-blue-300/75">
                       WPM
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300 font-mono-tabular pt-1">
-                    <span>
-                      স্পেসসহ:{' '}
-                      <strong className="font-semibold text-slate-900 dark:text-slate-100">
-                        {formatTrimmedNumber(finalEval.wpmWithSpaces, 1)}
-                      </strong>{' '}
-                      WPM
-                    </span>
-                    <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-                      |
-                    </span>
-                    <span>
-                      স্পেস ছাড়া:{' '}
-                      <strong className="font-semibold text-slate-900 dark:text-slate-100">
-                        {formatTrimmedNumber(finalEval.wpmWithoutSpaces, 1)}
-                      </strong>{' '}
-                      WPM
-                    </span>
-                    <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-                      |
-                    </span>
-                    <span>{finalEval.cpm} CPM</span>
+                  <div className="pt-2.5 border-t border-blue-200/60 dark:border-blue-800/50 text-xs font-mono-tabular text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+                    {isNewPersonalBest ? (
+                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                        <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                        <span>নতুন রেকর্ড (+{finalEval.netWpm - (prevBestWpm ?? 0)})</span>
+                      </span>
+                    ) : prevBestWpm !== null ? (
+                      <span>সর্বোচ্চ: {prevBestWpm} WPM</span>
+                    ) : (
+                      <span>গ্রস: {finalEval.grossWpm} WPM</span>
+                    )}
+                    <span className="text-slate-500 dark:text-slate-400">{finalEval.cpm} CPM</span>
                   </div>
                 </div>
 
-                {/* Right Precision Gauge + Clean Hairline Breakdown */}
-                <div className="lg:col-span-7 space-y-5">
-                  {/* Accuracy Visual Bar */}
-                  <div className="space-y-2">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                        নির্ভুলতা ও সঠিকতার হার
-                      </span>
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-2xl sm:text-3xl font-bold font-mono-tabular text-slate-900 dark:text-white">
-                          {finalEval.accuracy.toFixed(1)}%
-                        </span>
-                        <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
-                          (ভুলের হার {finalEval.errorRate.toFixed(1)}%)
-                        </span>
-                      </div>
+                {/* Box 2: Without Space */}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 shadow-[0_2px_14px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                        Without Space
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                        স্পেস ছাড়া গতি
+                      </p>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <span className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
+                      <FileText className="w-4 h-4" />
+                    </span>
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-4xl font-bold font-mono-tabular tracking-tight text-slate-900 dark:text-white leading-none">
+                      {formatTrimmedNumber(finalEval.wpmWithoutSpaces, 1)}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      WPM
+                    </span>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs font-mono-tabular text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+                    <span>অক্ষর: {toBanglaDigits(finalEval.charsWithoutSpaces)} টি</span>
+                    <span>{formatTrimmedNumber(finalEval.wordsBy5WithoutSpaces, 1)} ওয়ার্ড</span>
+                  </div>
+                </div>
+
+                {/* Box 3: With Space */}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 shadow-[0_2px_14px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                        With Space
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                        স্পেসসহ গতি
+                      </p>
+                    </div>
+                    <span className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                      <SlidersHorizontal className="w-4 h-4" />
+                    </span>
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-4xl font-bold font-mono-tabular tracking-tight text-slate-900 dark:text-white leading-none">
+                      {formatTrimmedNumber(finalEval.wpmWithSpaces, 1)}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      WPM
+                    </span>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs font-mono-tabular text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+                    <span>অক্ষর: {toBanglaDigits(finalEval.charsWithSpaces)} টি</span>
+                    <span>{formatTrimmedNumber(finalEval.wordsBy5WithSpaces, 1)} ওয়ার্ড</span>
+                  </div>
+                </div>
+
+                {/* Box 4: Percentage */}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 shadow-[0_2px_14px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                        Percentage
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                        সঠিকতার হার
+                      </p>
+                    </div>
+                    <span className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <Target className="w-4 h-4" />
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-baseline gap-1">
+                      <span
+                        className={`text-4xl font-bold font-mono-tabular tracking-tight leading-none ${accuracyTextColor}`}
+                      >
+                        {finalEval.accuracy.toFixed(1)}
+                      </span>
+                      <span className={`text-sm font-bold ${accuracyTextColor}`}>%</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${accuracyTierColor}`}
                         style={{ width: `${Math.max(2, Math.min(100, finalEval.accuracy))}%` }}
@@ -1708,45 +1771,60 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     </div>
                   </div>
 
-                  {/* 3 Clean Hairline Metric Columns */}
-                  <div className="grid grid-cols-3 gap-4 pt-1 divide-x divide-slate-200/80 dark:divide-slate-800">
-                    <div className="space-y-1">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">সঠিক শব্দ</p>
-                      <p className="text-lg sm:text-xl font-bold font-mono-tabular text-slate-900 dark:text-slate-100">
-                        {toBanglaDigits(finalEval.correctWordsCount)}
-                        <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
-                          /{toBanglaDigits(activeLesson ? targetWords.length : Math.max(finalEval.actualWordCount, finalEval.wordsCompleted))}
-                        </span>
-                      </p>
-                    </div>
-
-                    <div className="pl-4 space-y-1">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">মোট ভুল</p>
-                      <p
-                        className={`text-lg sm:text-xl font-bold font-mono-tabular ${
-                          finalEval.wrongWordsCount === 0 && finalEval.errorCount === 0
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-red-600 dark:text-red-400'
-                        }`}
-                      >
-                        {toBanglaDigits(finalEval.wrongWordsCount)} শব্দ
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
-                        ভুল অক্ষর: {toBanglaDigits(finalEval.errorCount)} টি
-                      </p>
-                    </div>
-
-                    <div className="pl-4 space-y-1">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">অতিক্রান্ত সময়</p>
-                      <p className="text-lg sm:text-xl font-bold font-mono-tabular text-slate-900 dark:text-slate-100">
-                        {formatClock(lastElapsed)}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
-                        মোট অক্ষর: {toBanglaDigits(finalEval.charsWithSpaces)} টি
-                      </p>
-                    </div>
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs font-mono-tabular text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+                    <span>ভুল: {finalEval.errorRate.toFixed(1)}%</span>
+                    <span>
+                      শব্দ: {toBanglaDigits(finalEval.correctWordsCount)}/
+                      {toBanglaDigits(
+                        activeLesson
+                          ? targetWords.length
+                          : Math.max(finalEval.actualWordCount, finalEval.wordsCompleted)
+                      )}
+                    </span>
                   </div>
                 </div>
+              </div>
+
+              {/* Clean Hairline Sub-Metrics Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-1 py-3 border-y border-slate-200/75 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-mono-tabular">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span>
+                    সঠিক শব্দ:{' '}
+                    <strong className="text-slate-900 dark:text-slate-100">
+                      {toBanglaDigits(finalEval.correctWordsCount)} টি
+                    </strong>
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                    ·
+                  </span>
+                  <span>
+                    ভুল শব্দ:{' '}
+                    <strong
+                      className={
+                        finalEval.wrongWordsCount === 0
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-red-600 dark:text-red-400'
+                      }
+                    >
+                      {toBanglaDigits(finalEval.wrongWordsCount)} টি
+                    </strong>
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                    ·
+                  </span>
+                  <span>
+                    ভুল অক্ষর:{' '}
+                    <strong className="text-slate-900 dark:text-slate-100">
+                      {toBanglaDigits(finalEval.errorCount)} টি
+                    </strong>
+                  </span>
+                </div>
+                <span>
+                  অতিক্রান্ত সময়:{' '}
+                  <strong className="text-slate-900 dark:text-slate-100">
+                    {formatClock(lastElapsed)}
+                  </strong>
+                </span>
               </div>
 
               {!isSignedIn && (
