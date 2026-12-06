@@ -4,7 +4,67 @@ export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 export type DurationOption = 60 | 120 | 300 | 600;
 export type InputMode = 'system' | 'phonetic' | 'bijoy';
 export type PracticeMode = 'test' | 'lesson' | 'custom';
-export type NavTab = 'practice' | 'exam' | 'lessons' | 'leaderboard' | 'progress' | 'keyboard';
+export type NavTab =
+  | 'practice'
+  | 'exam'
+  | 'smart-learn'
+  | 'lessons'
+  | 'leaderboard'
+  | 'progress'
+  | 'keyboard';
+
+export type SmartLearnLanguage = 'en' | 'bn';
+export type SmartLearnStage = 1 | 2 | 3 | 4 | 5;
+export type SmartLearnUnitStatus = 'locked' | 'weak' | 'learning' | 'strong';
+export type BanglaUnitCategory = 'letter' | 'kars' | 'jukto';
+
+export interface SmartKeyStat {
+  hits: number;
+  misses: number;
+  totalMs: number;
+  lastPracticedMs: number;
+}
+
+export interface SmartDailyStat {
+  seconds: number;
+  rounds: number;
+  wpmSum: number;
+  accuracySum: number;
+}
+
+export interface SmartLearnProfileData {
+  userId: string;
+  language: SmartLearnLanguage;
+  currentStage: SmartLearnStage;
+  autoDifficulty: boolean;
+  totalPracticeSeconds: number;
+  totalRounds: number;
+  bestWpm: number;
+  avgWpm: number;
+  avgCpm: number;
+  avgAccuracy: number;
+  unlockedUnits: string[];
+  keyStats: Record<string, SmartKeyStat>;
+  dailyStats: Record<string, SmartDailyStat>;
+  updatedAtMs: number;
+}
+
+export interface SmartLearnHistoryItem {
+  id: string;
+  userId: string;
+  language: SmartLearnLanguage;
+  stage: SmartLearnStage;
+  wpm: number;
+  cpm: number;
+  accuracy: number;
+  durationSeconds: number;
+  charsTyped: number;
+  focusKeys: string[];
+  weakKeysFound: string[];
+  dateKey: string;
+  createdAtMs: number;
+  synced?: boolean;
+}
 
 export interface PassageItem {
   id: string;

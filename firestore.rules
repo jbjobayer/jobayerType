@@ -151,6 +151,145 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidSmartLearnProfile(data, userId, langId) {
+      return data.keys().hasAll([
+          'userId',
+          'language',
+          'currentStage',
+          'autoDifficulty',
+          'totalPracticeSeconds',
+          'totalRounds',
+          'bestWpm',
+          'avgWpm',
+          'avgCpm',
+          'avgAccuracy',
+          'unlockedUnits',
+          'keyStats',
+          'dailyStats',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'language',
+          'currentStage',
+          'autoDifficulty',
+          'totalPracticeSeconds',
+          'totalRounds',
+          'bestWpm',
+          'avgWpm',
+          'avgCpm',
+          'avgAccuracy',
+          'unlockedUnits',
+          'keyStats',
+          'dailyStats',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.language is string &&
+        data.language in ['en', 'bn'] &&
+        data.language == langId &&
+        data.currentStage is number &&
+        data.currentStage >= 1 &&
+        data.currentStage <= 5 &&
+        data.autoDifficulty is bool &&
+        data.totalPracticeSeconds is number &&
+        data.totalPracticeSeconds >= 0 &&
+        data.totalPracticeSeconds <= 10000000 &&
+        data.totalRounds is number &&
+        data.totalRounds >= 0 &&
+        data.totalRounds <= 500000 &&
+        data.bestWpm is number &&
+        data.bestWpm >= 0 &&
+        data.bestWpm <= 400 &&
+        data.avgWpm is number &&
+        data.avgWpm >= 0 &&
+        data.avgWpm <= 400 &&
+        data.avgCpm is number &&
+        data.avgCpm >= 0 &&
+        data.avgCpm <= 2500 &&
+        data.avgAccuracy is number &&
+        data.avgAccuracy >= 0 &&
+        data.avgAccuracy <= 100 &&
+        data.unlockedUnits is list &&
+        data.unlockedUnits.size() >= 1 &&
+        data.unlockedUnits.size() <= 120 &&
+        data.unlockedUnits[0] is string &&
+        data.keyStats is map &&
+        data.keyStats.size() <= 120 &&
+        data.dailyStats is map &&
+        data.dailyStats.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSmartLearnHistoryEntry(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'language',
+          'stage',
+          'wpm',
+          'cpm',
+          'accuracy',
+          'durationSeconds',
+          'charsTyped',
+          'focusKeys',
+          'weakKeysFound',
+          'dateKey',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'language',
+          'stage',
+          'wpm',
+          'cpm',
+          'accuracy',
+          'durationSeconds',
+          'charsTyped',
+          'focusKeys',
+          'weakKeysFound',
+          'dateKey',
+          'createdAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.language is string &&
+        data.language in ['en', 'bn'] &&
+        data.stage is number &&
+        data.stage >= 1 &&
+        data.stage <= 5 &&
+        data.wpm is number &&
+        data.wpm >= 0 &&
+        data.wpm <= 400 &&
+        data.cpm is number &&
+        data.cpm >= 0 &&
+        data.cpm <= 2500 &&
+        data.accuracy is number &&
+        data.accuracy >= 0 &&
+        data.accuracy <= 100 &&
+        data.durationSeconds is number &&
+        data.durationSeconds >= 1 &&
+        data.durationSeconds <= 3600 &&
+        data.charsTyped is number &&
+        data.charsTyped >= 1 &&
+        data.charsTyped <= 50000 &&
+        data.focusKeys is list &&
+        data.focusKeys.size() <= 10 &&
+        (data.focusKeys.size() == 0 || data.focusKeys[0] is string) &&
+        data.weakKeysFound is list &&
+        data.weakKeysFound.size() <= 10 &&
+        (data.weakKeysFound.size() == 0 || data.weakKeysFound[0] is string) &&
+        data.dateKey is string &&
+        data.dateKey.size() == 10 &&
+        data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.createdAt is timestamp;
+    }
+
     function isValidLeaderboardEntry(data, userId) {
       return data.keys().hasAll([
           'uid',
@@ -229,6 +368,78 @@ service cloud.firestore {
         allow delete: if isOwner(userId) &&
           isValidId(userId) &&
           isValidId(sessionId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      match /smartLearn/{langId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(langId) &&
+          langId in ['en', 'bn'] &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isSignedIn() &&
+          request.auth.uid == userId &&
+          resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(langId) &&
+          langId in ['en', 'bn'] &&
+          isValidSmartLearnProfile(incoming(), userId, langId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(langId) &&
+          langId in ['en', 'bn'] &&
+          isValidSmartLearnProfile(incoming(), userId, langId) &&
+          incoming().userId == existing().userId &&
+          incoming().language == existing().language &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentStage',
+            'autoDifficulty',
+            'totalPracticeSeconds',
+            'totalRounds',
+            'bestWpm',
+            'avgWpm',
+            'avgCpm',
+            'avgAccuracy',
+            'unlockedUnits',
+            'keyStats',
+            'dailyStats',
+            'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(langId) &&
+          langId in ['en', 'bn'] &&
+          exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      match /smartLearnHistory/{entryId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(entryId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isSignedIn() &&
+          request.auth.uid == userId &&
+          resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(entryId) &&
+          isValidSmartLearnHistoryEntry(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(entryId) &&
           exists(/databases/$(database)/documents/users/$(userId));
       }
     }

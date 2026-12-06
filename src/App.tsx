@@ -14,6 +14,7 @@ import { LeaderboardView } from './components/LeaderboardView';
 import { LessonsView } from './components/LessonsView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ProgressDashboard } from './components/ProgressDashboard';
+import { SmartLearnView } from './components/SmartLearnView';
 import { TypingArena } from './components/TypingArena';
 import {
   deleteCloudTypingSession,
@@ -31,15 +32,24 @@ import {
   updateUserPreferences,
 } from './services/progressService';
 import {
+  loadLocalSmartLearnHistory,
+  loadLocalSmartLearnProfile,
+  subscribeSmartLearnHistory,
+  subscribeSmartLearnProfiles,
+} from './services/smartLearnService';
+import {
   InputMode,
   LeaderboardEntry,
   LessonItem,
   NavTab,
   PracticeMode,
   SessionLanguage,
+  SmartLearnHistoryItem,
+  SmartLearnProfileData,
   TypingEvaluation,
   TypingSessionRecord,
 } from './types/typing';
+import { createDefaultSmartLearnProfile } from './utils/smartLearnEngine';
 import { getTodayDateKey } from './utils/typingMetrics';
 
 const THEME_STORAGE_KEY = 'bornogoti_theme_v1';
@@ -67,6 +77,14 @@ export default function App() {
   const [lessonTargetWpm, setLessonTargetWpm] = useState<number>(
     () => loadLocalProfile().lessonTargetWpm
   );
+  const [smartLearnProfiles, setSmartLearnProfiles] = useState<{
+    en: SmartLearnProfileData;
+    bn: SmartLearnProfileData;
+  }>(() => ({
+    en: createDefaultSmartLearnProfile('guest', 'en'),
+    bn: createDefaultSmartLearnProfile('guest', 'bn'),
+  }));
+  const [smartLearnHistory, setSmartLearnHistory] = useState<SmartLearnHistoryItem[]>([]);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -151,6 +169,8 @@ export default function App() {
   useEffect(() => {
     let unsubSessions: (() => void) | null = null;
     let unsubLeaderboard: (() => void) | null = null;
+    let unsubSmartProfiles: (() => void) | null = null;
+    let unsubSmartHistory: (() => void) | null = null;
 
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -164,8 +184,29 @@ export default function App() {
         unsubLeaderboard();
         unsubLeaderboard = null;
       }
+      if (unsubSmartProfiles) {
+        unsubSmartProfiles();
+        unsubSmartProfiles = null;
+      }
+      if (unsubSmartHistory) {
+        unsubSmartHistory();
+        unsubSmartHistory = null;
+      }
 
       if (currentUser) {
+        setSmartLearnProfiles({
+          en: loadLocalSmartLearnProfile(currentUser.uid, 'en'),
+          bn: loadLocalSmartLearnProfile(currentUser.uid, 'bn'),
+        });
+        setSmartLearnHistory(loadLocalSmartLearnHistory(currentUser.uid));
+
+        unsubSmartProfiles = subscribeSmartLearnProfiles(currentUser.uid, (profs) => {
+          setSmartLearnProfiles(profs);
+        });
+        unsubSmartHistory = subscribeSmartLearnHistory(currentUser.uid, (items) => {
+          setSmartLearnHistory(items);
+        });
+
         setLeaderboardLoading(true);
         unsubLeaderboard = subscribeGlobalLeaderboard(
           (entries) => {
@@ -185,6 +226,11 @@ export default function App() {
         setActiveLesson(null);
         setLeaderboardEntries([]);
         setLeaderboardLoading(false);
+        setSmartLearnProfiles({
+          en: createDefaultSmartLearnProfile('guest', 'en'),
+          bn: createDefaultSmartLearnProfile('guest', 'bn'),
+        });
+        setSmartLearnHistory([]);
         setSessions(loadLocalSessions());
         const localProf = loadLocalProfile();
         setDailyGoalMinutes(localProf.dailyGoalMinutes);
@@ -198,6 +244,8 @@ export default function App() {
       unsubAuth();
       if (unsubSessions) unsubSessions();
       if (unsubLeaderboard) unsubLeaderboard();
+      if (unsubSmartProfiles) unsubSmartProfiles();
+      if (unsubSmartHistory) unsubSmartHistory();
     };
   }, [attachCloudSync]);
 
@@ -491,6 +539,24 @@ export default function App() {
             />
           )}
 
+          {user && activeTab === 'smart-learn' && (
+            <SmartLearnView
+              user={user}
+              profiles={smartLearnProfiles}
+              history={smartLearnHistory}
+              onUpdateProfile={(updated) =>
+                setSmartLearnProfiles((prev) => ({
+                  ...prev,
+                  [updated.language]: updated,
+                }))
+              }
+              onAddHistoryItem={(item) =>
+                setSmartLearnHistory((prev) => [item, ...prev].slice(0, 120))
+              }
+              soundEnabled={soundEnabled}
+            />
+          )}
+
           {user && activeTab === 'keyboard' && <KeyboardGuide />}
         </main>
 
@@ -513,6 +579,13 @@ export default function App() {
                     className="hover:text-slate-900 dark:hover:text-slate-200"
                   >
                     পরিক্ষা দিন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('smart-learn')}
+                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                  >
+                    Smart Learn
                   </button>
                   <button
                     type="button"

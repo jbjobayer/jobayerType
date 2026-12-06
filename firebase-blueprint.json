@@ -200,6 +200,173 @@
         "totalSessions",
         "updatedAt"
       ]
+    },
+    "SmartLearnProfile": {
+      "title": "SmartLearnProfile",
+      "description": "Per-language adaptive Smart Learn progress, per-key telemetry map, unlocked units, and daily stats owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "bn"],
+          "description": "Smart Learn language track."
+        },
+        "currentStage": {
+          "type": "number",
+          "description": "Current adaptive curriculum stage (1 to 5)."
+        },
+        "autoDifficulty": {
+          "type": "boolean",
+          "description": "Whether difficulty advances automatically based on mastery."
+        },
+        "totalPracticeSeconds": {
+          "type": "number",
+          "description": "Cumulative practice seconds in Smart Learn for this language."
+        },
+        "totalRounds": {
+          "type": "number",
+          "description": "Total adaptive practice rounds completed."
+        },
+        "bestWpm": {
+          "type": "number",
+          "description": "Highest WPM achieved in Smart Learn."
+        },
+        "avgWpm": {
+          "type": "number",
+          "description": "Running average WPM across Smart Learn rounds."
+        },
+        "avgCpm": {
+          "type": "number",
+          "description": "Running average CPM across Smart Learn rounds."
+        },
+        "avgAccuracy": {
+          "type": "number",
+          "description": "Running average accuracy percentage (0 to 100)."
+        },
+        "unlockedUnits": {
+          "type": "array",
+          "description": "Bounded list of unlocked key/conjunct symbols (max 120)."
+        },
+        "keyStats": {
+          "type": "object",
+          "description": "Map keyed by character/unit symbol storing hits, misses, totalMs, and lastPracticedMs."
+        },
+        "dailyStats": {
+          "type": "object",
+          "description": "Map keyed by YYYY-MM-DD storing daily seconds, rounds, wpmSum, and accuracySum."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "language",
+        "currentStage",
+        "autoDifficulty",
+        "totalPracticeSeconds",
+        "totalRounds",
+        "bestWpm",
+        "avgWpm",
+        "avgCpm",
+        "avgAccuracy",
+        "unlockedUnits",
+        "keyStats",
+        "dailyStats",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SmartLearnHistoryEntry": {
+      "title": "SmartLearnHistoryEntry",
+      "description": "Immutable record of a completed Smart Learn adaptive round.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "bn"],
+          "description": "Smart Learn language track."
+        },
+        "stage": {
+          "type": "number",
+          "description": "Stage practiced (1 to 5)."
+        },
+        "wpm": {
+          "type": "number",
+          "description": "Net WPM achieved in the round (0 to 400)."
+        },
+        "cpm": {
+          "type": "number",
+          "description": "CPM achieved in the round (0 to 2500)."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Accuracy percentage (0 to 100)."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Round duration in seconds (1 to 3600)."
+        },
+        "charsTyped": {
+          "type": "number",
+          "description": "Characters typed in this round (1 to 50000)."
+        },
+        "focusKeys": {
+          "type": "array",
+          "description": "Focus units targeted in this round (max 10)."
+        },
+        "weakKeysFound": {
+          "type": "array",
+          "description": "Weak units flagged during this round (max 10)."
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date key in YYYY-MM-DD format."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "language",
+        "stage",
+        "wpm",
+        "cpm",
+        "accuracy",
+        "durationSeconds",
+        "charsTyped",
+        "focusKeys",
+        "weakKeysFound",
+        "dateKey",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -210,6 +377,14 @@
     "/users/{userId}/sessions/{sessionId}": {
       "schema": { "$ref": "#/entities/TypingSession" },
       "description": "Immutable daily typing session records belonging to the parent user."
+    },
+    "/users/{userId}/smartLearn/{langId}": {
+      "schema": { "$ref": "#/entities/SmartLearnProfile" },
+      "description": "Per-language (en or bn) adaptive Smart Learn progress and key telemetry owned by the parent user."
+    },
+    "/users/{userId}/smartLearnHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/SmartLearnHistoryEntry" },
+      "description": "Immutable Smart Learn round history records belonging to the parent user."
     },
     "/leaderboard/{userId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },

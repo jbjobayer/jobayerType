@@ -10,6 +10,7 @@ import {
   LogIn,
   LogOut,
   Moon,
+  Sparkles,
   Sun,
   Trophy,
   Volume2,
@@ -94,6 +95,11 @@ export const Header: React.FC<HeaderProps> = ({
       id: 'exam',
       label: 'পরিক্ষা দিন',
       icon: <FileCheck2 className="w-4 h-4 shrink-0" />,
+    },
+    {
+      id: 'smart-learn',
+      label: 'Smart Learn',
+      icon: <Sparkles className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'lessons',
@@ -281,6 +287,20 @@ export const Header: React.FC<HeaderProps> = ({
                           }`}
                         >
                           পরিক্ষা দিন
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleNavClick('smart-learn')}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between ${
+                            activeTab === 'smart-learn'
+                              ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-semibold'
+                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <span>Smart Learn</span>
+                          <Sparkles className="w-3.5 h-3.5 text-blue-500" />
                         </button>
 
                         <button
