@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   FileCheck2,
+  Gamepad2,
   GraduationCap,
   History,
   Keyboard,
@@ -102,6 +103,11 @@ export const Header: React.FC<HeaderProps> = ({
       icon: <Sparkles className="w-4 h-4 shrink-0" />,
     },
     {
+      id: 'game',
+      label: 'Game',
+      icon: <Gamepad2 className="w-4 h-4 shrink-0" />,
+    },
+    {
       id: 'lessons',
       label: 'টাইপ শিখুন',
       icon: <GraduationCap className="w-4 h-4 shrink-0" />,
@@ -182,14 +188,28 @@ export const Header: React.FC<HeaderProps> = ({
             {authLoading ? (
               <div className="h-9 w-20 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
             ) : !user ? (
-              <button
-                type="button"
-                onClick={onOpenAuthModal}
-                className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-              >
-                <LogIn className="w-4 h-4 shrink-0" />
-                <span>লগইন</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleNavClick(activeTab === 'game' ? 'practice' : 'game')}
+                  className={`h-9 px-3 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    activeTab === 'game'
+                      ? 'bg-slate-900 dark:bg-slate-800 text-white'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Gamepad2 className="w-4 h-4 shrink-0" />
+                  <span>{activeTab === 'game' ? 'Typing Test' : 'Game'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenAuthModal}
+                  className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  <LogIn className="w-4 h-4 shrink-0" />
+                  <span>লগইন</span>
+                </button>
+              </>
             ) : (
               <>
                 {/* Sound Toggle */}
@@ -301,6 +321,20 @@ export const Header: React.FC<HeaderProps> = ({
                         >
                           <span>Smart Learn</span>
                           <Sparkles className="w-3.5 h-3.5 text-blue-500" />
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleNavClick('game')}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between ${
+                            activeTab === 'game'
+                              ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-semibold'
+                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <span>Game (Space Shooter)</span>
+                          <Gamepad2 className="w-3.5 h-3.5 text-sky-500" />
                         </button>
 
                         <button

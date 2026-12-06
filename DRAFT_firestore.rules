@@ -290,6 +290,73 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidGameScoreRecord(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'language',
+          'mode',
+          'difficulty',
+          'score',
+          'wordsTyped',
+          'enemiesDestroyed',
+          'accuracy',
+          'wpm',
+          'durationSeconds',
+          'highestLevel',
+          'dateKey',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'language',
+          'mode',
+          'difficulty',
+          'score',
+          'wordsTyped',
+          'enemiesDestroyed',
+          'accuracy',
+          'wpm',
+          'durationSeconds',
+          'highestLevel',
+          'dateKey',
+          'createdAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.language is string &&
+        data.language in ['en', 'bn'] &&
+        data.mode is string &&
+        data.mode in ['classic', 'time-attack', 'survival'] &&
+        data.difficulty is string &&
+        data.difficulty in ['easy', 'normal', 'hard'] &&
+        data.score is number &&
+        data.score >= 0 &&
+        data.score <= 10000000 &&
+        data.wordsTyped is number &&
+        data.wordsTyped >= 0 &&
+        data.wordsTyped <= 100000 &&
+        data.enemiesDestroyed is number &&
+        data.enemiesDestroyed >= 0 &&
+        data.enemiesDestroyed <= 100000 &&
+        data.accuracy is number &&
+        data.accuracy >= 0 &&
+        data.accuracy <= 100 &&
+        data.wpm is number &&
+        data.wpm >= 0 &&
+        data.wpm <= 400 &&
+        data.durationSeconds is number &&
+        data.durationSeconds >= 1 &&
+        data.durationSeconds <= 7200 &&
+        data.highestLevel is number &&
+        data.highestLevel >= 1 &&
+        data.highestLevel <= 500 &&
+        data.dateKey is string &&
+        data.dateKey.size() == 10 &&
+        data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.createdAt is timestamp;
+    }
+
     function isValidLeaderboardEntry(data, userId) {
       return data.keys().hasAll([
           'uid',
@@ -440,6 +507,28 @@ service cloud.firestore {
         allow delete: if isOwner(userId) &&
           isValidId(userId) &&
           isValidId(entryId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      match /gameHistory/{gameId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(gameId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isSignedIn() &&
+          request.auth.uid == userId &&
+          resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(gameId) &&
+          isValidGameScoreRecord(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(gameId) &&
           exists(/databases/$(database)/documents/users/$(userId));
       }
     }

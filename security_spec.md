@@ -9,6 +9,7 @@
 6. A `LeaderboardEntry` document at `/leaderboard/{userId}` stores only non-PII ranking fields (`uid`, `displayName`, `bestWpm`, `bestAccuracy`, `bestLanguage`, `totalSessions`, `updatedAt`), can be listed/read by authenticated users (`isSignedIn()`), and can only be created or updated by the verified owning user whose `/users/{userId}` profile exists.
 7. A `SmartLearnProfile` document at `/users/{userId}/smartLearn/{langId}` (`langId` strictly `'en'` or `'bn'`) belongs strictly to the verified owning user, requires a valid parent `/users/{userId}`, bounds `unlockedUnits` (`<= 120` strings), `keyStats` map (`<= 120` entries), and `dailyStats` map (`<= 120` entries), and enforces immutable `userId`, `language`, and `createdAt`.
 8. A `SmartLearnHistoryEntry` document at `/users/{userId}/smartLearnHistory/{entryId}` is immutable once created (`allow update: if false`), requires `userId == request.auth.uid`, and enforces numeric/array bounds.
+9. A `GameScoreRecord` document at `/users/{userId}/gameHistory/{gameId}` is immutable once created (`allow update: if false`), belongs strictly to the verified owning user whose `/users/{userId}` document exists, and bounds score, WPM, accuracy, enemies destroyed, and duration ranges.
 
 ## 2. Adversarial Payloads ("Dirty Dozen")
 1. **Unauthenticated Profile Read**: Anonymous user attempts `get` on `/users/user_123` -> `PERMISSION_DENIED`.
@@ -25,4 +26,4 @@
 12. **History Mutation**: User A attempts to `update` an existing document at `/users/user_A/smartLearnHistory/h1` -> `PERMISSION_DENIED`.
 13. **Cross-User Leaderboard Spoofing**: Authenticated User A attempts to write `/leaderboard/user_B` or read `/leaderboard` while unauthenticated -> `PERMISSION_DENIED`.
 14. **Cross-User Smart Learn List/Read**: User A attempts `get` or `list` on `/users/user_B/smartLearn` or `/users/user_B/smartLearnHistory` -> `PERMISSION_DENIED`.
-
+15. **Game Score Tampering / Spoofing**: User A attempts to `update` `/users/user_A/gameHistory/g1` or forge `score: 99999999` or write into `/users/user_B/gameHistory/g1` -> `PERMISSION_DENIED`.

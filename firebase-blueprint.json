@@ -367,6 +367,90 @@
         "dateKey",
         "createdAt"
       ]
+    },
+    "GameScoreRecord": {
+      "title": "GameScoreRecord",
+      "description": "Immutable record of a completed Space Shooter typing game run owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "bn"],
+          "description": "Language of the game words played."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["classic", "time-attack", "survival"],
+          "description": "Game mode played."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "normal", "hard"],
+          "description": "Difficulty preset selected."
+        },
+        "score": {
+          "type": "number",
+          "description": "Final score achieved (0 to 10000000)."
+        },
+        "wordsTyped": {
+          "type": "number",
+          "description": "Total completed words typed (0 to 100000)."
+        },
+        "enemiesDestroyed": {
+          "type": "number",
+          "description": "Total enemy ships destroyed (0 to 100000)."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Accuracy percentage (0 to 100)."
+        },
+        "wpm": {
+          "type": "number",
+          "description": "Words per minute achieved (0 to 400)."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Duration played in seconds (1 to 7200)."
+        },
+        "highestLevel": {
+          "type": "number",
+          "description": "Highest wave/level reached (1 to 500)."
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date key in YYYY-MM-DD format."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "language",
+        "mode",
+        "difficulty",
+        "score",
+        "wordsTyped",
+        "enemiesDestroyed",
+        "accuracy",
+        "wpm",
+        "durationSeconds",
+        "highestLevel",
+        "dateKey",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -385,6 +469,10 @@
     "/users/{userId}/smartLearnHistory/{entryId}": {
       "schema": { "$ref": "#/entities/SmartLearnHistoryEntry" },
       "description": "Immutable Smart Learn round history records belonging to the parent user."
+    },
+    "/users/{userId}/gameHistory/{gameId}": {
+      "schema": { "$ref": "#/entities/GameScoreRecord" },
+      "description": "Immutable ZType-inspired Space Shooter typing game score records belonging to the parent user."
     },
     "/leaderboard/{userId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },

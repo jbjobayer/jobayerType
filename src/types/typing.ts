@@ -8,6 +8,7 @@ export type NavTab =
   | 'practice'
   | 'exam'
   | 'smart-learn'
+  | 'game'
   | 'lessons'
   | 'leaderboard'
   | 'progress'

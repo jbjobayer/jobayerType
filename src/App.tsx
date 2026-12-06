@@ -15,6 +15,7 @@ import { LessonsView } from './components/LessonsView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ProgressDashboard } from './components/ProgressDashboard';
 import { SmartLearnView } from './components/SmartLearnView';
+import { SpaceTypingGame } from './components/SpaceTypingGame';
 import { TypingArena } from './components/TypingArena';
 import {
   deleteCloudTypingSession,
@@ -32,11 +33,16 @@ import {
   updateUserPreferences,
 } from './services/progressService';
 import {
+  loadLocalGameHistory,
+  subscribeUserGameHistory,
+} from './services/gameService';
+import {
   loadLocalSmartLearnHistory,
   loadLocalSmartLearnProfile,
   subscribeSmartLearnHistory,
   subscribeSmartLearnProfiles,
 } from './services/smartLearnService';
+import { GameScoreRecord } from './types/game';
 import {
   InputMode,
   LeaderboardEntry,
@@ -55,8 +61,18 @@ import { getTodayDateKey } from './utils/typingMetrics';
 const THEME_STORAGE_KEY = 'bornogoti_theme_v1';
 const SOUND_STORAGE_KEY = 'bornogoti_sound_v1';
 
+function isGameRouteLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.pathname === '/game' ||
+    window.location.hash === '#/game'
+  );
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('practice');
+  const [activeTab, setActiveTab] = useState<NavTab>(() =>
+    isGameRouteLocation() ? 'game' : 'practice'
+  );
   const [learnLanguage, setLearnLanguage] = useState<'bn' | 'en'>('bn');
   const [activeLesson, setActiveLesson] = useState<LessonItem | null>(null);
 
@@ -85,6 +101,9 @@ export default function App() {
     bn: createDefaultSmartLearnProfile('guest', 'bn'),
   }));
   const [smartLearnHistory, setSmartLearnHistory] = useState<SmartLearnHistoryItem[]>([]);
+  const [gameHistory, setGameHistory] = useState<GameScoreRecord[]>(() =>
+    loadLocalGameHistory('guest')
+  );
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -167,10 +186,27 @@ export default function App() {
   );
 
   useEffect(() => {
+    const syncFromLocation = () => {
+      if (isGameRouteLocation()) {
+        setActiveTab('game');
+      } else {
+        setActiveTab((prev) => (prev === 'game' ? 'practice' : prev));
+      }
+    };
+    window.addEventListener('hashchange', syncFromLocation);
+    window.addEventListener('popstate', syncFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', syncFromLocation);
+      window.removeEventListener('popstate', syncFromLocation);
+    };
+  }, []);
+
+  useEffect(() => {
     let unsubSessions: (() => void) | null = null;
     let unsubLeaderboard: (() => void) | null = null;
     let unsubSmartProfiles: (() => void) | null = null;
     let unsubSmartHistory: (() => void) | null = null;
+    let unsubGameHistory: (() => void) | null = null;
 
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -192,6 +228,10 @@ export default function App() {
         unsubSmartHistory();
         unsubSmartHistory = null;
       }
+      if (unsubGameHistory) {
+        unsubGameHistory();
+        unsubGameHistory = null;
+      }
 
       if (currentUser) {
         setSmartLearnProfiles({
@@ -199,12 +239,16 @@ export default function App() {
           bn: loadLocalSmartLearnProfile(currentUser.uid, 'bn'),
         });
         setSmartLearnHistory(loadLocalSmartLearnHistory(currentUser.uid));
+        setGameHistory(loadLocalGameHistory(currentUser.uid));
 
         unsubSmartProfiles = subscribeSmartLearnProfiles(currentUser.uid, (profs) => {
           setSmartLearnProfiles(profs);
         });
         unsubSmartHistory = subscribeSmartLearnHistory(currentUser.uid, (items) => {
           setSmartLearnHistory(items);
+        });
+        unsubGameHistory = subscribeUserGameHistory(currentUser.uid, (items) => {
+          setGameHistory(items);
         });
 
         setLeaderboardLoading(true);
@@ -222,7 +266,7 @@ export default function App() {
           unsubSessions = fn;
         });
       } else {
-        setActiveTab('practice');
+        setActiveTab((prev) => (prev === 'game' ? 'game' : 'practice'));
         setActiveLesson(null);
         setLeaderboardEntries([]);
         setLeaderboardLoading(false);
@@ -231,6 +275,7 @@ export default function App() {
           bn: createDefaultSmartLearnProfile('guest', 'bn'),
         });
         setSmartLearnHistory([]);
+        setGameHistory(loadLocalGameHistory('guest'));
         setSessions(loadLocalSessions());
         const localProf = loadLocalProfile();
         setDailyGoalMinutes(localProf.dailyGoalMinutes);
@@ -246,6 +291,7 @@ export default function App() {
       if (unsubLeaderboard) unsubLeaderboard();
       if (unsubSmartProfiles) unsubSmartProfiles();
       if (unsubSmartHistory) unsubSmartHistory();
+      if (unsubGameHistory) unsubGameHistory();
     };
   }, [attachCloudSync]);
 
@@ -417,6 +463,15 @@ export default function App() {
       setActiveLesson(null);
     }
     setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      if (tab === 'game') {
+        if (window.location.hash !== '#/game') {
+          window.location.hash = '#/game';
+        }
+      } else if (window.location.hash === '#/game' || window.location.pathname === '/game') {
+        window.history.replaceState(null, '', '/');
+      }
+    }
   };
 
   const needsEmailVerification = Boolean(user && !isCloudSyncEligible(user));
@@ -481,7 +536,7 @@ export default function App() {
         )}
 
         <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
-          {(!user || activeTab === 'practice' || activeTab === 'exam') && (
+          {activeTab !== 'game' && (!user || activeTab === 'practice' || activeTab === 'exam') && (
             <TypingArena
               activeLesson={user && activeTab === 'practice' ? activeLesson : null}
               onSelectLesson={handleStartLesson}
@@ -557,6 +612,19 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'game' && (
+            <SpaceTypingGame
+              user={user}
+              gameHistory={gameHistory}
+              onRecordCompletedRun={(record) =>
+                setGameHistory((prev) => [record, ...prev].slice(0, 100))
+              }
+              initialSoundEnabled={soundEnabled}
+              onExitToBestType={() => handleSelectTab('practice')}
+              onPromptSignIn={() => setAuthModalOpen(true)}
+            />
+          )}
+
           {user && activeTab === 'keyboard' && <KeyboardGuide />}
         </main>
 
@@ -589,6 +657,13 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => handleSelectTab('game')}
+                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                  >
+                    Game
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setActiveTab('lessons')}
                     className="hover:text-slate-900 dark:hover:text-slate-200"
                   >
@@ -603,13 +678,22 @@ export default function App() {
                   </button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                >
-                  সব সুবিধা পেতে লগইন করুন
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab(activeTab === 'game' ? 'practice' : 'game')}
+                    className="hover:text-slate-900 dark:hover:text-slate-200 font-medium"
+                  >
+                    {activeTab === 'game' ? 'Typing Test' : 'Space Game'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(true)}
+                    className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    সব সুবিধা পেতে লগইন করুন
+                  </button>
+                </>
               )}
             </div>
           </div>
