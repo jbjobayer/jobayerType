@@ -47,7 +47,6 @@ import {
   splitGraphemes,
   toBanglaDigits,
 } from '../utils/typingMetrics';
-import { SessionErrorAnalysis } from './SessionErrorAnalysis';
 import { TargetSpeedBar } from './TargetSpeedBar';
 
 interface TypingArenaProps {
@@ -231,7 +230,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [timeLeft, setTimeLeft] = useState<number>(60);
   const [finalEval, setFinalEval] = useState<TypingEvaluation | null>(null);
   const [lastElapsed, setLastElapsed] = useState<number>(60);
-  const [finalTypedSnapshot, setFinalTypedSnapshot] = useState<string>('');
 
   const isComposingRef = useRef(false);
   const hiddenInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -425,7 +423,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         hiddenInputRef.current.value = '';
       }
       setStrictHint(null);
-      setFinalTypedSnapshot('');
       setTypedText('');
       setStatus('idle');
       setTimeLeft(newTime ?? duration);
@@ -476,7 +473,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         recordSessionKeyErrors(targetText, finalTyped);
       }
 
-      setFinalTypedSnapshot(finalTyped);
       setLastElapsed(elapsed);
       setFinalEval(evaluation);
       setStatus('finished');
@@ -785,17 +781,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (activeLesson) onClearLesson();
     setCustomActiveText(cleaned);
     setCustomTitle('নিজের লেখা দিয়ে টাইপিং অনুশীলন');
-    setIsCustomMode(true);
-    setShowCustomModal(false);
-    resetSession(duration);
-  };
-
-  const handleStartWeakKeyDrill = (drillText: string) => {
-    const cleaned = normalizeSpaces(drillText);
-    if (!cleaned) return;
-    if (activeLesson) onClearLesson();
-    setCustomActiveText(cleaned);
-    setCustomTitle('দুর্বল অক্ষর ফোকাস মিনি-ড্রিল');
     setIsCustomMode(true);
     setShowCustomModal(false);
     resetSession(duration);
@@ -1763,14 +1748,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   </div>
                 </div>
               </div>
-
-              <SessionErrorAnalysis
-                targetText={targetText}
-                finalTypedText={finalTypedSnapshot}
-                language={activeSessionLanguage}
-                alignWords={effectiveBlindExam}
-                onStartWeakKeyDrill={handleStartWeakKeyDrill}
-              />
             </>
           ) : (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1783,7 +1760,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     সকল সুযোগ-সুবিধা লগইন করার পর পাবেন
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    বিস্তারিত ভুল বিশ্লেষণ, দুর্বল অক্ষর ড্রিল, ৩০+৩০ লেসন কোর্স, লিডারবোর্ড, কাস্টম লেখা, অ্যাডভান্সড সেটিংস এবং প্রগ্রেস ইতিহাস দেখতে লগইন করুন।
+                    ৩০+৩০ লেসন কোর্স, লিডারবোর্ড, কাস্টম লেখা, অ্যাডভান্সড সেটিংস এবং প্রগ্রেস ইতিহাস দেখতে লগইন করুন।
                   </p>
                 </div>
               </div>
