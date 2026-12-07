@@ -24,6 +24,12 @@ export interface SmartKeyStat {
   misses: number;
   totalMs: number;
   lastPracticedMs: number;
+  // Backward-compatible Keybr-style per-key telemetry fields
+  emaMs?: number;
+  emaErrorRate?: number;
+  rawMisses?: number;
+  consistentMasteryRounds?: number;
+  recentSampleCount?: number;
 }
 
 export interface SmartDailyStat {
@@ -48,6 +54,11 @@ export interface SmartLearnProfileData {
   keyStats: Record<string, SmartKeyStat>;
   dailyStats: Record<string, SmartDailyStat>;
   updatedAtMs: number;
+  // Backward-compatible adaptive tutor settings & confusion matrix
+  targetWpm?: number;
+  showKeyboardHint?: boolean;
+  showHeatmap?: boolean;
+  confusionMatrix?: Record<string, number>;
 }
 
 export interface SmartLearnHistoryItem {

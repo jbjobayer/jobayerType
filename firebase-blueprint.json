@@ -256,11 +256,27 @@
         },
         "keyStats": {
           "type": "object",
-          "description": "Map keyed by character/unit symbol storing hits, misses, totalMs, and lastPracticedMs."
+          "description": "Map keyed by character/unit symbol storing hits, misses, rawMisses, totalMs, emaMs, emaErrorRate, consistentMasteryRounds, recentSampleCount, and lastPracticedMs."
         },
         "dailyStats": {
           "type": "object",
           "description": "Map keyed by YYYY-MM-DD storing daily seconds, rounds, wpmSum, and accuracySum."
+        },
+        "targetWpm": {
+          "type": "number",
+          "description": "Learner target WPM threshold for key mastery (10 to 120)."
+        },
+        "showKeyboardHint": {
+          "type": "boolean",
+          "description": "Whether the visual keyboard guidance panel is displayed."
+        },
+        "showHeatmap": {
+          "type": "boolean",
+          "description": "Whether the visual keyboard shows per-key accuracy/speed heatmap colors."
+        },
+        "confusionMatrix": {
+          "type": "object",
+          "description": "Bounded map keyed by 'expected->actual' (max 80 entries) counting key confusion mistakes."
         },
         "createdAt": {
           "type": "string",

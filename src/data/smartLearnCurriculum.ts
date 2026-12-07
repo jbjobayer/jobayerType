@@ -98,10 +98,20 @@ export const ENGLISH_COMBOS: string[] = [
 ];
 
 export const ENGLISH_COMMON_WORDS: string[] = [
-  'time', 'line', 'nine', 'tire', 'tree', 'rent', 'tent', 'letter', 'little', 'title',
+  'ten', 'net', 'let', 'tie', 'lie', 'tin', 'lit', 'ill', 'till', 'tell',
+  'in', 'it', 'tree', 'reel', 'leer', 'teen', 'tier', 'tine', 'rein', 'lint',
+  'rill', 'lilt', 'trill', 'tiller', 'intent', 'retell', 'lent', 'nil', 'nit', 'ire',
+  'time', 'line', 'nine', 'tire', 'rent', 'tent', 'letter', 'little', 'title',
   'enter', 'inner', 'inter', 'inert', 'tile', 'rite', 'site', 'sent', 'lest', 'nest',
   'rest', 'test', 'east', 'seat', 'neat', 'lean', 'real', 'read', 'lead', 'deal',
   'near', 'ear', 'year', 'clear', 'clean', 'learn', 'early', 'earth', 'heart', 'start',
+  'set', 'sat', 'sit', 'sin', 'son', 'not', 'ton', 'one', 'note', 'tone', 'stone',
+  'rail', 'rain', 'sail', 'tail', 'nail', 'late', 'rate', 'star', 'art', 'ant', 'tea',
+  'eat', 'sea', 'see', 'sale', 'tale', 'lane', 'sane', 'nose', 'rose', 'lose', 'sole',
+  'role', 'lore', 'sore', 'sort', 'torn', 'iron', 'lion', 'list', 'last', 'fast', 'salt',
+  'tall', 'all', 'call', 'fall', 'cold', 'told', 'sold', 'old', 'bold', 'land', 'sand',
+  'hand', 'band', 'stand', 'send', 'tend', 'mend', 'end', 'and', 'out', 'our', 'turn',
+  'run', 'sun', 'fun', 'nut', 'cut', 'but', 'put', 'true', 'rule', 'blue', 'clue',
   'smart', 'part', 'plan', 'plant', 'plate', 'place', 'space', 'speed', 'sound', 'round',
   'found', 'ground', 'around', 'cloud', 'world', 'word', 'work', 'write', 'right', 'light',
   'night', 'might', 'sight', 'bright', 'bring', 'thing', 'think', 'thank', 'track', 'train',

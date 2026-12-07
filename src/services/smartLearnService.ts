@@ -21,7 +21,10 @@ import {
   SmartLearnProfileData,
   SmartLearnStage,
 } from '../types/typing';
-import { createDefaultSmartLearnProfile } from '../utils/smartLearnEngine';
+import {
+  createDefaultSmartLearnProfile,
+  getDefaultTargetWpm,
+} from '../utils/smartLearnEngine';
 import { ensureUserProfile, isCloudSyncEligible } from './progressService';
 
 const LOCAL_PROFILE_PREFIX = 'besttype_smartlearn_profile_v1';
@@ -61,13 +64,77 @@ function sanitizeKeyStatsMap(raw: unknown): Record<string, SmartKeyStat> {
   for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
     if (!key || count >= 120 || !val || typeof val !== 'object') continue;
     const item = val as Record<string, unknown>;
-    result[key.slice(0, 24)] = {
-      hits: clamp(Math.round(Number(item.hits ?? 0)), 0, 1000000),
-      misses: clamp(Math.round(Number(item.misses ?? 0)), 0, 1000000),
-      totalMs: clamp(Math.round(Number(item.totalMs ?? 0)), 0, 100000000),
-      lastPracticedMs: clamp(Math.round(Number(item.lastPracticedMs ?? Date.now())), 0, 9999999999999),
+    const hits = clamp(Math.round(Number(item.hits ?? 0)), 0, 1000000);
+    const misses = clamp(Math.round(Number(item.misses ?? 0)), 0, 1000000);
+    const totalMs = clamp(Math.round(Number(item.totalMs ?? 0)), 0, 100000000);
+    const attempts = hits + misses;
+    const legacyAvgMs = attempts > 0 ? Math.round(totalMs / attempts) : 0;
+
+    const stat: SmartKeyStat = {
+      hits,
+      misses,
+      totalMs,
+      lastPracticedMs: clamp(
+        Math.round(Number(item.lastPracticedMs ?? Date.now())),
+        0,
+        9999999999999
+      ),
     };
+
+    if (typeof item.emaMs === 'number' && Number.isFinite(item.emaMs) && item.emaMs > 0) {
+      stat.emaMs = clamp(Math.round(item.emaMs), 45, 2200);
+    } else if (legacyAvgMs > 0) {
+      stat.emaMs = clamp(legacyAvgMs, 45, 2200);
+    }
+
+    if (typeof item.emaErrorRate === 'number' && Number.isFinite(item.emaErrorRate)) {
+      stat.emaErrorRate = clamp(Number(item.emaErrorRate.toFixed(4)), 0, 1);
+    } else if (attempts > 0) {
+      stat.emaErrorRate = clamp(Number((misses / attempts).toFixed(4)), 0, 1);
+    }
+
+    if (typeof item.rawMisses === 'number' && Number.isFinite(item.rawMisses)) {
+      stat.rawMisses = clamp(Math.round(item.rawMisses), 0, 1000000);
+    }
+    if (
+      typeof item.consistentMasteryRounds === 'number' &&
+      Number.isFinite(item.consistentMasteryRounds)
+    ) {
+      stat.consistentMasteryRounds = clamp(Math.round(item.consistentMasteryRounds), 0, 100);
+    } else if (attempts >= 12 && hits / Math.max(1, attempts) >= 0.92) {
+      // Safe backward migration: preserve legacy strong readiness without auto-overriding low-attempt keys
+      stat.consistentMasteryRounds = 2;
+    }
+    if (
+      typeof item.recentSampleCount === 'number' &&
+      Number.isFinite(item.recentSampleCount)
+    ) {
+      stat.recentSampleCount = clamp(Math.round(item.recentSampleCount), 0, 1000000);
+    }
+
+    result[key.slice(0, 24)] = stat;
     count += 1;
+  }
+  return result;
+}
+
+function sanitizeConfusionMatrix(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .filter(
+      ([k, v]) =>
+        k.includes('->') &&
+        k.length <= 32 &&
+        typeof v === 'number' &&
+        Number.isFinite(v) &&
+        v > 0
+    )
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
+    .slice(0, 80);
+
+  const result: Record<string, number> = {};
+  for (const [k, v] of entries) {
+    result[k] = clamp(Math.round(Number(v)), 1, 1000000);
   }
   return result;
 }
@@ -115,6 +182,13 @@ export function normalizeSmartLearnProfile(
   language: SmartLearnLanguage
 ): SmartLearnProfileData {
   const safeUid = sanitizeId(userId);
+  const fallbackTargetWpm = getDefaultTargetWpm(language);
+  const rawTargetWpm = Number(raw.targetWpm);
+  const targetWpm =
+    Number.isFinite(rawTargetWpm) && rawTargetWpm >= 10
+      ? clamp(Math.round(rawTargetWpm), 10, 120)
+      : fallbackTargetWpm;
+
   return {
     userId: safeUid,
     language,
@@ -130,6 +204,11 @@ export function normalizeSmartLearnProfile(
     keyStats: sanitizeKeyStatsMap(raw.keyStats),
     dailyStats: sanitizeDailyStatsMap(raw.dailyStats),
     updatedAtMs: Number(raw.updatedAtMs ?? Date.now()),
+    targetWpm,
+    showKeyboardHint:
+      raw.showKeyboardHint === undefined ? true : Boolean(raw.showKeyboardHint),
+    showHeatmap: raw.showHeatmap === undefined ? true : Boolean(raw.showHeatmap),
+    confusionMatrix: sanitizeConfusionMatrix(raw.confusionMatrix),
   };
 }
 
@@ -217,6 +296,10 @@ export async function saveCloudSmartLearnProfile(
     unlockedUnits: normalized.unlockedUnits,
     keyStats: normalized.keyStats,
     dailyStats: normalized.dailyStats,
+    targetWpm: normalized.targetWpm ?? getDefaultTargetWpm(langId),
+    showKeyboardHint: normalized.showKeyboardHint ?? true,
+    showHeatmap: normalized.showHeatmap ?? true,
+    confusionMatrix: normalized.confusionMatrix ?? {},
     updatedAt: serverTimestamp(),
   };
 
@@ -313,7 +396,11 @@ export function subscribeSmartLearnProfiles(
 
         const localComparable = lang === 'bn' ? localBn : localEn;
         const chosen =
-          cloudProf.totalRounds >= localComparable.totalRounds ? cloudProf : localComparable;
+          cloudProf.totalRounds > localComparable.totalRounds ||
+          (cloudProf.totalRounds === localComparable.totalRounds &&
+            cloudProf.updatedAtMs >= localComparable.updatedAtMs)
+            ? cloudProf
+            : localComparable;
 
         if (lang === 'bn') bn = chosen;
         else en = chosen;

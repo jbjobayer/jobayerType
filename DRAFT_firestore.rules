@@ -183,6 +183,10 @@ service cloud.firestore {
           'unlockedUnits',
           'keyStats',
           'dailyStats',
+          'targetWpm',
+          'showKeyboardHint',
+          'showHeatmap',
+          'confusionMatrix',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -222,6 +226,10 @@ service cloud.firestore {
         data.keyStats.size() <= 120 &&
         data.dailyStats is map &&
         data.dailyStats.size() <= 120 &&
+        (!('targetWpm' in data) || (data.targetWpm is number && data.targetWpm >= 10 && data.targetWpm <= 120)) &&
+        (!('showKeyboardHint' in data) || data.showKeyboardHint is bool) &&
+        (!('showHeatmap' in data) || data.showHeatmap is bool) &&
+        (!('confusionMatrix' in data) || (data.confusionMatrix is map && data.confusionMatrix.size() <= 80)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -478,6 +486,10 @@ service cloud.firestore {
             'unlockedUnits',
             'keyStats',
             'dailyStats',
+            'targetWpm',
+            'showKeyboardHint',
+            'showHeatmap',
+            'confusionMatrix',
             'updatedAt'
           ]) &&
           exists(/databases/$(database)/documents/users/$(userId));

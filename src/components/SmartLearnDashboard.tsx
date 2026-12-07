@@ -49,6 +49,7 @@ export const SmartLearnDashboard: React.FC<SmartLearnDashboardProps> = ({
   onStartPractice,
 }) => {
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
+  const [speedFilter, setSpeedFilter] = useState<'all' | 'fast' | 'slow' | 'weak'>('all');
   const isBangla = profile.language === 'bn';
   const stageMetas = useMemo(() => getStageMetas(profile.language), [profile.language]);
 
@@ -61,6 +62,38 @@ export const SmartLearnDashboard: React.FC<SmartLearnDashboardProps> = ({
         .sort((a, b) => b.createdAtMs - a.createdAtMs),
     [history, profile.language]
   );
+
+  const bestCpm = useMemo(() => {
+    const maxHistCpm = langHistory.reduce((mx, h) => Math.max(mx, h.cpm ?? 0), 0);
+    return Math.max(profile.avgCpm, maxHistCpm);
+  }, [langHistory, profile.avgCpm]);
+
+  const speedChartUnits = useMemo(() => {
+    const unlockedPracticed = telemetry.allUnits.filter(
+      (u) => u.status !== 'locked' && u.attempts > 0
+    );
+    if (speedFilter === 'fast') {
+      return unlockedPracticed
+        .filter((u) => u.unitWpm >= telemetry.targetWpm)
+        .sort((a, b) => b.unitWpm - a.unitWpm);
+    }
+    if (speedFilter === 'slow') {
+      return unlockedPracticed
+        .filter((u) => u.isSlow)
+        .sort((a, b) => a.unitWpm - b.unitWpm);
+    }
+    if (speedFilter === 'weak') {
+      return unlockedPracticed
+        .filter((u) => u.status === 'weak')
+        .sort((a, b) => a.accuracy - b.accuracy || a.unitWpm - b.unitWpm);
+    }
+    return [...unlockedPracticed].sort((a, b) => b.unitWpm - a.unitWpm);
+  }, [telemetry.allUnits, telemetry.targetWpm, speedFilter]);
+
+  const speedScaleMax = useMemo(() => {
+    const maxUnit = speedChartUnits.reduce((mx, u) => Math.max(mx, u.unitWpm), 0);
+    return Math.max(telemetry.targetWpm + 15, maxUnit + 5, 45);
+  }, [speedChartUnits, telemetry.targetWpm]);
 
   // Build 14-day timeline for Daily Progress chart
   const dailyTimeline = useMemo(() => {
@@ -177,7 +210,7 @@ export const SmartLearnDashboard: React.FC<SmartLearnDashboardProps> = ({
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
-            সর্বোচ্চ গতি: {profile.bestWpm} WPM
+            সর্বোচ্চ: {profile.bestWpm} WPM · {bestCpm} CPM
           </p>
         </div>
 
@@ -469,6 +502,183 @@ export const SmartLearnDashboard: React.FC<SmartLearnDashboardProps> = ({
           ) : (
             <div className="flex flex-wrap gap-2.5">
               {telemetry.strongUnits.slice(0, 14).map((item) => renderKeyTile(item, 'strong'))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Key Speed Graph & Key Confusion Matrix */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        {/* Per-Key Speed Graph (3/5 width on desktop) */}
+        <section className="lg:col-span-3 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Gauge className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>প্রতি-অক্ষরের গতি গ্রাফ (Key Speed Analytics)</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                লক্ষ্য গতি {telemetry.targetWpm} WPM-এর বিপরীতে প্রতিটি অক্ষরের প্রকৃত গতি · ক্লিক করে অনুশীলন করুন
+              </p>
+            </div>
+
+            <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs">
+              {(
+                [
+                  { id: 'all', label: 'সব' },
+                  { id: 'fast', label: `দ্রুত (${toBanglaDigits(telemetry.fastUnits.length)})` },
+                  { id: 'slow', label: `ধীর (${toBanglaDigits(telemetry.slowUnits.length)})` },
+                  { id: 'weak', label: `দুর্বল (${toBanglaDigits(telemetry.weakUnits.length)})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSpeedFilter(tab.id)}
+                  className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                    speedFilter === tab.id
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {speedChartUnits.length === 0 ? (
+            <div className="py-8 text-center rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+              এই ক্যাটাগরিতে এখনো কোনো অক্ষরের গতির তথ্য জমা হয়নি
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+              {speedChartUnits.slice(0, 18).map((item) => {
+                const barPct = Math.max(
+                  4,
+                  Math.min(100, Math.round((item.unitWpm / speedScaleMax) * 100))
+                );
+                const targetMarkerPct = Math.min(
+                  98,
+                  Math.round((telemetry.targetWpm / speedScaleMax) * 100)
+                );
+                const barTone =
+                  item.status === 'weak'
+                    ? 'bg-red-500'
+                    : item.isSlow
+                      ? 'bg-amber-500'
+                      : item.unitWpm >= telemetry.targetWpm
+                        ? 'bg-emerald-500'
+                        : 'bg-blue-500';
+
+                return (
+                  <button
+                    key={item.unit}
+                    type="button"
+                    onClick={() => onDrillFocusUnits([item.unit])}
+                    className="w-full text-left group flex items-center gap-3 py-1 px-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                  >
+                    <span className="w-9 h-7 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-sm flex items-center justify-center shrink-0 text-slate-800 dark:text-slate-100 group-hover:border-blue-400">
+                      {profile.language === 'en' ? item.unit.toUpperCase() : item.unit}
+                    </span>
+                    <div className="flex-1 relative h-5 bg-slate-100 dark:bg-slate-800/80 rounded-md overflow-hidden">
+                      <div
+                        className={`h-full rounded-md transition-all ${barTone}`}
+                        style={{ width: `${barPct}%` }}
+                      />
+                      <span
+                        title={`টার্গেট: ${telemetry.targetWpm} WPM`}
+                        className="absolute top-0 bottom-0 w-0.5 bg-slate-900/55 dark:bg-white/60"
+                        style={{ left: `${targetMarkerPct}%` }}
+                      />
+                    </div>
+                    <span className="w-28 text-right text-xs font-mono-tabular text-slate-700 dark:text-slate-300 shrink-0">
+                      <strong className="text-slate-900 dark:text-white">{item.unitWpm}</strong> WPM · {item.accuracy}%
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Key Confusion Matrix (2/5 width on desktop) */}
+        <section className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Target className="w-4 h-4 text-amber-500" />
+                <span>কী বিভ্রান্তি ম্যাট্রিক্স</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                যে অক্ষরের বদলে ভুল অক্ষর টাইপ হয়েছে
+              </p>
+            </div>
+            {telemetry.topConfusionPairs.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  onDrillFocusUnits(
+                    Array.from(
+                      new Set(telemetry.topConfusionPairs.slice(0, 4).map((c) => c.expected))
+                    )
+                  )
+                }
+                className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-semibold hover:bg-amber-100 shrink-0 transition-colors"
+              >
+                এগুলো চর্চা করুন
+              </button>
+            )}
+          </div>
+
+          {telemetry.topConfusionPairs.length === 0 ? (
+            <div className="py-8 text-center rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-dashed border-slate-200 dark:border-slate-800">
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                এখনো কোনো কী-বিভ্রান্তি রেকর্ড হয়নি
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                টাইপ করার সময় ভুল অক্ষর চাপলে এখানে Expected বনাম Actual তালিকা দেখাবে
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <th className="py-2 pr-2 font-semibold">প্রত্যাশিত</th>
+                    <th className="py-2 pr-2 font-semibold">টাইপকৃত</th>
+                    <th className="py-2 pr-2 font-semibold text-right">ভুল</th>
+                    <th className="py-2 font-semibold text-right">অনুশীলন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {telemetry.topConfusionPairs.slice(0, 8).map((pair) => (
+                    <tr
+                      key={`${pair.expected}->${pair.actual}`}
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                    >
+                      <td className="py-2 pr-2 font-bold text-sm text-slate-900 dark:text-white">
+                        {pair.expected}
+                      </td>
+                      <td className="py-2 pr-2 font-bold text-sm text-red-600 dark:text-red-400">
+                        {pair.actual}
+                      </td>
+                      <td className="py-2 pr-2 text-right font-mono-tabular font-semibold text-slate-700 dark:text-slate-300">
+                        {toBanglaDigits(pair.count)}
+                      </td>
+                      <td className="py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onDrillFocusUnits([pair.expected])}
+                          className="text-blue-600 dark:text-blue-400 font-semibold hover:underline"
+                        >
+                          ড্রিল
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </section>

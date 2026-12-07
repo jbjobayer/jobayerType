@@ -40,8 +40,13 @@ import {
   computeDashboardTelemetry,
   createDefaultSmartLearnProfile,
   generateAdaptiveRound,
+  getDefaultTargetWpm,
   RoundApplyOutcome,
 } from '../utils/smartLearnEngine';
+import {
+  createKeystrokeTracker,
+  getNextExpectedTargetChar,
+} from '../utils/smartLearnKeystrokeTracker';
 import { playKeySound } from '../utils/soundEffects';
 import {
   formatClock,
@@ -50,6 +55,7 @@ import {
   toBanglaDigits,
 } from '../utils/typingMetrics';
 import { SmartLearnDashboard } from './SmartLearnDashboard';
+import { SmartLearnKeyboard } from './SmartLearnKeyboard';
 
 interface SmartLearnViewProps {
   user: User;
@@ -101,6 +107,30 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   const roundStartMsRef = useRef<number | null>(null);
   const lastKeystrokeMsRef = useRef<number | null>(null);
   const latencySamplesRef = useRef<number[]>([]);
+  const submittingRoundRef = useRef(false);
+  const lastInitialRoundsRef = useRef(activeProfile.totalRounds);
+  const keystrokeTrackerRef = useRef(
+    createKeystrokeTracker(roundPrompt.words, language)
+  );
+
+  useEffect(() => {
+    if (
+      roundStatus === 'idle' &&
+      typedText.length === 0 &&
+      !focusOverride &&
+      activeProfile.totalRounds !== lastInitialRoundsRef.current
+    ) {
+      lastInitialRoundsRef.current = activeProfile.totalRounds;
+      const refreshed = generateAdaptiveRound(activeProfile);
+      keystrokeTrackerRef.current = createKeystrokeTracker(
+        refreshed.words,
+        activeProfile.language
+      );
+      setRoundPrompt(refreshed);
+    } else {
+      lastInitialRoundsRef.current = activeProfile.totalRounds;
+    }
+  }, [activeProfile, focusOverride, roundStatus, typedText.length]);
 
   const clearHiddenInput = useCallback(() => {
     isComposingRef.current = false;
@@ -130,6 +160,11 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
         focusOverride: options?.focusUnitsOverride,
         previousText: options?.previousText,
       });
+      keystrokeTrackerRef.current = createKeystrokeTracker(
+        nextPrompt.words,
+        profileToUse.language
+      );
+      submittingRoundRef.current = false;
       setRoundPrompt(nextPrompt);
       setTypedText('');
       setRoundStatus('idle');
@@ -256,7 +291,9 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
 
   const finishRound = useCallback(
     (finalText: string) => {
-      if (roundStatus === 'finished') return;
+      if (roundStatus === 'finished' || submittingRoundRef.current) return;
+      submittingRoundRef.current = true;
+
       const now = Date.now();
       const durationSec = roundStartMsRef.current
         ? Math.max(1, Math.round((now - roundStartMsRef.current) / 1000))
@@ -268,6 +305,8 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
           ? Math.round(samples.reduce((s, v) => s + v, 0) / samples.length)
           : Math.round((durationSec * 1000) / Math.max(1, Array.from(finalText).length));
 
+      const perKeyTelemetry = keystrokeTrackerRef.current.getSummary();
+
       const outcome = applyRoundResults(activeProfile, {
         targetText: roundPrompt.text,
         typedText: finalText,
@@ -275,6 +314,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
         avgKeystrokeMs,
         focusUnits: roundPrompt.focusUnits,
         stage: roundPrompt.stage,
+        perKeyTelemetry,
       });
 
       setRoundStatus('finished');
@@ -331,7 +371,10 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
 
   const commitTypedValue = useCallback(
     (nextVal: string, addedChars: boolean) => {
-      if (roundStatus === 'finished') return;
+      if (roundStatus === 'finished' || submittingRoundRef.current) return;
+
+      const perfNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      keystrokeTrackerRef.current.recordCommit(nextVal, perfNow);
 
       const now = Date.now();
       if (roundStatus === 'idle' && nextVal.length > 0) {
@@ -466,6 +509,46 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
     });
   };
 
+  const handleUpdateTargetWpm = (nextTargetWpm: number) => {
+    const clamped = Math.max(15, Math.min(85, Math.round(nextTargetWpm)));
+    const updated: SmartLearnProfileData = {
+      ...activeProfile,
+      targetWpm: clamped,
+      updatedAtMs: Date.now(),
+    };
+    saveLocalSmartLearnProfile(updated);
+    onUpdateProfile(updated);
+    if (isCloudSyncEligible(user)) {
+      saveCloudSmartLearnProfile(user, updated).catch((err) => console.error(err));
+    }
+  };
+
+  const handleToggleKeyboardHint = () => {
+    const updated: SmartLearnProfileData = {
+      ...activeProfile,
+      showKeyboardHint: !(activeProfile.showKeyboardHint ?? true),
+      updatedAtMs: Date.now(),
+    };
+    saveLocalSmartLearnProfile(updated);
+    onUpdateProfile(updated);
+    if (isCloudSyncEligible(user)) {
+      saveCloudSmartLearnProfile(user, updated).catch((err) => console.error(err));
+    }
+  };
+
+  const handleToggleHeatmap = () => {
+    const updated: SmartLearnProfileData = {
+      ...activeProfile,
+      showHeatmap: !(activeProfile.showHeatmap ?? true),
+      updatedAtMs: Date.now(),
+    };
+    saveLocalSmartLearnProfile(updated);
+    onUpdateProfile(updated);
+    if (isCloudSyncEligible(user)) {
+      saveCloudSmartLearnProfile(user, updated).catch((err) => console.error(err));
+    }
+  };
+
   const handleResetLanguageTrack = () => {
     const fresh = createDefaultSmartLearnProfile(user.uid, language);
     saveLocalSmartLearnProfile(fresh);
@@ -493,6 +576,20 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
     const byUnit = new Map(telemetry.allUnits.map((u) => [u.unit, u]));
     return sourceOrder.map((ch) => byUnit.get(ch)!).filter(Boolean);
   }, [language, bnUnitFilter, telemetry.allUnits]);
+
+  const unitMetricsByKey = useMemo(
+    () => new Map(telemetry.allUnits.map((u) => [u.unit, u])),
+    [telemetry.allUnits]
+  );
+
+  const nextTargetChar = useMemo(() => {
+    if (roundStatus === 'finished') return '';
+    return getNextExpectedTargetChar(targetWords, typedText, language);
+  }, [roundStatus, targetWords, typedText, language]);
+
+  const activeTargetWpm = activeProfile.targetWpm ?? getDefaultTargetWpm(language);
+  const showKeyboard = activeProfile.showKeyboardHint ?? true;
+  const showHeatmap = activeProfile.showHeatmap ?? true;
 
   const currentStageMeta =
     stageMetas.find((s) => s.stage === roundPrompt.stage) ?? stageMetas[0];
@@ -614,7 +711,44 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
               })}
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 inline-flex items-center gap-2 text-xs">
+                <span className="text-slate-500 dark:text-slate-400">লক্ষ্য গতি:</span>
+                <button
+                  type="button"
+                  onClick={() => handleUpdateTargetWpm(activeTargetWpm - 5)}
+                  className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-200 dark:hover:bg-slate-700"
+                  aria-label="লক্ষ্য গতি কমান"
+                >
+                  -
+                </button>
+                <span className="font-mono-tabular font-bold text-blue-600 dark:text-blue-400">
+                  {activeTargetWpm} WPM
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleUpdateTargetWpm(activeTargetWpm + 5)}
+                  className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-200 dark:hover:bg-slate-700"
+                  aria-label="লক্ষ্য গতি বাড়ান"
+                >
+                  +
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleToggleKeyboardHint}
+                aria-pressed={showKeyboard}
+                className={`h-8 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap ${
+                  showKeyboard
+                    ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
+                    : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <Keyboard className="w-3.5 h-3.5" />
+                <span>কীবোর্ড গাইড</span>
+              </button>
+
               <button
                 type="button"
                 onClick={handleToggleAutoDifficulty}
@@ -709,6 +843,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
 
             <div className="flex flex-wrap gap-1.5">
               {displayedTelemetryUnits.map((item) => {
+                const isPrimaryTarget = roundPrompt.primaryFocusKey === item.unit;
                 const isFocusedUnit = roundPrompt.focusUnits.includes(item.unit);
                 const isLocked =
                   language === 'en' || bnUnitFilter === 'letter'
@@ -723,6 +858,13 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                       ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
                       : 'bg-blue-50/70 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300';
 
+                const fillBarColor =
+                  item.status === 'weak'
+                    ? 'bg-red-500'
+                    : item.status === 'strong'
+                      ? 'bg-emerald-500'
+                      : 'bg-blue-500';
+
                 return (
                   <button
                     key={item.unit}
@@ -731,16 +873,26 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                     title={
                       isLocked
                         ? `${item.unit} — ক্লিক করে সরাসরি অনুশীলন করুন`
-                        : `${item.unit} · সঠিকতা ${item.accuracy}% · গতি ${item.unitWpm} WPM`
+                        : `${item.unit} · সঠিকতা ${item.accuracy}% · গতি ${item.unitWpm} WPM · আত্মবিশ্বাস ${item.confidence}%`
                     }
-                    className={`min-w-[34px] h-9 px-2 rounded-lg border text-sm font-bold inline-flex items-center justify-center gap-1 transition-all ${statusStyles} ${
-                      isFocusedUnit
-                        ? 'ring-2 ring-blue-500/70 ring-offset-1 dark:ring-offset-slate-900'
-                        : ''
+                    className={`relative min-w-[36px] h-10 px-2 pb-1 rounded-lg border text-sm font-bold inline-flex items-center justify-center gap-1 transition-all overflow-hidden ${statusStyles} ${
+                      isPrimaryTarget
+                        ? 'ring-2 ring-blue-600 ring-offset-1 dark:ring-offset-slate-900'
+                        : isFocusedUnit
+                          ? 'ring-1 ring-blue-400/70'
+                          : ''
                     }`}
                   >
                     <span>{language === 'en' ? item.unit.toUpperCase() : item.unit}</span>
                     {isLocked && <Lock className="w-2.5 h-2.5 opacity-60" />}
+                    {!isLocked && item.attempts > 0 && (
+                      <span className="absolute bottom-0 inset-x-0 h-[3px] bg-slate-200/70 dark:bg-slate-800">
+                        <span
+                          className={`block h-full ${fillBarColor}`}
+                          style={{ width: `${Math.min(100, Math.max(8, item.confidence))}%` }}
+                        />
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -953,12 +1105,22 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                   </div>
                 </div>
 
-                {/* Per-Unit Breakdown for This Round */}
+                {/* Per-Unit Breakdown & Confusion Matrix Summary for This Round */}
                 {roundOutcome.roundUnitBreakdown.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      এই রাউন্ডে অক্ষরভিত্তিক ফলাফল:
-                    </p>
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-semibold">
+                        এই রাউন্ডে প্রতি-অক্ষরের গতি ও নির্ভুলতা:
+                      </span>
+                      {roundOutcome.correctedErrors > 0 && (
+                        <span>
+                          Backspace দিয়ে সংশোধিত ভুল:{' '}
+                          <strong className="text-amber-600 dark:text-amber-400 font-mono-tabular">
+                            {toBanglaDigits(roundOutcome.correctedErrors)}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {roundOutcome.roundUnitBreakdown.slice(0, 16).map((u) => (
                         <span
@@ -970,6 +1132,9 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                           }`}
                         >
                           <span className="font-bold text-sm">{u.unit}</span>
+                          {u.unitWpm ? (
+                            <span className="opacity-75">{u.unitWpm} WPM ·</span>
+                          ) : null}
                           {u.misses > 0 ? (
                             <span>{toBanglaDigits(u.misses)} ভুল</span>
                           ) : (
@@ -978,6 +1143,20 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                         </span>
                       ))}
                     </div>
+
+                    {roundOutcome.confusionPairsFound.length > 0 && (
+                      <div className="pt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                        <span className="font-semibold">এই রাউন্ডের বিভ্রান্তি:</span>
+                        {roundOutcome.confusionPairsFound.map((p) => (
+                          <span
+                            key={`${p.expected}->${p.actual}`}
+                            className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 font-mono-tabular"
+                          >
+                            {p.expected} → {p.actual} ({toBanglaDigits(p.count)})
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1167,7 +1346,9 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
 
                 {/* Quiet Footer Guidance inside Typing Workspace */}
                 <div className="px-6 py-3 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span>{roundPrompt.roundReasonBn}</span>
+                  <span>
+                    {roundPrompt.roundReasonBn} · {toBanglaDigits(roundPrompt.composition.weakPct)}% দুর্বল/ধীর · {toBanglaDigits(roundPrompt.composition.revisionPct)}% রিভিশন
+                  </span>
                   <div className="flex items-center gap-3">
                     {!isFocused && (
                       <button
@@ -1199,6 +1380,17 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
               </div>
             )}
           </div>
+
+          {roundStatus !== 'finished' && showKeyboard && (
+            <SmartLearnKeyboard
+              language={language}
+              nextTargetChar={nextTargetChar}
+              unitMetricsByKey={unitMetricsByKey}
+              showHeatmap={showHeatmap}
+              onToggleHeatmap={handleToggleHeatmap}
+              onDrillUnit={(u) => handleDrillUnit([u])}
+            />
+          )}
         </div>
       )}
     </div>

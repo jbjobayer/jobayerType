@@ -462,6 +462,42 @@ export const ENGLISH_PASSAGES: PassageItem[] = [
     title: 'Bluster the Frog & His Voice (Exam 2022)',
     category: 'BCC · Govt Exam',
     isExamSet: true,
+    text: 'Long ago, frogs did not croak harshly; instead, they sang sweeter melodies than the forest birds. One frog named Bluster had the finest voice of all creatures, drawing crowds of animals whenever he began to sing. Although his neighbors begged him to teach them, Bluster always refused to share his gift. One morning, Moxie the rabbit and Pluck the lizard spoke with the fox and the rat about taking a tiny piece of Bluster’s great voice for each animal. While birds overheard them from the trees, the companions crept into Bluster’s house at midnight and quietly sealed his voice inside a glass jar. Outside, the animals crowded around eagerly demanding their share. Suddenly, the glass jar slipped to the ground and shattered into a hundred tiny pieces, scattering his sweet voice forever.'
+  },
+  {
+    id: 'en-bcc-env-2026',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Environmental Protection & Clean Future (Ctg 2026)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Environmental protection means keeping our surroundings clean, safe, and healthy for every living creature. Nature provides us with fresh air, pure water, fertile land, and nourishing food. Today, however, factory smoke, vehicle emissions, plastic waste, and toxic chemicals pollute our air, rivers, and soil. Rapid deforestation also destroys wildlife habitats and alters weather patterns. Fortunately, we can protect nature through simple daily actions such as planting trees, placing waste in bins, choosing cloth or paper bags over plastic, and conserving water and electricity. Walking short distances or using public transport helps cut air pollution. Alongside strict government laws against industrial dumping, schools and media must inspire young citizens to care for nature so future generations inherit a green and peaceful planet.'
+  },
+  {
+    id: 'en-bcc-fairs-dae',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Rural Fairs & Folk Culture (DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Rural fairs are a vibrant reflection of traditional folk culture and community life. In Bengali heritage, a fair means gathering together in shared joy and friendship. Across every district of Bangladesh, fairs are held at the turn of the year or during seasonal festivals. Unlike permanent town markets, rural fairs take place in open village fields, riverbanks, or beneath wide shady trees. Temporary bamboo stalls appear to display handicrafts, sweets, toys, and daily goods, and are dismantled once the celebration ends. Around these lively gatherings, folk songs, rhymes, traditional stories, and local arts continue to flourish, bringing warmth and color to rural life year after year.'
+  },
+  {
+    id: 'en-bcc-female-edu',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Female Education & National Progress (DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Female education in Bangladesh is essential for building a strong, modern, and prosperous nation. A country cannot achieve true progress if half of its citizens remain deprived of learning. Across developed and developing nations alike, educated women contribute with distinction in science, literature, medicine, administration, and public service. When mothers receive proper education, they raise healthier, wiser children and strengthen both family well-being and civic values. Overcoming outdated barriers and expanding scholarships, safe schools, and vocational training for girls are vital steps toward eliminating illiteracy and ensuring balanced national growth.'
+  },
+  {
+    id: 'en-bcc-frog-2022',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Bluster the Frog & His Voice (Exam 2022)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
     text: 'Long ago, frogs did not croak harshly; instead, they sang sweeter melodies than the forest birds. One frog named Bluster had the finest voice of all creatures, drawing crowds of animals whenever he began to sing. Although his neighbors begged him to teach them, Bluster always refused to share his gift. One morning, Moxie the rabbit and Pluck the lizard spoke with the fox and the rat about taking a tiny piece of Bluster\'s great voice for each animal. While birds overheard them from the trees, the companions crept into Bluster\'s house at midnight and quietly sealed his voice inside a glass jar. Outside, the animals crowded around eagerly demanding their share. Suddenly, the glass jar slipped to the ground and shattered into a hundred tiny pieces, scattering his sweet voice forever.'
   },
   {
@@ -556,6 +592,78 @@ export const ENGLISH_PASSAGES: PassageItem[] = [
     title: 'Balancing Speed and Deliberation',
     category: 'Medium',
     text: 'Moving quickly only helps when you are heading in the right direction. Taking five minutes to review instructions, prioritize key milestones, and anticipate potential bottlenecks prevents hours of avoidable rework later in the project lifecycle.'
+  },
+  {
+    id: 'en-bcc-rokeya-dae',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Begum Rokeya: Education & Literature (DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'During Begum Rokeya’s childhood, formal education was rarely accessible to women in Bengali Muslim society, leaving girls confined behind strict social customs. Despite these barriers, young Rokeya possessed an extraordinary passion for books and knowledge. Her elder brother Ibrahim Saber, educated at St. Xavier’s College in Kolkata, taught both Karimunnesa and Rokeya English in secret. Inspired deeply by her sister Karimunnesa, Rokeya devoted herself to writing in Bengali and later dedicated the second volume of Motichur to her in gratitude. Following her marriage in 1897 to Syed Sakhawat Hossain, the Deputy Magistrate of Bhagalpur, Rokeya received strong encouragement to continue her studies, becoming fluent in Bengali, English, and Urdu and pioneering women’s education in the region.'
+  },
+  {
+    id: 'en-bcc-brazil-serbia',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Brazil World Cup Opener vs Serbia (BCC DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Brazil launched their World Cup campaign in Qatar with a confident 2-0 victory over Serbia on Thursday. Throughout a goalless first half, Serbian goalkeeper Vanja Milinkovic-Savic made sharp stops to deny Brazil despite their heavy possession, including a close chance in the 27th minute and another effort from Raphinha after the break. Brazil broke the deadlock just past the hour mark when Richarlison converted a rebound inside the box, and he soon doubled the lead with an acrobatic sideways volley off a Vinicius Junior cross to bring his annual international tally to nine goals. However, celebration was tempered by a right ankle injury to Neymar, who left the pitch in the 80th minute after enduring repeated fouls, prompting team doctors to monitor his fitness over the next 24 to 48 hours.'
+  },
+  {
+    id: 'en-bcc-agri-2025',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Agriculture & Modern Farming in Bangladesh (BCC 2025)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Bangladesh is primarily an agricultural country where nearly 40 percent of the population depends directly on farming for their livelihood. Fertile alluvial soil, riverine plains, and seasonal monsoon rains sustain the cultivation of rice, wheat, jute, maize, potatoes, mustard, pulses, and diverse vegetables. Three seasonal rice varieties—boro, aman, and aush—form the backbone of national food security, while shrimp and salt farming thrive in the south, maize flourishes in the north, and fruit orchards enrich the central districts. Modern machinery such as tractors, power tillers, harvesters, and seeders alongside high-yield seeds and digital weather forecasts have boosted farm efficiency, even as droughts, floods, and cyclones from climate change demand resilient agricultural support.'
+  },
+  {
+    id: 'en-bcc-nazrul-2026',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'National Poet Kazi Nazrul Islam (PWD 2026)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'National poet Kazi Nazrul Islam stands as a revolutionary and multifaceted icon in Bengali literature and culture. Born on May 25, 1899, in Churulia village of Burdwan district, Nazrul experienced hardship early in life, performing with a folk troupe, serving at a mosque, and later enlisting in the army during the First World War. Witnessing colonial oppression awakened his defiant spirit, inspiring fiery poetry that balanced fierce rebellion with deep humanity, love, and equality. His writings urged people to reject discrimination and stand upright against injustice, playing an enduring role in Bangladesh’s independence movement. Honored as national poet after independence and laid to rest in Dhaka after passing away in 1976, Nazrul’s timeless message of dignity and harmony remains vital today.'
+  },
+  {
+    id: 'en-bcc-edu-ddm-2026',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Digital Education & Workforce Skills (DDM 2026)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'The Government of Bangladesh has undertaken wide-ranging initiatives to modernize educational opportunities and widen access to quality learning. Investments in classroom infrastructure, student stipends, teacher training, multimedia rooms, and digital libraries have noticeably strengthened student engagement. Today, both public and private employers seek graduates who pair academic degrees with practical skills such as computer literacy, fast accurate typing, data handling, and clear communication. Beyond career readiness, well-rounded education nurtures civic responsibility, respect for the law, innovation, and active participation in community development.'
+  },
+  {
+    id: 'en-bcc-rivers-dae',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Rivers & Landscape of Bangladesh (DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Rivers define the physical geography and daily life of Bangladesh more than any other natural feature. Because alluvial channels frequently shift their courses across flat deltaic plains, regional topography evolves continuously over decades. A famous example occurred in 1787, when severe flooding diverted the Tista River eastward into the Brahmaputra, eventually carving the broad Jamuna channel by the early 1800s while leaving the Old Brahmaputra as a narrower stream. Between June and October each year, monsoon floods bring both fertile silt that enriches farmland and destructive waters that threaten crops and villages across the five major river systems: the Padma, Meghna-Surma, Jamuna, North Bengal rivers, and Chattogram hill streams.'
+  },
+  {
+    id: 'en-bcc-argentina-2026',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Argentina World Cup Semifinal Victory (Land Ministry)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Argentina secured their spot in the FIFA World Cup 2026 final with a tense 2-1 semifinal triumph over England decided by two late goals. While thousands of travelling supporters celebrated around the stadium, post-match attention widened beyond football when defenders displayed a banner asserting Argentina’s longstanding claim over the South Atlantic islands known domestically as the Malvinas. Although coach Lionel Scaloni and veterans’ groups had appealed ahead of kick-off to treat the match purely as a sporting contest, political tensions dating back to the 1982 Falklands conflict briefly resurfaced around the fixture before players returned to celebrate joyfully on the pitch with their families.'
+  },
+  {
+    id: 'en-bcc-climate-ctg',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Climate Change & Global Cooperation (Ctg Board)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Climate change ranks among the most urgent environmental challenges facing humanity today, driving rapid shifts in global temperature, rainfall, and wind patterns. Burning fossil fuels, deforestation, industrial emissions, and intensive farming release greenhouse gases such as carbon dioxide, methane, and nitrous oxide that trap solar heat in the atmosphere. Melting glaciers and rising sea levels threaten low-lying delta nations like Bangladesh with stronger cyclones, coastal flooding, and agricultural losses. Transitioning toward solar and wind power, protecting forests, adopting international accords like the Paris Agreement, and practicing sustainable daily habits offer real hope to safeguard ecosystems for future generations.'
   },
   {
     id: 'en-bcc-rokeya-dae',
