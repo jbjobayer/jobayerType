@@ -66,6 +66,51 @@ export const BANGLA_PASSAGES: PassageItem[] = [
     category: 'Easy · সহজ',
     text: 'সপ্তাহে দুই দিন নদীর পাড়ে বড় হাট বসে। সকাল থেকেই গ্রামের মানুষ টাটকা সবজি, ফল আর মাছ নিয়ে হাটে আসেন। কেনাবেচার পাশাপাশি অনেক দিনের পরিচিত মানুষের সাথে দেখা হয়। সবাই মিলে হাসিমুখে কুশল বিনিময় করেন। সন্ধ্যা নামার আগেই সবাই যার যার বাড়িতে ফিরে যান।'
   },
+  {
+    id: 'bn-bcc-frog-2022',
+    language: 'bn',
+    difficulty: 'easy',
+    title: 'ব্যাঙের মিষ্টি গলার গল্প (পরীক্ষা ২০২২)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'অনেক দিন আগের কথা। তখন সব ব্যাঙের গলা ছিল খুব মিষ্টি। বনের পাখিদের চেয়েও তারা সুন্দর সুরে গান গাইতে পারত। ব্লাস্টার নামের একটি ব্যাঙের কণ্ঠ ছিল সবার চেয়ে মধুর। প্রতিদিন সকালে বনের নানা প্রাণী তার গান শুনতে আসত এবং আনন্দে হাততালি দিত। পশুরা তাকে অনুরোধ করত তাদেরও গান শেখাতে, কিন্তু ব্লাস্টার কখনো নিজের কণ্ঠ ভাগ করতে রাজি হতো না। এক সকালে খরগোশ, টিকটিকি, শিয়াল আর ইঁদুর মিলে পরামর্শ করল। তারা ভাবল, ব্লাস্টারের কণ্ঠস্বর একটি কাচের পাত্রে ভরে সবার মাঝে ভাগ করে নেবে। গভীর রাতে তারা চুপিসারে ঘরের ভেতর থেকে সেই সুরের পাত্রটি নিয়ে বেরিয়ে এলো। বাইরে এসে ভাগাভাগির সময় হঠাৎ কাচের পাত্রটি হাত ফসকে মাটিতে পড়ে ভেঙে গেল। মুহূর্তেই সব সুর বাতাসে মিশে হারিয়ে গেল, আর সেই দিন থেকে ব্যাঙেরা কেবল ঘ্যাঁ ঘ্যাঁ শব্দ করে ডাকে।'
+  },
+  {
+    id: 'bn-bcc-garden-2022',
+    language: 'bn',
+    difficulty: 'easy',
+    title: 'সবজি ও ফলের বাগান দেখা (বিসিসি ২০২২)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'ঐশী আর ওমর ছুটিতে খালুর বাড়িতে বেড়াতে এসেছে। খালু তাদের নিজের হাতে গড়া সবজি ও ফলের বাগান ঘুরিয়ে দেখাবেন। খালাতো বোন সীমা আপাও তাদের সঙ্গে রয়েছে। বাড়ির পাশের সবজি বাগানে মাচায় ঝুলছে কচি লাউ আর শিম। সবুজ পাতার ফাঁকে সাদা ও বেগুনি ফুল বাতাসে দুলছে। পাশের বেগুন খেতে টুনটুনি ও শালিক পাখি উড়ে বেড়াচ্ছে, আর হলুদ প্রজাপতি ও লাল ফড়িং ফুলে ফুলে ঘুরছে। আমগাছের ডালে বড় একটি মৌচাক দেখে ওরা খুব অবাক হলো। খালু বুঝিয়ে বললেন, পাখি ও মৌমাছিরা পরাগায়নে সাহায্য করে এবং গাছের নানা উপকার করে। গাছে নতুন মুকুল ধরেছে, কিছুদিন পরই তা ছোট আমের গুটিতে পরিণত হবে। গাছ আমাদের শুধু ফল, কাঠ ও ছায়াই দেয় না, বরং বেঁচে থাকার জন্য অক্সিজেনও সরবরাহ করে। বাড়ির উঠানে রিতা নামের মেয়েটি শখ করে কবুতর পোষে এবং নিয়মিত তাদের খাবার ও পানি দেয়।'
+  },
+  {
+    id: 'bn-bcc-kusumi-2025',
+    language: 'bn',
+    difficulty: 'easy',
+    title: 'পরীস্থানের স্বপ্নের গল্প (বিসিসি ২০২৫)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'কুসমি দাদাকে আবদার করে বললে, বানানো কথা বাদ দিয়ে একটা সত্যিকার গল্প শোনাও। দাদা হেসে উত্তর দিলেন, দুনিয়ায় এক হলো সাধারণ সত্য, আর অন্যটি হলো কল্পনার চেয়েও গভীর সত্য। পূর্ণিমার রাতে জানালার পাশ দিয়ে আসা জোছনার আলো যখন ঘুমন্ত কুসমির মুখের ওপর পড়ল, তখন মনে হলো দূর পরীস্থানের দূত বুঝি খোঁজ নিতে এসেছে। সেই সাদা চাদর জড়ানো দূত অবাক হয়ে দেখল, পৃথিবীর স্নেহ ও ভালোবাসার বাঁধনে কুসমি এখানেই মিশে আছে। তারপর সে নিঃশব্দে গাছের ছায়ায় মিলিয়ে গেল। কুসমি খুশিতে হাততালি দিয়ে জিজ্ঞাসা করল, সে তবে পরীস্থান থেকে এলো কেমন করে? দাদা বললেন, একদিন সাদা মেঘ দিয়ে তৈরি এক খেয়া নৌকায় ভেসে সে পৃথিবীর ঘাটে এসে পৌঁছেছিল, আর মা তাকে পরম আদরে কোলে তুলে নিয়েছিলেন। গল্প শুনে কুসমির চোখে আনন্দের ঝিলিক খেলে গেল।'
+  },
+  {
+    id: 'bn-bcc-princess-parul',
+    language: 'bn',
+    difficulty: 'easy',
+    title: 'রাজা ও তিন কন্যার গল্প (সাঁটমুদ্রাক্ষরিক)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'অনেক দিন আগে এক দেশে এক রাজা ও রানি বাস করতেন। তাঁদের ছিল তিন কন্যা - শিমুল, বকুল ও পারুল। রাজ্যে ছিল শান্তি ও সমৃদ্ধি। একদিন গল্পের আসরে রাজা তিন মেয়েকে জিজ্ঞাসা করলেন, কে তাঁকে কেমন ভালোবাসে। বড় মেয়ে শিমুল বলল, সে বাবাকে চিনির মতো ভালোবাসে। মেজো মেয়ে বকুল জানাল, সে বাবাকে মিষ্টির মতো ভালোবাসে। কথা শুনে রাজা খুশি হয়ে হাসলেন। কিন্তু ছোট মেয়ে পারুল বলল, সে বাবাকে নুনের মতো ভালোবাসে। এই কথা শুনে রাজার মন ভীষণ খারাপ হলো এবং তিনি রাগ করে পারুলকে গভীর বনে পাঠিয়ে দেওয়ার আদেশ দিলেন। বনের ভেতর একা বসে থাকা পারুলের দুঃখ দেখে পরীরা এগিয়ে এলো। তারা পারুলের জন্য সুন্দর একটি ঘর তৈরি করে দিল এবং ফুল ও ফলের বাগান গড়ে তুলল। বনের হরিণ, খরগোশ ও ময়ূর তার সঙ্গী হলো, তবু মা-বাবা ও বোনদের জন্য তার মন কাঁদত।'
+  },
+  {
+    id: 'bn-bcc-rural-fair',
+    language: 'bn',
+    difficulty: 'easy',
+    title: 'গ্রামীণ মেলা ও লোকসংস্কৃতি (কৃষি সম্প্রসারণ)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'গ্রামীণ মেলা আমাদের লোকসংস্কৃতি ও ঐতিহ্যের প্রাণ। মেলার মূল অর্থ হলো মানুষের পারস্পরিক মিলন ও ভাবের আদান-প্রদান। প্রাচীনকাল থেকেই বছরের শুরুতে, শেষে বা বিশেষ উৎসব উপলক্ষে দেশের প্রতিটি জেলায় নানা ধরনের মেলা বসে। মেলার জন্য সাধারণত হাটবাজারের মতো নির্দিষ্ট স্থানের প্রয়োজন হয় না; গ্রামের খোলা মাঠ, নদীর তীর কিংবা বড় বটগাছের নিচে আনন্দময় পরিবেশে মেলার আয়োজন করা হয়। মেলা প্রাঙ্গণে অস্থায়ী দোকানপাট বসে এবং মাটির খেলনা, মিষ্টি ও নানা পণ্যের বেচাকেনা চলে। লোকসংগীত, পুঁথিপাঠ, পাঁচালি আর গ্রামীণ খেলার আসর মানুষের ক্লান্ত জীবনে প্রাণের সঞ্চার করে। মেলা শেষ হলে অস্থায়ী ছাউনি ভেঙে ফেলা হয়, কিন্তু সবার মনে সেই আনন্দের স্মৃতি সারা বছর ধরে অমলিন থেকে যায়।'
+  },
 
   // ================= MEDIUM (মাঝারি কঠিন শব্দ — ৮টি) =================
   {
@@ -132,6 +177,87 @@ export const BANGLA_PASSAGES: PassageItem[] = [
     category: 'Medium · মাঝারি',
     text: 'সুষম খাদ্য গ্রহণ, পর্যাপ্ত ঘুম এবং নিয়মিত শারীরিক ব্যায়াম একজন মানুষকে কর্মক্ষম ও প্রাণবন্ত রাখে। দীর্ঘক্ষণ কম্পিউটারের সামনে কাজ করার সময় মাঝে মাঝে বিরতি নেওয়া এবং চোখের বিশ্রাম দেওয়া সুস্বাস্থ্যের জন্য খুবই প্রয়োজনীয়।'
   },
+  {
+    id: 'bn-bcc-rokeya-dae',
+    language: 'bn',
+    difficulty: 'medium',
+    title: 'বেগম রোকেয়ার শিক্ষাজীবন ও সাহিত্যসাধনা',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'বেগম রোকেয়া যে যুগে জন্মগ্রহণ করেছিলেন, তখন বাঙালি মুসলিম সমাজে আধুনিক শিক্ষার প্রচলন ছিল খুবই সীমিত। কঠোর সামাজিক প্রথার কারণে নারীদের শিক্ষাদীক্ষা, চাকরি ও মর্যাদাপূর্ণ অবস্থানের সুযোগ ছিল না বললেই চলে। কিন্তু মেধাবী রোকেয়ার মনে লেখাপড়ার প্রতি প্রবল আগ্রহ ছিল। তাঁর দুই বড় ভাই কলকাতার সেন্ট জেভিয়ার্স কলেজে উচ্চশিক্ষা লাভ করেন। বোনদের পড়াশোনার আগ্রহ দেখে বড় ভাই ইব্রাহিম সাবের বোন করিমুন্নেসা ও রোকেয়াকে ইংরেজি শিক্ষা দেন। করিমুন্নেসার অনুপ্রেরণাতেই রোকেয়া বাংলা সাহিত্যচর্চায় মনোনিবেশ করেন এবং তাঁর মতিচুর গ্রন্থের দ্বিতীয় খণ্ড বড় বোনকে উৎসর্গ করেন। ১৮৯৭ সালে ভাগলপুরের ডেপুটি ম্যাজিস্ট্রেট সৈয়দ সাখাওয়াত হোসেনের সঙ্গে তাঁর বিয়ে হয়। স্বামীর উৎসাহ ও সহযোগিতায় তিনি শিক্ষা ও সাহিত্যসাধনা অব্যাহত রাখেন এবং বাংলা, ইংরেজি ও উর্দু ভাষায় গভীর ব্যুৎপত্তি অর্জন করেন।'
+  },
+  {
+    id: 'bn-bcc-brazil-neymar',
+    language: 'bn',
+    difficulty: 'medium',
+    title: 'বিশ্বকাপ মিশনে ব্রাজিল ও নেইমারের চোট (বিসিসি)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'জয় দিয়ে ব্রাজিলের বিশ্বকাপ অভিযান শুরু হলেও তারকা ফুটবলার নেইমারের গোড়ালির চোট দলকে দুশ্চিন্তায় ফেলেছে। কাতারের লুসাইল স্টেডিয়ামে সার্বিয়ার বিপক্ষে রিচার্লিসনের জোড়া গোলে ২-০ ব্যবধানে জয় পায় পাঁচবারের বিশ্ব চ্যাম্পিয়নরা। গোল না পেলেও ম্যাচের শুরু থেকেই আক্রমণ রচনায় বড় ভূমিকা রাখেন নেইমার। খেলার ১৩ মিনিটে প্রথম কর্নার পায় ব্রাজিল এবং ২১ মিনিটে নেইমারের শট প্রতিহত করেন সার্বিয়ার গোলরক্ষক ভানজা। বিরতির পর ৬২ মিনিটে ভিনিসিয়াসের প্রচেষ্টাও গোলরক্ষক ফিরিয়ে দেন। পুরো ম্যাচে মোট ৯ বার ফাউলের শিকার হয়ে ম্যাচ শেষ হওয়ার ১০ মিনিট আগে ডান পায়ের গোড়ালিতে আঘাত পেয়ে মাঠ ছাড়েন নেইমার। দলীয় চিকিৎসক জানিয়েছেন, তাঁর গোড়ালি মচকে যাওয়ায় ২৪ থেকে ৪৮ ঘণ্টা পর্যবেক্ষণে রাখা প্রয়োজন। তবুও কোচ তিতে আশা প্রকাশ করেছেন যে পরবর্তী ম্যাচগুলোতে সুস্থ হয়ে নেইমার আবার মাঠে নামবেন।'
+  },
+  {
+    id: 'bn-bcc-agri-2025',
+    language: 'bn',
+    difficulty: 'medium',
+    title: 'বাংলাদেশের কৃষি ও আধুনিক চাষাবাদ (বিসিসি ২০২৫)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'বাংলাদেশ একটি কৃষিনির্ভর দেশ এবং মোট জনগোষ্ঠীর প্রায় ৪০ শতাংশ মানুষ প্রত্যক্ষভাবে কৃষির ওপর নির্ভরশীল। খাদ্য নিরাপত্তা, অর্থনৈতিক প্রবৃদ্ধি ও কর্মসংস্থান সৃষ্টিতে কৃষির ভূমিকা অপরিসীম। নদীপ্রধান ভূপ্রকৃতি, উর্বর পলিমাটি ও মৌসুমি বৃষ্টিপাত এ দেশে ধান, গম, পাট, ভুট্টা, আলু, সরিষা, ডাল এবং নানা ধরনের শাকসবজি ও ফলমূল চাষের উপযোগী পরিবেশ তৈরি করেছে। বোরো, আমন ও আউশ - এই তিন মৌসুমের ধান চাষ আমাদের খাদ্যচাহিদার মূল ভিত্তি। দক্ষিণাঞ্চলে চিংড়ি ও লবণ চাষ, উত্তরাঞ্চলে ভুট্টা উৎপাদন এবং মধ্যাঞ্চলে ফল ও সবজির আবাদ বিশেষভাবে পরিচিত। বর্তমানে ট্রাক্টর, পাওয়ার টিলার, হারভেস্টার ও সিডার মেশিনের পাশাপাশি উন্নত বীজ ও সেচব্যবস্থা উৎপাদন বাড়িয়েছে। তবে জলবায়ু পরিবর্তনের ফলে খরা, বন্যা ও ঘূর্ণিঝড় মোকাবিলা করে কৃষিকে এগিয়ে নিতে প্রশিক্ষণ ও সহজ শর্তে কৃষিঋণ নিশ্চিত করা জরুরি।'
+  },
+  {
+    id: 'bn-bcc-nazrul-2026',
+    language: 'bn',
+    difficulty: 'medium',
+    title: 'জাতীয় কবি কাজী নজরুল ইসলাম (গণপূর্ত ২০২৬)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'জাতীয় কবি কাজী নজরুল ইসলাম বাংলা সাহিত্য ও সংস্কৃতির ইতিহাসে এক অনন্য ও বহুমাত্রিক প্রতিভা। তিনি ১৮৯৯ সালের ২৫ মে পশ্চিমবঙ্গের বর্ধমান জেলার চুরুলিয়া গ্রামে জন্মগ্রহণ করেন। শৈশব থেকেই দারিদ্র্য ও জীবনসংগ্রামের সঙ্গে পরিচিত নজরুল কখনো লেটোর দলে গান লিখেছেন, কখনো মসজিদে কাজ করেছেন, আবার কখনো ব্রিটিশ সেনাবাহিনীতে যোগ দিয়েছেন। ঔপনিবেশিক শাসন ও শোষণের বিরুদ্ধে তাঁর দৃপ্ত প্রতিবাদ তাঁকে বিদ্রোহী কবি হিসেবে অমরত্ব দান করেছে। তাঁর সাহিত্যে বিদ্রোহ, মানবতা, প্রেম, সাম্য ও ধর্মীয় সহনশীলতার অপূর্ব সমন্বয় দেখা যায়। তিনি বিশ্বাস করতেন, মানুষই সত্য ও মানবতাই আসল ধর্ম। বাংলাদেশের স্বাধীনতা সংগ্রাম ও জাতিসত্তা গঠনে তাঁর রচনা জাতিকে মাথা উঁচু করে দাঁড়াতে শিখিয়েছে। স্বাধীনতার পর তাঁকে জাতীয় কবির মর্যাদা দিয়ে সপরিবারে বাংলাদেশে আনা হয় এবং ১৯৭৬ সালে মৃত্যুর পরও তাঁর চেতনা আজও সমানভাবে প্রাসঙ্গিক।'
+  },
+  {
+    id: 'bn-bcc-hilsa-2026',
+    language: 'bn',
+    difficulty: 'medium',
+    title: 'জাতীয় মাছ ইলিশ ও সংরক্ষণ (চট্টগ্রাম ২০২৬)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'ইলিশ বাংলাদেশের জাতীয় মাছ এবং আমাদের সংস্কৃতি, ঐতিহ্য ও অর্থনীতির অবিচ্ছেদ্য অংশ। অনন্য স্বাদ, গন্ধ ও পুষ্টিগুণের কারণে ইলিশকে মাছের রাজা বলা হয়। সরিষা ইলিশ, ভাপা ইলিশ, ইলিশ ভাজা ও খিচুড়ির সঙ্গে ইলিশ বাঙালির অতি প্রিয় খাবার। সামুদ্রিক মাছ হলেও ডিম পাড়ার মৌসুমে ইলিশ পদ্মা, মেঘনা, যমুনা, তেঁতুলিয়া ও আড়িয়াল খাঁ নদীতে আসে। পদ্মার রূপালি ইলিশের সুনাম দেশ-বিদেশে বিস্তৃত। তবে অতিরিক্ত মাছ ধরা, জাটকা নিধন, নদী দূষণ এবং নাব্যতা সংকটের কারণে ইলিশের প্রাকৃতিক প্রজনন হুমকির মুখে পড়ছে। এ কারণে সরকার প্রতি বছর নির্দিষ্ট সময়ে ইলিশ আহরণে নিষেধাজ্ঞা জারি করে এবং জেলেদের খাদ্য সহায়তা প্রদান করে। ভবিষ্যৎ প্রজন্মের জন্য এই জাতীয় সম্পদ রক্ষা করতে হলে জাটকা সংরক্ষণ ও নদী দূষণ রোধে জেলে, ব্যবসায়ী ও সাধারণ নাগরিকসহ সবার সচেতনতা প্রয়োজন।'
+  },
+  {
+    id: 'bn-bcc-education-2026',
+    language: 'bn',
+    difficulty: 'medium',
+    title: 'শিক্ষা ও মানবসম্পদ উন্নয়ন (দুর্যোগ ব্যবস্থাপনা ২০২৬)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'শিক্ষা একটি জাতির সার্বিক উন্নয়নের অন্যতম প্রধান ভিত্তি। একটি দেশের অর্থনৈতিক প্রবৃদ্ধি, সামাজিক স্থিতিশীলতা এবং দক্ষ মানবসম্পদ গঠনের সঙ্গে মানসম্মত শিক্ষার নিবিড় সম্পর্ক রয়েছে। বর্তমান প্রতিযোগিতামূলক বিশ্বে কেবল পাঠ্যপুস্তকের জ্ঞানই যথেষ্ট নয়, বরং প্রযুক্তিগত দক্ষতা, তথ্য বিশ্লেষণ, যোগাযোগের ক্ষমতা ও নেতৃত্বের গুণাবলি অর্জন করাও সমান গুরুত্বপূর্ণ। এ লক্ষ্য বাস্তবায়নে বাংলাদেশ সরকার প্রাথমিক শিক্ষা সম্প্রসারণ, বিদ্যালয়ের অবকাঠামো উন্নয়ন, উপবৃত্তি প্রদান এবং মাল্টিমিডিয়া ক্লাসরুম ও ডিজিটাল লাইব্রেরি স্থাপনের উদ্যোগ নিয়েছে। সরকারি ও বেসরকারি কর্মক্ষেত্রে কেবল সনদ নয়, কম্পিউটার পরিচালনা, দ্রুত টাইপিং ও কর্মনিষ্ঠার মূল্যায়ন বাড়ছে। সুশিক্ষিত ও সচেতন নাগরিক সমাজই দেশের অগ্রগতি ও ন্যায়বিচার প্রতিষ্ঠায় কার্যকর ভূমিকা পালন করতে সক্ষম।'
+  },
+  {
+    id: 'bn-bcc-chess-history',
+    language: 'bn',
+    difficulty: 'medium',
+    title: 'দাবা খেলার প্রাচীন ইতিহাস (কৃষি সম্প্রসারণ)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'বুদ্ধির মারপ্যাঁচ আর কৌশলগত পরিকল্পনার খেলা হিসেবে দাবার জনপ্রিয়তা বিশ্বজুড়ে। দাবার বোর্ডে রাজা, মন্ত্রী, হাতি, ঘোড়া ও সৈন্যের সমন্বয়ে গড়ে ওঠে এক নিখুঁত বুদ্ধিবৃত্তিক লড়াই। প্রাচীন এই খেলার ইতিহাস অত্যন্ত সমৃদ্ধ ও বৈচিত্র্যময়। ঐতিহাসিকদের মতে, প্রায় দেড় হাজার বছর আগে ষষ্ঠ শতাব্দীর পূর্বে ভারতের গুপ্ত সাম্রাজ্যের সময়কালে চতুরঙ্গ নামে দাবার আদিরূপের সূচনা হয়েছিল। প্রাচীনকালে চতুরঙ্গ খেলায় হাতি, ঘোড়া, রথ ও পদাতিক সৈন্য - এই চারটি প্রধান অংশ ছিল বলে এমন নামকরণ করা হয়। লোককথা অনুসারে, রাবণকে যুদ্ধ থেকে বিরত রাখতে তাঁর স্ত্রী মন্দোদরী এই খেলার উদ্ভাবন করেছিলেন। আবার প্রাচীন মিসরেও খ্রিস্টপূর্ব সময়ে শতরঞ্জ নামের অনুরূপ খেলার নিদর্শন পাওয়া গেছে। কালক্রমে চতুরঙ্গ খেলাটি বিভিন্ন দেশ ও সংস্কৃতি পাড়ি দিয়ে আধুনিক দাবা হিসেবে বিশ্বব্যাপী পরিচিতি লাভ করেছে।'
+  },
+  {
+    id: 'bn-bcc-argentina-2026',
+    language: 'bn',
+    difficulty: 'medium',
+    title: 'আর্জেন্টিনা ও ফকল্যান্ড দ্বীপপুঞ্জ (ভূমি মন্ত্রণালয়)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'বিশ্বকাপ সেমিফাইনালে ইংল্যান্ডের বিরুদ্ধে ২-১ গোলের রোমাঞ্চকর জয়ে ফাইনাল নিশ্চিত করেছে আর্জেন্টিনা। ম্যাচের শেষ মুহূর্তের দুটি নিখুঁত গোলে সমর্থকেরা আনন্দে মেতে ওঠেন। তবে খেলার পর কয়েকজন খেলোয়াড় দক্ষিণ আটলান্টিকের ফকল্যান্ড দ্বীপপুঞ্জ নিয়ে একটি ব্যানার প্রদর্শন করলে ফুটবল মাঠে পুরোনো রাজনৈতিক বিতর্ক নতুন করে আলোচনায় আসে। ১৯৮২ সালের ফকল্যান্ড যুদ্ধের পর থেকে আর্জেন্টিনা ও যুক্তরাজ্যের মধ্যে এই দ্বীপপুঞ্জের সার্বভৌমত্ব নিয়ে দীর্ঘদিন ধরে বিরোধ চলে আসছে, যা আর্জেন্টিনায় মালভিনাস নামে পরিচিত। ম্যাচের আগে উভয় দলের কোচ ও প্রবীণ সংগঠনের পক্ষ থেকে খেলাটিকে রাজনৈতিক উত্তেজনার বাইরে রাখার আহ্বান জানানো হয়েছিল। তবুও মাঠের বাইরে পাল্টাপাল্টি বক্তব্যের মধ্য দিয়ে ঐতিহাসিক প্রতিদ্বন্দ্বিতার উত্তাপ ছড়িয়ে পড়ে এবং সমর্থকেরা চূড়ান্ত শিরোপা জয়ের প্রত্যাশায় উল্লাস অব্যাহত রাখেন।'
+  },
+  {
+    id: 'bn-bcc-honesty-punctuality',
+    language: 'bn',
+    difficulty: 'medium',
+    title: 'সততা ও সময়ানুবর্তিতা (চট্টগ্রাম বোর্ড)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'সততা ও সময়ানুবর্তিতা মানুষের চরিত্রের দুটি মহৎ গুণ এবং ব্যক্তিজীবন ও কর্মজীবনের সাফল্যের মূল চাবিকাঠি। সত্য কথা বলা, ন্যায়পথে চলা এবং অসৎ উপায় বর্জন করাই প্রকৃত সততা। ছাত্রজীবনে পরীক্ষায় অসদুপায় অবলম্বন না করা এবং নিয়মিত অধ্যবসায় মানুষের মধ্যে নৈতিক ভিত্তি গড়ে তোলে। কর্মজীবনে একজন সৎ কর্মী দুর্নীতি থেকে দূরে থেকে প্রতিষ্ঠানের সুনাম ও সহকর্মীদের আস্থা অর্জন করেন। অন্যদিকে নির্দিষ্ট সময়ের মধ্যে দায়িত্ব সম্পন্ন করার অভ্যাসই হলো সময়ানুবর্তিতা। সময় একবার চলে গেলে তা আর ফিরে আসে না; তাই সময়ের মূল্য বোঝা অত্যন্ত জরুরি। অফিস বা শিক্ষাপ্রতিষ্ঠানে সময়মতো উপস্থিত থাকা এবং নির্ধারিত সময়ে কাজ শেষ করা পেশাগত দক্ষতার পরিচয় বহন করে। এই দুই গুণের সমন্বয় একটি শৃঙ্খলাবদ্ধ, নিরাপদ ও প্রগতিশীল সমাজ বিনির্মাণে সহায়তা করে।'
+  },
 
   // ================= HARD (যুক্তবর্ণ, কঠিন শব্দ, দাড়ি, কমা, হাইফেন ও সংখ্যা — ৮টি) =================
   {
@@ -197,6 +323,69 @@ export const BANGLA_PASSAGES: PassageItem[] = [
     title: 'সড়ক-যোগাযোগ ও অবকাঠামো উন্নয়ন প্রকল্প',
     category: 'Hard · যুক্তবর্ণ ও যতিচিহ্ন',
     text: 'রাজধানী ও বন্দরনগরীর মধ্যে পণ্য-পরিবহন সহজতর করতে ৪-৬ লেনবিশিষ্ট মহাসড়ক, উড়ালসড়ক ও রেল-সংযোগ প্রকল্প দ্রুতগতিতে বাস্তবায়িত হচ্ছে। প্রতিদিন সকাল ০৭:৩০-রাত ১১:৪৫ পর্যন্ত গড়ে ৩৫,০০০-৪২,০০০টি যানবাহন এই সুপ্রশস্ত করিডোর ব্যবহার করছে। স্বয়ংক্রিয় টোল-আদায় ও ডিজিটাল ট্রাফিক নিয়ন্ত্রণের ফলে যাতায়াতের গড় সময় ৩৫-৪০% সাশ্রয় হওয়ায় ব্যবসা-বাণিজ্যে নতুন গতি সঞ্চার হয়েছে।'
+  },
+  {
+    id: 'bn-bcc-bank-2024',
+    language: 'bn',
+    difficulty: 'hard',
+    title: 'ব্যাংকিং খাতে আমানত ও কোটিপতি হিসাব (পুলিশ হাসপাতাল ২০২৪)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'অর্থপাচার নিয়ন্ত্রণ ও ব্যাংকে উচ্চ সুদের হারের প্রভাবে বিত্তশালীরা ব্যাংকে আমানত বাড়ানোয় কোটিপতি হিসাবের সংখ্যা ক্রমেই বাড়ছে। অর্থনীতিবিদদের মতে, ব্যাংকিং খাতে আমানতের এই ইতিবাচক ধারা অব্যাহত থাকলে সামগ্রিক অর্থনীতিতে স্থিতিশীলতা ফিরবে। কেন্দ্রীয় ব্যাংকের তথ্য অনুযায়ী, ২০২৪ সালের ডিসেম্বর শেষে ব্যাংক খাতে মোট হিসাব সংখ্যা দাঁড়িয়েছে ১৬ কোটি ৩২ লাখ ৪৭ হাজার ৫৩২টি, যেখানে তিন মাস আগের হিসাব ছিল ১৬ কোটি ২০ লাখ ২৮ হাজার ২৫৫টি। তবে কোটি টাকার হিসাবে কেবল ব্যক্তি নয়, বিভিন্ন প্রতিষ্ঠান ও সরকারি সংস্থাও অন্তর্ভুক্ত রয়েছে। পরিসংখ্যান ব্যুরোর (বিবিএস) তথ্যমতে, ১৯৭২ সালে দেশে কোটিপতি হিসাব ছিল মাত্র ৫টি; ১৯৭৫ সালে ৪৭টি, ১৯৮০ সালে ৯৮টি এবং ১৯৯০ সালে তা ৯৪৩টিতে পৌঁছায়। পরবর্তী সময়ে ১৯৯৬ সালে ২,৫৯৪টি, ২০০১ সালে ৫,১৬২টি, ২০০৮ সালে ১৯,১৬৩টি এবং ২০২০ সালে ৯৩,৮৯০টিতে দাঁড়ায়। ২০২১ সালে প্রথমবার লাখের ঘর অতিক্রম করে ১,০১,৯৭৬টি হয় এবং ২০২৪ সালের ডিসেম্বরে এই সংখ্যা ১ লাখ ২২ হাজার ৮১টিতে পৌঁছেছে।'
+  },
+  {
+    id: 'bn-bcc-ghi-2024',
+    language: 'bn',
+    difficulty: 'hard',
+    title: 'বৈশ্বিক ক্ষুধা সূচক ও বাংলাদেশের অবস্থান (বিসিসি ২০২৪)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'কয়েক বছরের ধারাবাহিক অগ্রগতির পর গ্লোবাল হাঙ্গার ইনডেক্স (জিএইচআই) বা বৈশ্বিক ক্ষুধা সূচক ২০২৪-এ বাংলাদেশের তিন ধাপ অবনমন উদ্বেগের জন্ম দিয়েছে। প্রকাশিত প্রতিবেদনে দেখা যায়, ১২৭টি দেশের মধ্যে বাংলাদেশের অবস্থান ৮৪তম এবং অর্জিত স্কোর ১৯.৪। এর আগের বছর ১২৭টি দেশের মধ্যে ১৯ স্কোর নিয়ে বাংলাদেশের অবস্থান ছিল ৮১তম। সূচক অনুযায়ী বাংলাদেশ বর্তমানে মাঝারি মাত্রার ক্ষুধা মোকাবিলা করছে। কোনো দেশের অপুষ্টির মাত্রা, পাঁচ বছরের কম বয়সী শিশুদের উচ্চতা অনুযায়ী কম ওজন, বয়স অনুযায়ী কম উচ্চতা এবং শিশুমৃত্যুর হার - এই চার মানদণ্ডের ভিত্তিতে শূন্য থেকে ১০০ স্কেলে ক্ষুধার মাত্রা নির্ধারণ করা হয়। স্কোর শূন্য হলে সেখানে ক্ষুধা নেই এবং ১০ থেকে ১৯.৯-এর মধ্যে থাকলে তা মাঝারি মাত্রা হিসেবে গণ্য হয়। প্রতিবেশী নেপাল (৬৮তম, স্কোর ১৪.৭) ও শ্রীলঙ্কা (৫৬তম, স্কোর ১১.৩) এগিয়ে থাকলেও ভারত ও পাকিস্তানের তুলনায় বাংলাদেশ ভালো অবস্থানে রয়েছে।'
+  },
+  {
+    id: 'bn-bcc-bailey-2018',
+    language: 'bn',
+    difficulty: 'hard',
+    title: 'জরাজীর্ণ বেইলি সেতু ও সড়ক যোগাযোগ (বিসিসি ২০১৮)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'ধারণক্ষমতা সর্বোচ্চ ২০ টন হলেও জরাজীর্ণ বেইলি সেতুর ওপর দিয়ে ২৭-৩৫ টন ওজনের ভারী ট্রাক চলাচলের কারণে প্রায়ই দুর্ঘটনা ঘটছে। পিরোজপুরের মঠবাড়িয়া উপজেলার তুষখালী এলাকায় খননযন্ত্র বোঝাই ট্রাক পারাপারের সময় ১৯৯৫ সালে নির্মিত একটি সেতু ভেঙে পড়ায় ঢাকা, চট্টগ্রাম, বরিশাল ও খুলনাসহ ১২টি স্থানের সঙ্গে সরাসরি সড়ক যোগাযোগ বিচ্ছিন্ন হয়ে যায়। এর আগে ভান্ডারিয়ার মাদারসী, টাঙ্গাইলের দেলদুয়ার এবং ২০১৫ সালে কাউখালী-চট্টগ্রাম সড়কের বেতছড়ি এলাকার বেইলি সেতুর পাটাতন ভেঙে জনদুর্ভোগ সৃষ্টি হয়েছিল। ১৯৮৮ ও ১৯৯৮ সালের বন্যার পর সাময়িক যোগাযোগ রক্ষায় বহু স্থানে ইস্পাতের তৈরি হালকা বেইলি সেতু স্থাপন করা হয়েছিল। সড়ক ও জনপথ অধিদপ্তরের তথ্যমতে, দেশের ৪,৪০৪টি সেতুর মধ্যে ৮৫৬টি এখনো বেইলি সেতু এবং বহু সেতু ঝুঁকিপূর্ণ হয়ে পড়েছে। ভারী যানবাহন চলাচল ও টেকসই অবকাঠামোর স্বার্থে দ্রুত কংক্রিটের সেতু নির্মাণ করা অত্যন্ত জরুরি।'
+  },
+  {
+    id: 'bn-bcc-ldc-wto',
+    language: 'bn',
+    difficulty: 'hard',
+    title: 'এলডিসি উত্তরণ ও ট্রেড রেমেডি (কর কমিশনার যশোর)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'স্বল্পোন্নত দেশ (এলডিসি) হিসেবে বাংলাদেশ এত দিন স্থানীয় শিল্পকে সুরক্ষা দিতে আমদানি পণ্যে নিয়ন্ত্রণমূলক শুল্ক (আরডি), সম্পূরক শুল্ক (এসডি), ন্যূনতম শুল্কমূল্য এবং অগ্রিম আয়কর (এআইটি)-সহ বিভিন্ন প্যারা ট্যারিফ আরোপ করে এসেছে। কিন্তু এলডিসি থেকে উত্তরণের পর আন্তর্জাতিক বাণিজ্য বিধিমালার আওতায় এই সুরক্ষা সুবিধা আর অব্যাহত রাখা যাবে না। বাংলাদেশ ট্রেড অ্যান্ড ট্যারিফ কমিশনের (বিটিটিসি) জন্য বিএফটিআই পরিচালিত গবেষণা প্রতিবেদনে উন্মুক্ত বাজারে প্রতিযোগিতা সক্ষমতা ধরে রাখতে কার্যকর ট্রেড রেমেডি কাঠামো গঠনের সুপারিশ করা হয়েছে। পাট, হাইড্রোজেন পার-অক্সাইড ও গ্লাসওয়্যার খাতে রপ্তানি মামলার অভিজ্ঞতায় দেখা গেছে, আইনগত কাঠামো, তথ্য-উপাত্ত এবং অ্যান্টি-ডাম্পিং তদন্ত মোকাবিলায় আমাদের কারিগরি সক্ষমতার ঘাটতি রয়েছে। তাই বিশ্ব বাণিজ্য সংস্থা (ডব্লিউটিও) স্বীকৃত প্রামাণিক প্রতিকারব্যবস্থা গড়ে তুলে দেশীয় শিল্প ও রপ্তানি খাতকে সুরক্ষিত করা প্রয়োজন।'
+  },
+  {
+    id: 'bn-bcc-metro-rail',
+    language: 'bn',
+    difficulty: 'hard',
+    title: 'ঢাকা মেট্রো রেল প্রকল্প (কৃষি সম্প্রসারণ)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: '\'ঢাকা মেট্রো রেল\' হলো রাজধানীর গণপরিবহন ব্যবস্থার আধুনিকায়নে জাইকা-অর্থায়িত একটি যুগান্তকারী সরকারি প্রকল্প, যা রাষ্ট্রীয় মালিকানাধীন ঢাকা মাস ট্রানজিট কোম্পানি লিমিটেড (ডিএমটিসিএল) পরিচালনা করছে। এক সমীক্ষায় দেখা যায়, ২০০৪ সালে ঢাকার সড়কে যানবাহনের গড় গতি ২১.২ কিমি/ঘণ্টা থাকলেও ২০১৫ সালে তা ৬.৮ কিমি/ঘণ্টায় নেমে আসে; ফলে বাসে উত্তরা থেকে মতিঝিল যেতে ৩-৪ ঘণ্টা সময় লাগত, যা মেট্রো রেলে মাত্র ৪০ মিনিটে সম্ভব। ২০১২ সালের ডিসেম্বরে একনেকে অনুমোদিত এই প্রকল্পে এমআরটি লাইন ১, ২, ৪, ৫ ও ৬-সহ মোট পাঁচটি রুট প্রস্তাব করা হয়। ২.৮২ বিলিয়ন ডলার ব্যয়ের প্রকল্পটিতে জাইকা ০.০১% সুদে প্রায় ৭৫% বা ২.১৩ বিলিয়ন ডলার ঋণ দিচ্ছে এবং বাকি ২৫% অর্থায়ন করছে বাংলাদেশ সরকার। ২০১৬ সালের জুনে নির্মাণকাজ শুরুর পর এমআরটি লাইন-৬ কমলাপুর পর্যন্ত বর্ধিত হয়ে মোট দৈর্ঘ্য ২১.২৬ কিলোমিটারে দাঁড়িয়েছে। এই পথে ১৭টি স্টেশন ও ২৪টি ট্রেন সেট দিয়ে সকাল ৬টা থেকে রাত ১০টা পর্যন্ত প্রতি ঘণ্টায় প্রায় ৬০,০০০ এবং দৈনিক ৯,৬০,০০০ যাত্রী পরিবহনের সক্ষমতা তৈরি হয়েছে।'
+  },
+  {
+    id: 'bn-bcc-vegetables-5min',
+    language: 'bn',
+    difficulty: 'hard',
+    title: 'বারোমাসি সবজি উৎপাদন ও বাজার (হিসাব সহকারী)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'একসময় দেশের বাজারে শুধু শীত মৌসুমেই শিম, টমেটো, লাউ ও মিষ্টি কুমড়ার মতো সবজি পাওয়া যেত। কিন্তু উন্নত জাতের বীজ ও আধুনিক কৃষি প্রযুক্তির ব্যবহারে এখন সারা বছরই লাউ, শশা, বেগুন, লালশাক, পালংশাক ও পুঁইশাক উৎপাদিত হচ্ছে। গত এক দশকে সবজি উৎপাদন প্রায় ১ কোটি টন বৃদ্ধি পাওয়ায় মানুষের পুষ্টিচাহিদা ও খাদ্য নিরাপত্তার ভিত্তি আরও মজবুত হয়েছে। কৃষি সম্প্রসারণ অধিদপ্তরের পরিসংখ্যান অনুসারে, ২০১৩-১৪ অর্থবছরে দেশে মোট সবজি উৎপাদন ছিল ১ কোটি ৩৭ লাখ টন, যা ২০২০-২১ অর্থবছরে বেড়ে ১ কোটি ৯৭ লাখ টনে দাঁড়িয়েছে এবং পরবর্তী ৫ বছরে উৎপাদন আরও ৫৩ লাখ টন বৃদ্ধি পেয়েছে।'
+  },
+  {
+    id: 'bn-bcc-acc-dev-2020',
+    language: 'bn',
+    difficulty: 'hard',
+    title: 'বাংলাদেশের উন্নয়ন ও অগ্রগতি (দুদক ২০২০)',
+    category: 'বিসিসি ও সরকারি পরীক্ষা',
+    isExamSet: true,
+    text: 'স্বল্পোন্নত দেশ থেকে উন্নয়নশীল দেশের তালিকায় উত্তরণ ঘটিয়ে বাংলাদেশ এখন ২০৪১ সালের মধ্যে উন্নত-সমৃদ্ধ রাষ্ট্রে পরিণত হওয়ার লক্ষ্যে এগিয়ে যাচ্ছে। মানুষের খাদ্যচাহিদা পূরণ, শিক্ষার প্রসার, শিশু ও মাতৃমৃত্যুর হার হ্রাস, গড় আয়ু ও মাথাপিছু আয় বৃদ্ধি এবং অর্থনৈতিক কর্মকাণ্ডে নারীর অংশগ্রহণ উল্লেখযোগ্যভাবে বেড়েছে। প্রাথমিক বিদ্যালয়ে শতভাগ উপস্থিতি ও শিশুদের টিকাদান কর্মসূচি আর্থ-সামাজিক উন্নয়নে নতুন দৃষ্টান্ত স্থাপন করেছে। নিজস্ব অর্থায়নে পদ্মা সেতু নির্মাণ, ৫৭তম দেশ হিসেবে মহাকাশে বঙ্গবন্ধু-১ স্যাটেলাইট উৎক্ষেপণ, ঢাকা মেট্রোরেল, রূপপুর পারমাণবিক বিদ্যুৎ কেন্দ্র, পায়রা গভীর সমুদ্র বন্দর এবং ১০০টি বিশেষ অর্থনৈতিক অঞ্চল দেশের মেগা উন্নয়নের প্রতীক। পাশাপাশি রপ্তানিমুখী পোশাক ও ওষুধ শিল্প এবং জঙ্গিবাদ ও মাদক নির্মূলে কঠোর অবস্থান টেকসই প্রবৃদ্ধি ও আইনের শাসনকে সুদৃঢ় করছে।'
   }
 ];
 
@@ -266,6 +455,42 @@ export const ENGLISH_PASSAGES: PassageItem[] = [
     category: 'Easy',
     text: 'The early train glides smoothly past wide green fields and small brick stations. Travelers look out the glass window at rivers, bridges, and distant hills. A long ride gives plenty of time to read, write notes, or simply watch the world pass by.'
   },
+  {
+    id: 'en-bcc-frog-2022',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Bluster the Frog & His Voice (Exam 2022)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Long ago, frogs did not croak harshly; instead, they sang sweeter melodies than the forest birds. One frog named Bluster had the finest voice of all creatures, drawing crowds of animals whenever he began to sing. Although his neighbors begged him to teach them, Bluster always refused to share his gift. One morning, Moxie the rabbit and Pluck the lizard spoke with the fox and the rat about taking a tiny piece of Bluster\'s great voice for each animal. While birds overheard them from the trees, the companions crept into Bluster\'s house at midnight and quietly sealed his voice inside a glass jar. Outside, the animals crowded around eagerly demanding their share. Suddenly, the glass jar slipped to the ground and shattered into a hundred tiny pieces, scattering his sweet voice forever.'
+  },
+  {
+    id: 'en-bcc-env-2026',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Environmental Protection & Clean Future (Ctg 2026)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Environmental protection means keeping our surroundings clean, safe, and healthy for every living creature. Nature provides us with fresh air, pure water, fertile land, and nourishing food. Today, however, factory smoke, vehicle emissions, plastic waste, and toxic chemicals pollute our air, rivers, and soil. Rapid deforestation also destroys wildlife habitats and alters weather patterns. Fortunately, we can protect nature through simple daily actions such as planting trees, placing waste in bins, choosing cloth or paper bags over plastic, and conserving water and electricity. Walking short distances or using public transport helps cut air pollution. Alongside strict government laws against industrial dumping, schools and media must inspire young citizens to care for nature so future generations inherit a green and peaceful planet.'
+  },
+  {
+    id: 'en-bcc-fairs-dae',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Rural Fairs & Folk Culture (DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Rural fairs are a vibrant reflection of traditional folk culture and community life. In Bengali heritage, a fair means gathering together in shared joy and friendship. Across every district of Bangladesh, fairs are held at the turn of the year or during seasonal festivals. Unlike permanent town markets, rural fairs take place in open village fields, riverbanks, or beneath wide shady trees. Temporary bamboo stalls appear to display handicrafts, sweets, toys, and daily goods, and are dismantled once the celebration ends. Around these lively gatherings, folk songs, rhymes, traditional stories, and local arts continue to flourish, bringing warmth and color to rural life year after year.'
+  },
+  {
+    id: 'en-bcc-female-edu',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Female Education & National Progress (DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Female education in Bangladesh is essential for building a strong, modern, and prosperous nation. A country cannot achieve true progress if half of its citizens remain deprived of learning. Across developed and developing nations alike, educated women contribute with distinction in science, literature, medicine, administration, and public service. When mothers receive proper education, they raise healthier, wiser children and strengthen both family well-being and civic values. Overcoming outdated barriers and expanding scholarships, safe schools, and vocational training for girls are vital steps toward eliminating illiteracy and ensuring balanced national growth.'
+  },
 
   // ================= MEDIUM (Moderate Vocabulary — 8 passages) =================
   {
@@ -332,6 +557,78 @@ export const ENGLISH_PASSAGES: PassageItem[] = [
     category: 'Medium',
     text: 'Moving quickly only helps when you are heading in the right direction. Taking five minutes to review instructions, prioritize key milestones, and anticipate potential bottlenecks prevents hours of avoidable rework later in the project lifecycle.'
   },
+  {
+    id: 'en-bcc-rokeya-dae',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Begum Rokeya: Education & Literature (DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'During Begum Rokeya\'s childhood, formal education was rarely accessible to women in Bengali Muslim society, leaving girls confined behind strict social customs. Despite these barriers, young Rokeya possessed an extraordinary passion for books and knowledge. Her elder brother Ibrahim Saber, educated at St. Xavier\'s College in Kolkata, taught both Karimunnesa and Rokeya English in secret. Inspired deeply by her sister Karimunnesa, Rokeya devoted herself to writing in Bengali and later dedicated the second volume of Motichur to her in gratitude. Following her marriage in 1897 to Syed Sakhawat Hossain, the Deputy Magistrate of Bhagalpur, Rokeya received strong encouragement to continue her studies, becoming fluent in Bengali, English, and Urdu and pioneering women\'s education in the region.'
+  },
+  {
+    id: 'en-bcc-brazil-serbia',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Brazil World Cup Opener vs Serbia (BCC DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Brazil launched their World Cup campaign in Qatar with a confident 2-0 victory over Serbia on Thursday. Throughout a goalless first half, Serbian goalkeeper Vanja Milinkovic-Savic made sharp stops to deny Brazil despite their heavy possession, including a close chance in the 27th minute and another effort from Raphinha after the break. Brazil broke the deadlock just past the hour mark when Richarlison converted a rebound inside the box, and he soon doubled the lead with an acrobatic sideways volley off a Vinicius Junior cross to bring his annual international tally to nine goals. However, celebration was tempered by a right ankle injury to Neymar, who left the pitch in the 80th minute after enduring repeated fouls, prompting team doctors to monitor his fitness over the next 24 to 48 hours.'
+  },
+  {
+    id: 'en-bcc-agri-2025',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Agriculture & Modern Farming in Bangladesh (BCC 2025)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Bangladesh is primarily an agricultural country where nearly 40 percent of the population depends directly on farming for their livelihood. Fertile alluvial soil, riverine plains, and seasonal monsoon rains sustain the cultivation of rice, wheat, jute, maize, potatoes, mustard, pulses, and diverse vegetables. Three seasonal rice varieties - boro, aman, and aush - form the backbone of national food security, while shrimp and salt farming thrive in the south, maize flourishes in the north, and fruit orchards enrich the central districts. Modern machinery such as tractors, power tillers, harvesters, and seeders alongside high-yield seeds and digital weather forecasts have boosted farm efficiency, even as droughts, floods, and cyclones from climate change demand resilient agricultural support.'
+  },
+  {
+    id: 'en-bcc-nazrul-2026',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'National Poet Kazi Nazrul Islam (PWD 2026)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'National poet Kazi Nazrul Islam stands as a revolutionary and multifaceted icon in Bengali literature and culture. Born on May 25, 1899, in Churulia village of Burdwan district, Nazrul experienced hardship early in life, performing with a folk troupe, serving at a mosque, and later enlisting in the army during the First World War. Witnessing colonial oppression awakened his defiant spirit, inspiring fiery poetry that balanced fierce rebellion with deep humanity, love, and equality. His writings urged people to reject discrimination and stand upright against injustice, playing an enduring role in Bangladesh\'s independence movement. Honored as national poet after independence and laid to rest in Dhaka after passing away in 1976, Nazrul\'s timeless message of dignity and harmony remains vital today.'
+  },
+  {
+    id: 'en-bcc-edu-ddm-2026',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Digital Education & Workforce Skills (DDM 2026)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'The Government of Bangladesh has undertaken wide-ranging initiatives to modernize educational opportunities and widen access to quality learning. Investments in classroom infrastructure, student stipends, teacher training, multimedia rooms, and digital libraries have noticeably strengthened student engagement. Today, both public and private employers seek graduates who pair academic degrees with practical skills such as computer literacy, fast accurate typing, data handling, and clear communication. Beyond career readiness, well-rounded education nurtures civic responsibility, respect for the law, innovation, and active participation in community development.'
+  },
+  {
+    id: 'en-bcc-rivers-dae',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Rivers & Landscape of Bangladesh (DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Rivers define the physical geography and daily life of Bangladesh more than any other natural feature. Because alluvial channels frequently shift their courses across flat deltaic plains, regional topography evolves continuously over decades. A famous example occurred in 1787, when severe flooding diverted the Tista River eastward into the Brahmaputra, eventually carving the broad Jamuna channel by the early 1800s while leaving the Old Brahmaputra as a narrower stream. Between June and October each year, monsoon floods bring both fertile silt that enriches farmland and destructive waters that threaten crops and villages across the five major river systems: the Padma, Meghna-Surma, Jamuna, North Bengal rivers, and Chattogram hill streams.'
+  },
+  {
+    id: 'en-bcc-argentina-2026',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Argentina World Cup Semifinal Victory (Land Ministry)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Argentina secured their spot in the FIFA World Cup 2026 final with a tense 2-1 semifinal triumph over England decided by two late goals. While thousands of travelling supporters celebrated around the stadium, post-match attention widened beyond football when defenders displayed a banner asserting Argentina\'s longstanding claim over the South Atlantic islands known domestically as the Malvinas. Although coach Lionel Scaloni and veterans\' groups had appealed ahead of kick-off to treat the match purely as a sporting contest, political tensions dating back to the 1982 Falklands conflict briefly resurfaced around the fixture before players returned to celebrate joyfully on the pitch with their families.'
+  },
+  {
+    id: 'en-bcc-climate-ctg',
+    language: 'en',
+    difficulty: 'medium',
+    title: 'Climate Change & Global Cooperation (Ctg Board)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Climate change ranks among the most urgent environmental challenges facing humanity today, driving rapid shifts in global temperature, rainfall, and wind patterns. Burning fossil fuels, deforestation, industrial emissions, and intensive farming release greenhouse gases such as carbon dioxide, methane, and nitrous oxide that trap solar heat in the atmosphere. Melting glaciers and rising sea levels threaten low-lying delta nations like Bangladesh with stronger cyclones, coastal flooding, and agricultural losses. Transitioning toward solar and wind power, protecting forests, adopting international accords like the Paris Agreement, and practicing sustainable daily habits offer real hope to safeguard ecosystems for future generations.'
+  },
 
   // ================= HARD (Complex Words, Hyphens, Punctuation & Numbers — 8 passages) =================
   {
@@ -397,6 +694,69 @@ export const ENGLISH_PASSAGES: PassageItem[] = [
     title: 'Computational Genomics & Clinical Trials',
     category: 'Hard',
     text: 'Phase-III double-blind clinical investigations enrolled 3,120-3,480 volunteer participants across 19-24 university-affiliated medical centers. Bioinformaticians utilizing high-throughput sequencing pipelines identified 84-96 statistically significant biomarkers with 98.12% reproducibility.'
+  },
+  {
+    id: 'en-bcc-bank-2024',
+    language: 'en',
+    difficulty: 'hard',
+    title: 'Banking Deposits & Millionaire Accounts (Police Hospital 2024)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Curbing money laundering and offering higher bank interest rates have encouraged wealthy depositors to keep funds in local banks, boosting total millionaire accounts. Central Bank records show total banking accounts reached 16,32,47,532 by December 2024, up from 16,20,28,255 three months earlier, covering both individual and institutional crore-taka deposits. According to the Bangladesh Bureau of Statistics (BBS), the country had just 5 millionaire accounts in 1972, rising to 47 in 1975, 98 in 1980, and 943 in 1990. Growth accelerated sharply to 2,594 in 1996, 5,162 in 2001, 8,887 in 2006, and 19,163 in 2008. By 2020 the tally stood at 93,890, crossed one lakh in 2021 at 1,01,976, and reached 1,16,908 in December 2023 before climbing to 1,22,081 by December 2024.'
+  },
+  {
+    id: 'en-bcc-ghi-2024',
+    language: 'en',
+    difficulty: 'hard',
+    title: 'Global Hunger Index 2024 Benchmark (BCC Fisheries)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'In the 2024 Global Hunger Index (GHI), Bangladesh slipped three places to rank 84th out of 127 countries with a score of 19.4, compared with 81st position and a score of 19 the previous year. On the 0-100 GHI scale - where 0 indicates no hunger and scores between 10 and 19.9 represent moderate hunger - countries are evaluated using four indicators: undernourishment, child wasting, child stunting, and under-five mortality rate. Although neighboring Nepal (68th, score 14.7) and Sri Lanka (56th, score 11.3) ranked higher, Bangladesh outperformed India and Pakistan in hunger-reduction capacity.'
+  },
+  {
+    id: 'en-bcc-metro-rail',
+    language: 'en',
+    difficulty: 'hard',
+    title: 'Dhaka Metro Rail Engineering & Finance (BCC DAE)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Operated by the state-owned Dhaka Mass Transit Company Limited (DMTCL) with JICA support, the Dhaka Metro Rail transforms urban commuting across the capital. Research indicated average Dhaka road speeds dropped from 21.2 km/h in 2004 to 6.8 km/h in 2015, stretching bus trips from Uttara to Motijheel to 3-4 hours compared with just 40 minutes by metro. Approved by ECNEC in December 2012 across five proposed routes (MRT lines 1, 2, 4, 5, and 6), the $2.82 billion project draws 75% financing ($2.13 billion at 0.01% interest) from JICA and 25% from the Bangladesh government. Construction began in June 2016 on MRT Line 6, later extended by 1.16 km from 20.1 km to 21.26 km reaching Kamalapur with 17 stations and 24 train sets designed to carry 60,000 passengers per hour (960,000 daily) between 6:00 am and 10:00 pm.'
+  },
+  {
+    id: 'en-bcc-budget-2026',
+    language: 'en',
+    difficulty: 'hard',
+    title: 'FY 2026-27 National Budget & Tax Reform (Tax Jessore)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'While the proposed FY 2026-27 national budget introduces business-friendly tax incentives and investment measures, economists note that ambitious fiscal targets hinge on structural reforms inside the National Board of Revenue (NBR) and the Anti-Corruption Commission (ACC). Speaking at a fiscal policy review in Dhaka, analysts stressed that digital transformation and full automation of tax administration are vital to bring millions of individual and corporate taxpayers into the net. Without modernized revenue collection, falling short of fiscal targets could increase domestic and foreign borrowing, raise debt-servicing costs, strain credit ratings, and crowd out private investment.'
+  },
+  {
+    id: 'en-bcc-asiacup-acc',
+    language: 'en',
+    difficulty: 'hard',
+    title: 'Asia Cup Reserve Day & Weather Outlook (Stenotypist)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'The Asian Cricket Council (ACC) designated a reserve day for Sunday\'s high-profile Super Four fixture between India and Pakistan at the R. Premadasa Stadium in Colombo due to persistent inclement weather. If rain interrupts play, action will resume on Monday from the exact point of suspension; while back-to-back Super Four matches lack reserve days, the September 17 final retains weather coverage. Forecasts indicated a 90% rain probability on Sunday and an 85% chance of precipitation ahead of Saturday\'s clash, shaping a tightly packed schedule across September 12, September 14, and September 15 in Colombo.'
+  },
+  {
+    id: 'en-bcc-market-prices',
+    language: 'en',
+    difficulty: 'hard',
+    title: 'Kitchen Market Prices & Commodity Rates (Accounts Asst.)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Prices of eggs, seasonal vegetables, onions, fish, and poultry remained elevated across major Dhaka retail and wholesale kitchen markets including Kallyanpur, Agargaon Taltola, and Karwan Bazar. Market surveys on Friday recorded farm eggs selling at Tk 150 per dozen - up from Tk 140-145 the previous week and Tk 120-130 a month earlier. Meanwhile, broiler chicken traded at Tk 170-180 per kilogram, Sonali chicken at Tk 300-340 per kilogram, and native chicken at Tk 600-700 per kilogram, placing sustained pressure on urban household budgets.'
+  },
+  {
+    id: 'en-bcc-rmg-acc-2020',
+    language: 'en',
+    difficulty: 'hard',
+    title: 'Bangladesh Apparel Industry & Export Growth (ACC 2020)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Over three decades, Bangladesh\'s ready-made garment (RMG) sector has achieved remarkable expansion powered by policy backing, private entrepreneurship, and skilled workers. With more than 5,000 factories exporting over $22 billion worth of knitwear and woven apparel to 100+ nations, the "Made in Bangladesh" label holds strong global recognition. Market studies by McKinsey projected 7-9% annual export growth as rising labor costs and capacity shifts prompted European and US apparel buyers - 86% in a landmark 2011 purchasing survey - to diversify sourcing away from China toward Bangladesh as their preferred manufacturing hub.'
   }
 ];
 

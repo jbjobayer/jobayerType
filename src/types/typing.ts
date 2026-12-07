@@ -74,6 +74,7 @@ export interface PassageItem {
   title: string;
   category: string;
   text: string;
+  isExamSet?: boolean;
 }
 
 export interface LessonItem {

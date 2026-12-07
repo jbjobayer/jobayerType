@@ -22,6 +22,7 @@ export const GAME_WORDS_TIER_2: string[] = [
   'carbon', 'chrome', 'cobalt', 'copper', 'quartz', 'energy', 'motion', 'anchor',
   'bridge', 'bunker', 'charge', 'deploy', 'escape', 'impact', 'mirror', 'origin',
   'patrol', 'radius', 'sphere', 'switch', 'temple', 'update', 'voyage',
+  'river', 'delta', 'metro', 'rebel', 'flood', 'grain', 'climate', 'budget',
 ];
 
 export const GAME_WORDS_TIER_3: string[] = [
@@ -33,6 +34,7 @@ export const GAME_WORDS_TIER_3: string[] = [
   'eclipse', 'parallax', 'kinetic', 'protocol', 'cybernetic', 'titanium',
   'observatory', 'perimeter', 'precision', 'turbulence', 'wavelength', 'ignition',
   'singularity', 'atmospheric', 'propulsion', 'shielding', 'discovery',
+  'heritage', 'monsoon', 'victory', 'glacier', 'stadium', 'reform', 'harvest',
 ];
 
 export const GAME_WORDS_TIER_4: string[] = [
@@ -42,6 +44,7 @@ export const GAME_WORDS_TIER_4: string[] = [
   'gravitational', 'superluminal', 'photosphere', 'magnetosphere', 'stabilization',
   'cybersecurity', 'authentication', 'architecture', 'configuration', 'instrumentation',
   'extraordinary', 'multiplication', 'determination', 'implementation',
+  'sustainability', 'modernization', 'sovereignty', 'precipitation', 'agriculture',
 ];
 
 // Curated Bangla Unicode word banks tiered by complexity & ship class
@@ -65,6 +68,7 @@ export const GAME_BANGLA_WORDS_TIER_2: string[] = [
   'চেয়ার', 'জানালা', 'দরজা', 'উঠান', 'ফসল', 'কৃষক', 'জেলে', 'নৌকা',
   'বিমান', 'রকেট', 'আকাশ', 'বাতাস', 'তারকা', 'আলো', 'মেঘলা', 'ভোরের',
   'আগুন', 'উদয়', 'গগন', 'তরঙ্গ', 'ধবল', 'নীলিমা', 'পবন', 'রঙের',
+  'ইলিশ', 'পদ্মা', 'মেঘনা', 'দাবা', 'পারুল', 'মুকুল', 'বর্ষণ', 'কবুতর',
 ].map((w) => w.normalize('NFC'));
 
 export const GAME_BANGLA_WORDS_TIER_3: string[] = [
@@ -74,6 +78,7 @@ export const GAME_BANGLA_WORDS_TIER_3: string[] = [
   'নক্ষত্র', 'সূর্যোদয়', 'প্রভাতি', 'রঙিন', 'স্পন্দন', 'গন্তব্য', 'প্রেরণা', 'উদ্দীপনা',
   'অসীম', 'উজ্জ্বল', 'শক্তি', 'কক্ষপথ', 'ধূমকেতু', 'উল্কা', 'জ্যোতিষ্ক', 'সূর্য',
   'বৃষ্টি', 'অগ্নি', 'তীব্র', 'সন্ধ্যা', 'রাত্রি', 'বিদ্যুৎ', 'চুম্বক', 'তরুণ',
+  'মেট্রোরেল', 'সততা', 'ঐতিহ্য', 'অরণ্য', 'শতাব্দী', 'নজরুল', 'রোকেয়া', 'জোছনা',
 ].map((w) => w.normalize('NFC'));
 
 export const GAME_BANGLA_WORDS_TIER_4: string[] = [
@@ -82,6 +87,7 @@ export const GAME_BANGLA_WORDS_TIER_4: string[] = [
   'গতিশীলতা', 'স্বয়ংক্রিয়', 'আত্মবিশ্বাস', 'একাগ্রতা', 'সৃজনশীলতা', 'প্রতিযোগিতা',
   'দূরদর্শিতা', 'বিস্ময়কর', 'অপরিহার্য', 'পর্যবেক্ষণ', 'বিশ্লেষণ', 'গবেষণাগার',
   'মহাশূন্য', 'নক্ষত্রপুঞ্জ', 'ছায়াপথ', 'দিগন্তরেখা', 'অভিযাত্রী', 'আন্তর্জাতিক',
+  'সময়ানুবর্তিতা', 'সার্বভৌমত্ব', 'অবকাঠামো', 'সংরক্ষণ', 'কৃষিনির্ভর', 'অর্থনীতি',
 ].map((w) => w.normalize('NFC'));
 
 function getFirstCodePoint(word: string, language: GameLanguage): string {

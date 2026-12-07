@@ -94,7 +94,11 @@ type FontSizeOption = 'sm' | 'md' | 'lg';
 const ARENA_PREFS_KEY = 'bornogoti_arena_prefs_v4';
 const SEEN_PASSAGES_KEY = 'besttype_seen_passages_v1';
 
-function getPassagesForPool(language: SessionLanguage, difficulty: DifficultyLevel): PassageItem[] {
+function getPassagesForPool(
+  language: SessionLanguage,
+  difficulty: DifficultyLevel,
+  prioritizeExam = false
+): PassageItem[] {
   const allForLang =
     language === 'bn'
       ? BANGLA_PASSAGES
@@ -102,7 +106,11 @@ function getPassagesForPool(language: SessionLanguage, difficulty: DifficultyLev
         ? ARABIC_PASSAGES
         : ENGLISH_PASSAGES;
   const filtered = allForLang.filter((p) => p.difficulty === difficulty);
-  return filtered.length > 0 ? filtered : allForLang;
+  const pool = filtered.length > 0 ? filtered : allForLang;
+  if (!prioritizeExam) return pool;
+  const examItems = pool.filter((p) => p.isExamSet);
+  const generalItems = pool.filter((p) => !p.isExamSet);
+  return [...examItems, ...generalItems];
 }
 
 function loadSeenPassageIds(): string[] {
@@ -124,20 +132,28 @@ function saveSeenPassageIds(ids: string[]) {
   }
 }
 
-function pickUnseenPassageIndex(passages: PassageItem[], excludeIndex?: number): number {
+function pickUnseenPassageIndex(
+  passages: PassageItem[],
+  excludeIndex?: number,
+  preferExamOnly = false
+): number {
   if (passages.length <= 1) return 0;
+  const hasExam = preferExamOnly && passages.some((p) => p.isExamSet);
+  const eligible = passages
+    .map((p, idx) => ({ id: p.id, idx, isExam: Boolean(p.isExamSet) }))
+    .filter((item) => (!hasExam || item.isExam));
+
   const seen = loadSeenPassageIds();
-  let candidates = passages
-    .map((p, idx) => ({ id: p.id, idx }))
-    .filter((item) => item.idx !== excludeIndex && !seen.includes(item.id));
+  let candidates = eligible.filter((item) => item.idx !== excludeIndex && !seen.includes(item.id));
 
   let nextSeen = seen;
   if (candidates.length === 0) {
-    const poolIds = new Set(passages.map((p) => p.id));
+    const poolIds = new Set(eligible.map((p) => p.id));
     nextSeen = seen.filter((id) => !poolIds.has(id));
-    candidates = passages
-      .map((p, idx) => ({ id: p.id, idx }))
-      .filter((item) => item.idx !== excludeIndex);
+    candidates = eligible.filter((item) => item.idx !== excludeIndex);
+    if (candidates.length === 0) {
+      candidates = eligible;
+    }
   }
 
   const picked =
@@ -207,7 +223,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [difficultyMode, setDifficultyMode] = useState<DifficultyLevel>('easy');
   const [duration, setDuration] = useState<DurationOption>(60);
   const [passageOffset, setPassageOffset] = useState<number>(() =>
-    pickUnseenPassageIndex(getPassagesForPool('en', 'easy'))
+    pickUnseenPassageIndex(getPassagesForPool('en', 'easy', isExamView), undefined, isExamView)
   );
   const [runSeed, setRunSeed] = useState<number>(() => Math.floor(Math.random() * 1000) + 1);
 
@@ -311,8 +327,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const effectiveBlindExam = isSignedIn && !activeLesson && (isExamView || blindExamMode);
 
   const availablePassages = useMemo(
-    () => getPassagesForPool(activeSessionLanguage, difficultyMode),
-    [activeSessionLanguage, difficultyMode]
+    () => getPassagesForPool(activeSessionLanguage, difficultyMode, isExamView),
+    [activeSessionLanguage, difficultyMode, isExamView]
   );
 
   const currentPassage: PassageItem = useMemo(() => {
@@ -431,7 +447,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       setFinalEval(null);
       setLastElapsed(duration);
       if (advancePassage && !activeLesson && !isCustomMode) {
-        setPassageOffset((prev) => pickUnseenPassageIndex(availablePassages, prev));
+        setPassageOffset((prev) => pickUnseenPassageIndex(availablePassages, prev, isExamView));
         setRunSeed((s) => s + 1);
       }
       requestAnimationFrame(() => {
@@ -442,7 +458,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         }
       });
     },
-    [duration, activeLesson, isCustomMode, availablePassages]
+    [duration, activeLesson, isCustomMode, availablePassages, isExamView]
   );
 
   useEffect(() => {
@@ -727,7 +743,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (activeLesson) onClearLesson();
     setIsCustomMode(false);
     setLanguageMode(mode);
-    setPassageOffset(pickUnseenPassageIndex(getPassagesForPool(mode, difficultyMode)));
+    setPassageOffset(
+      pickUnseenPassageIndex(getPassagesForPool(mode, difficultyMode, isExamView), undefined, isExamView)
+    );
     setRunSeed((s) => s + 1);
     resetSession(duration);
   };
@@ -736,7 +754,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     if (activeLesson) onClearLesson();
     setIsCustomMode(false);
     setDifficultyMode(level);
-    setPassageOffset(pickUnseenPassageIndex(getPassagesForPool(languageMode, level)));
+    setPassageOffset(
+      pickUnseenPassageIndex(getPassagesForPool(languageMode, level, isExamView), undefined, isExamView)
+    );
     setRunSeed((s) => s + 1);
     resetSession(duration);
   };
@@ -769,7 +789,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const handleNextPassage = () => {
     if (activeLesson) onClearLesson();
     setIsCustomMode(false);
-    setPassageOffset((prev) => pickUnseenPassageIndex(availablePassages, prev));
+    setPassageOffset((prev) => pickUnseenPassageIndex(availablePassages, prev, isExamView));
     setRunSeed((s) => s + 1);
     resetSession(duration);
   };
@@ -1905,14 +1925,14 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 );
               })()}
 
-              {isSignedIn && !activeLesson && !isCustomMode && (
+              {(isSignedIn || isExamView) && !activeLesson && !isCustomMode && (
                 <button
                   type="button"
                   onClick={handleNextPassage}
                   className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  <span>পরবর্তী অনুচ্ছেদ</span>
+                  <span>{isExamView ? 'পরবর্তী প্রশ্ন সেট' : 'পরবর্তী অনুচ্ছেদ'}</span>
                 </button>
               )}
             </div>
@@ -1948,18 +1968,18 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Typing Passage
+                {isExamView ? 'পরীক্ষার প্রশ্নপত্র' : 'Typing Passage'}
               </h2>
-              {isSignedIn && !activeLesson && !isCustomMode && (
+              {(isSignedIn || isExamView) && !activeLesson && !isCustomMode && (
                 <>
                   <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
                     ·
                   </span>
                   <select
-                    aria-label="অনুশীলনের বিষয় বেছে নিন"
+                    aria-label={isExamView ? 'পরীক্ষার প্রশ্ন সেট বেছে নিন' : 'অনুশীলনের বিষয় বেছে নিন'}
                     value={passageOffset % availablePassages.length}
                     onChange={(e) => handleSelectPassage(Number(e.target.value))}
-                    className="bg-transparent text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white focus:outline-none cursor-pointer max-w-[200px] sm:max-w-xs truncate"
+                    className="bg-transparent text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white focus:outline-none cursor-pointer max-w-[220px] sm:max-w-sm truncate"
                   >
                     {availablePassages.map((p, idx) => (
                       <option key={p.id} value={idx} className="bg-white dark:bg-slate-900">
@@ -1991,12 +2011,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     : `English · ${difficultySummaryLabel}`}
               </span>
 
-              {isSignedIn && !activeLesson && !isCustomMode && (
+              {(isSignedIn || isExamView) && !activeLesson && !isCustomMode && (
                 <button
                   type="button"
                   onClick={handleNextPassage}
-                  title="অনুচ্ছেদ পরিবর্তন করুন"
-                  aria-label="অনুচ্ছেদ পরিবর্তন করুন"
+                  title={isExamView ? 'প্রশ্ন সেট পরিবর্তন করুন' : 'অনুচ্ছেদ পরিবর্তন করুন'}
+                  aria-label={isExamView ? 'প্রশ্ন সেট পরিবর্তন করুন' : 'অনুচ্ছেদ পরিবর্তন করুন'}
                   className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   <ArrowLeftRight className="w-4 h-4" />

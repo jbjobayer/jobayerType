@@ -145,6 +145,9 @@ export const ENGLISH_DIFFICULT_WORDS: string[] = [
   'accomplishment', 'accountability', 'administration', 'collaboration', 'communication',
   'concentration', 'configuration', 'customization', 'efficiency', 'environment',
   'experimentation', 'flexibility', 'implementation', 'optimization', 'visualization',
+  'infrastructure', 'modernization', 'precipitation', 'sovereignty', 'undernourishment',
+  'entrepreneurship', 'expenditure', 'automation', 'agricultural', 'deforestation',
+  'sustainability', 'reproducibility', 'institution', 'meteorological', 'manufacturing',
 ];
 
 export const ENGLISH_SENTENCES: string[] = [
@@ -168,6 +171,18 @@ export const ENGLISH_SENTENCES: string[] = [
   'Tracking per-key accuracy exposes subtle blind spots across top and bottom rows.',
   'Typography, layout, and feedback work together to support deep visual focus.',
   'Verify your progress weekly and celebrate every milestone in accuracy and speed.',
+  'Curbing money laundering and raising bank interest rates encouraged deposits across the economy.',
+  'Alluvial plains and seasonal monsoon rainfall sustain diverse rice and vegetable farming.',
+  'Dhaka Metro Rail connects busy urban corridors cleanly and saves commuters hours daily.',
+  'National poet Kazi Nazrul Islam inspired generations with messages of courage and equality.',
+  'Begum Rokeya championed education for women despite strict social barriers of her era.',
+  'Global hunger metrics measure undernourishment, child stunting, wasting, and mortality rates.',
+  'Modernizing tax administration through digital automation widens revenue collection fairly.',
+  'Rivers constantly reshape fertile delta landscapes across Bangladesh between June and October.',
+  'Transitioning toward solar and wind power helps protect vulnerable coastal ecosystems.',
+  'Public and private employers increasingly value fast typing, data skills, and clear writing.',
+  'Rural fairs bring communities together through folk songs, crafts, and shared heritage.',
+  'Honesty and strict punctuality form the enduring foundation of professional trust.',
 ];
 
 // --- BANGLA UNICODE CURRICULUM ---
@@ -284,6 +299,8 @@ export const BANGLA_JUKTO_WORDS: string[] = [
   'স্বাস্থ্য', 'স্থান', 'অবস্থা', 'উপস্থিত', 'ব্যবস্থা', 'সুস্থ', 'অস্থির',
   // দ্ধ
   'শুদ্ধ', 'বুদ্ধি', 'সিদ্ধান্ত', 'সমৃদ্ধ', 'যুদ্ধ', 'বিরুদ্ধ', 'বদ্ধ', 'নিষিদ্ধ',
+  // পরীক্ষার অতিরিক্ত যুক্তবর্ণ শব্দ
+  'শতাব্দী', 'বৃত্তান্ত', 'প্রজাপতি', 'মন্দির', 'অরণ্য', 'নক্ষত্র', 'অক্সিজেন', 'বিদ্যুৎ',
 ];
 
 export const BANGLA_DIFFICULT_WORDS: string[] = [
@@ -298,6 +315,8 @@ export const BANGLA_DIFFICULT_WORDS: string[] = [
   'অপরিবর্তনীয়', 'সম্মিলিতভাবে', 'সুশৃঙ্খল', 'জ্ঞানপিপাসু', 'প্রতিফলন',
   'উৎকর্ষসাধন', 'সহনশীলতা', 'মানবিকতা', 'প্রগতিশীল', 'দূরদর্শিতা',
   'স্বতঃস্ফূর্ত', 'অবিস্মরণীয়', 'নৈপুণ্য', 'সংবেদনশীল', 'আত্মনির্ভরশীল',
+  'সার্বভৌমত্ব', 'সময়ানুবর্তিতা', 'অবকাঠামো', 'জবাবদিহিতা', 'পারমাণবিক',
+  'প্রতিকারব্যবস্থা', 'অর্থনৈতিক', 'জনদুর্ভোগ', 'কম্পিউটার', 'সৌন্দর্যমণ্ডিত',
 ];
 
 export const BANGLA_SENTENCES: string[] = [
@@ -317,4 +336,15 @@ export const BANGLA_SENTENCES: string[] = [
   'কম্পিউটারের নিজস্ব ইউনিকোড কীবোর্ড ব্যবহার করে সরাসরি বাংলা লেখা এখন অত্যন্ত সহজ।',
   'মনোযোগ ধরে রেখে ছন্দময় গতিতে টাইপ করলে পরীক্ষার চাপের মধ্যেও নির্ভুল থাকা সম্ভব।',
   'আত্মবিশ্বাস ও নিয়মিত অনুশীলনের কোনো বিকল্প নেই, তাই প্রতিদিন অন্তত একটি রাউন্ড শেষ করুন।',
+  'ব্যাংকিং খাতে আমানতের ইতিবাচক ধারা অব্যাহত থাকলে সামগ্রিক অর্থনীতিতে স্থিতিশীলতা ফিরে আসে।',
+  'বোরো, আমন ও আউশ ধানের পাশাপাশি আধুনিক কৃষিপ্রযুক্তি দেশের খাদ্য নিরাপত্তা জোরদার করেছে।',
+  'জাতীয় কবি কাজী নজরুল ইসলাম অন্যায়ের বিরুদ্ধে প্রতিবাদ ও মানবতার জয়গান গেয়েছেন।',
+  'ইলিশ আমাদের জাতীয় মাছ এবং এর সংরক্ষণে নদী দূষণ রোধ ও জাটকা রক্ষা করা জরুরি।',
+  'ঢাকা মেট্রোরেল রাজধানীর গণপরিবহন ব্যবস্থায় সময় সাশ্রয় ও আধুনিক সেবার নতুন দিগন্ত খুলে দিয়েছে।',
+  'সততা ও সময়ানুবর্তিতা মানুষের চরিত্রের দুটি মহৎ গুণ এবং পেশাগত সাফল্যের মূল চাবিকাঠি।',
+  'গ্রামীণ মেলা আমাদের লোকসংস্কৃতি ও মানুষের পারস্পরিক মিলনের এক চিরন্তন ঐতিহ্য বহন করে।',
+  'বেগম রোকেয়ার শিক্ষাজীবন ও সাহিত্যসাধনা নারী জাগরণের ইতিহাসে চিরস্মরণীয় হয়ে আছে।',
+  'প্রাচীন ভারতে চতুরঙ্গ নামে শুরু হওয়া খেলাটিই আজ বিশ্বজুড়ে জনপ্রিয় দাবা হিসেবে পরিচিত।',
+  'উন্নত বীজ ও বৈজ্ঞানিক চাষাবাদের ফলে এখন সারা বছরই টাটকা শাকসবজি উৎপাদিত হচ্ছে।',
+  'জলবায়ু পরিবর্তনের ঝুঁকি মোকাবিলায় পরিবেশ সংরক্ষণ ও ব্যাপক বৃক্ষরোপণের কোনো বিকল্প নেই।',
 ];
