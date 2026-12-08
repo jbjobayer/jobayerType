@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { User } from 'firebase/auth';
 import {
   Clock,
+  Crosshair,
   Flame,
   Gauge,
   Heart,
   Keyboard,
   Languages,
+  Layers,
   LogOut,
   Maximize2,
   Minimize2,
@@ -16,6 +18,7 @@ import {
   RotateCcw,
   Shield,
   Sliders,
+  Target,
   Trophy,
   Volume2,
   VolumeX,
@@ -28,6 +31,7 @@ import {
 } from '../services/gameService';
 import { isCloudSyncEligible } from '../services/progressService';
 import {
+  EnemyShipKind,
   GameDifficulty,
   GameHudSnapshot,
   GameLanguage,
@@ -51,12 +55,14 @@ import {
   createStarfield,
   extractHudSnapshot,
   GameEngineState,
+  getShipAccentColor,
+  getTargetWordsForLevel,
   processGameKeyInput,
   releaseLockedTarget,
   renderGameCanvas,
   stepGameFrame,
 } from '../utils/gameEngine';
-import { formatClock, getTodayDateKey } from '../utils/typingMetrics';
+import { formatClock, getTodayDateKey, splitGraphemes } from '../utils/typingMetrics';
 import { GameResultModal } from './GameResultModal';
 
 interface SpaceTypingGameProps {
@@ -75,7 +81,61 @@ const SPEED_OPTIONS: Array<{ value: number; label: string }> = [
   { value: 1.5, label: '1.5x' },
 ];
 
+const START_LEVEL_OPTIONS = [1, 2, 3, 5];
 const TIME_ATTACK_DURATIONS = [60, 90, 120];
+
+const SHIP_CLASS_SHOWCASE: Array<{
+  kind: EnemyShipKind;
+  name: string;
+  tierLabel: string;
+  points: number;
+  color: string;
+}> = [
+  { kind: 'scout', name: 'Scout', tierLabel: 'ছোট ও দ্রুত শব্দ', points: 80, color: '#34D399' },
+  { kind: 'interceptor', name: 'Interceptor', tierLabel: 'মাঝারি শব্দ', points: 120, color: '#38BDF8' },
+  { kind: 'cruiser', name: 'Cruiser', tierLabel: 'দীর্ঘ ও কঠিন শব্দ', points: 170, color: '#FBBF24' },
+  { kind: 'carrier', name: 'Carrier', tierLabel: 'বস-স্তরের শব্দ', points: 260, color: '#FB7185' },
+];
+
+function ShipPreviewIcon({ kind, color }: { kind: EnemyShipKind; color: string }) {
+  return (
+    <svg width="34" height="34" viewBox="-26 -24 52 48" aria-hidden="true">
+      {kind === 'scout' && (
+        <polygon
+          points="0,15 12,-10 0,-5 -12,-10"
+          fill="#1E293B"
+          stroke={color}
+          strokeWidth="2"
+        />
+      )}
+      {kind === 'interceptor' && (
+        <polygon
+          points="0,17 6,2 17,-6 10,-14 0,-8 -10,-14 -17,-6 -6,2"
+          fill="#1E293B"
+          stroke={color}
+          strokeWidth="2"
+        />
+      )}
+      {kind === 'cruiser' && (
+        <polygon
+          points="0,19 11,8 19,-4 14,-15 -14,-15 -19,-4 -11,8"
+          fill="#1E293B"
+          stroke={color}
+          strokeWidth="2"
+        />
+      )}
+      {kind === 'carrier' && (
+        <polygon
+          points="0,22 14,12 24,-2 19,-16 6,-12 0,-19 -6,-12 -19,-16 -24,-2 -14,12"
+          fill="#1E293B"
+          stroke={color}
+          strokeWidth="2"
+        />
+      )}
+      <circle cx="0" cy="2" r="3.2" fill={color} />
+    </svg>
+  );
+}
 
 export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
   user,
@@ -92,12 +152,15 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
     difficulty: 'normal',
     speedMultiplier: 1.0,
     timeAttackSeconds: 90,
+    startLevel: 1,
     soundEnabled: initialSoundEnabled,
   });
 
   const [hud, setHud] = useState<GameHudSnapshot>({
     score: 0,
     level: 1,
+    levelWordsCompleted: 0,
+    levelWordsTarget: getTargetWordsForLevel(1),
     lives: 3,
     maxLives: 3,
     combo: 0,
@@ -108,6 +171,8 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
     elapsedSeconds: 0,
     remainingSeconds: null,
     lockedEnemyWord: null,
+    lockedEnemyTypedLength: 0,
+    lockedEnemyKind: null,
     levelBannerText: null,
   });
 
@@ -180,7 +245,7 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
     }
   }, []);
 
-  // Gentle animated starfield for Menu backdrop
+  // Live cosmic warp vortex & starfield backdrop for Menu
   useEffect(() => {
     if (gameStatus !== 'menu') return;
     const canvas = menuStarCanvasRef.current;
@@ -197,7 +262,7 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
       return { w, h };
     };
 
-    const dims = updateSize() ?? { w: 900, h: 520 };
+    const dims = updateSize() ?? { w: 960, h: 640 };
     const stars = createStarfield(dims.w, dims.h);
     let last = performance.now();
 
@@ -206,16 +271,32 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
       last = now;
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        ctx.fillStyle = '#04091A';
+        ctx.fillStyle = '#030817';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const glow = ctx.createRadialGradient(
+          canvas.width * 0.5,
+          canvas.height * 0.25,
+          10,
+          canvas.width * 0.5,
+          canvas.height * 0.25,
+          canvas.width * 0.55
+        );
+        glow.addColorStop(0, 'rgba(56, 189, 248, 0.11)');
+        glow.addColorStop(0.5, 'rgba(79, 70, 229, 0.05)');
+        glow.addColorStop(1, 'rgba(3, 8, 23, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
         for (const s of stars) {
-          s.y += s.speed * 0.45 * dt;
+          s.y += s.speed * 0.42 * dt;
+          s.twinklePhase += dt * 2;
           if (s.y > canvas.height) {
             s.y = -2;
             s.x = Math.random() * canvas.width;
           }
-          ctx.globalAlpha = s.alpha;
-          ctx.fillStyle = s.layer === 2 ? '#BAE6FD' : '#94A3B8';
+          ctx.globalAlpha = s.alpha * (0.78 + Math.sin(s.twinklePhase) * 0.22);
+          ctx.fillStyle = s.layer === 2 ? '#E0F2FE' : '#94A3B8';
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
           ctx.fill();
@@ -432,6 +513,9 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
         playGameExplosionSound(
           res.enemyKind === 'carrier' || res.enemyKind === 'cruiser'
         );
+        if (res.leveledUp) {
+          playGameLevelUpSound();
+        }
       } else {
         playGameKeyHitSound();
       }
@@ -486,7 +570,6 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
         return;
       }
 
-      // If our hidden input already has focus, let onInput / onComposition handle all characters cleanly
       if (document.activeElement === gameInputRef.current) {
         return;
       }
@@ -578,34 +661,64 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
     onExitToBestType();
   }, [onExitToBestType]);
 
+  // Helper to split currently locked word into typed / partial / remaining segments for the bottom Target Lock HUD
+  const lockedWordSegments = useMemo(() => {
+    if (!hud.lockedEnemyWord) return null;
+    const normalized = hud.lockedEnemyWord.normalize('NFC');
+    const graphemes = splitGraphemes(normalized);
+    let cpCursor = 0;
+    let typed = '';
+    let partial = '';
+    let remaining = '';
+    for (const g of graphemes) {
+      const gLen = Array.from(g).length;
+      const gEnd = cpCursor + gLen;
+      if (hud.lockedEnemyTypedLength >= gEnd) {
+        typed += g;
+      } else if (hud.lockedEnemyTypedLength > cpCursor) {
+        partial += g;
+      } else {
+        remaining += g;
+      }
+      cpCursor = gEnd;
+    }
+    const total = Array.from(normalized).length || 1;
+    const progressPct = Math.min(100, Math.round((hud.lockedEnemyTypedLength / total) * 100));
+    return { typed, partial, remaining, progressPct, total, typedCount: hud.lockedEnemyTypedLength };
+  }, [hud.lockedEnemyWord, hud.lockedEnemyTypedLength]);
+
   // --- VIEW 1: GAME MENU ---
   if (gameStatus === 'menu') {
+    const startLevelTarget = getTargetWordsForLevel(settings.startLevel);
+
     return (
-      <div className="relative rounded-2xl overflow-hidden border border-slate-800 bg-[#04091A] text-slate-100 shadow-xl">
-        {/* Live Ambient Starfield Canvas */}
+      <div className="relative rounded-2xl overflow-hidden border border-slate-800 bg-[#030817] text-slate-100 shadow-2xl">
+        {/* Live Cosmic Starfield Canvas */}
         <canvas
           ref={menuStarCanvasRef}
           aria-hidden="true"
           className="absolute inset-0 w-full h-full pointer-events-none"
         />
 
-        <div className="relative z-10 p-6 sm:p-8 lg:p-10 space-y-8">
+        <div className="relative z-10 p-6 sm:p-8 lg:p-10 space-y-7">
           {/* Top Title & Best Score Strip */}
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800/80 pb-6">
             <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold text-sky-400">
+              <div className="flex items-center gap-2 text-xs font-semibold text-sky-400">
                 <Rocket className="w-4 h-4" />
-                <span>BestType Space Shooter</span>
+                <span>BestType Space Arena</span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="text-slate-400">Center Warp Defense</span>
               </div>
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
                 Space Word Defender
               </h1>
               <p className="text-sm text-slate-300 leading-relaxed">
-                মহাকাশ থেকে নেমে আসা শত্রু মহাকাশযানের শব্দগুলো সরাসরি কিবোর্ডে টাইপ করে লেজার ছুঁড়ে ধ্বংস করুন। দ্রুত ও নির্ভুল টাইপিংয়ে লেভেল জিতুন!
+                উপরের একদম মাঝখান থেকে নিচে নেমে আসা শত্রু শব্দের টার্গেট সরাসরি কিবোর্ডে টাইপ করে লেজার ছুঁড়ে ধ্বংস করুন। প্রতিটি লেভেলের Word Target পূরণ করে পরবর্তী লেভেলে উঠুন।
               </p>
             </div>
 
-            <div className="flex items-center gap-4 bg-slate-900/80 border border-slate-800 rounded-xl px-5 py-3.5 shrink-0">
+            <div className="flex items-center gap-4 bg-slate-900/85 border border-slate-800 rounded-xl px-5 py-3.5 shrink-0">
               <div>
                 <span className="text-xs text-slate-400 block">
                   সর্বোচ্চ স্কোর ({settings.language === 'bn' ? 'বাংলা' : 'English'})
@@ -625,12 +738,12 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-xs font-semibold text-sky-400">
                 <Languages className="w-4 h-4" />
-                <span>গেমের ভাষা নির্বাচন করুন (Game Language)</span>
+                <span>গেমের ভাষা নির্বাচন করুন</span>
               </div>
               <p className="text-xs text-slate-400">
                 {settings.language === 'bn'
-                  ? 'কম্পিউটার বা ফোনের বাংলা ইউনিকোড কীবোর্ড (Inscript, Avro, Probhat, Bijoy Unicode) দিয়ে সরাসরি টাইপ করুন।'
-                  : 'ইংরেজি শব্দ ও দ্রুতগতির স্পেস শুটার টাইপিং চ্যালেঞ্জ।'}
+                  ? 'বাংলা ইউনিকোড কীবোর্ড (Inscript, Avro, Probhat, Bijoy Unicode) দিয়ে সরাসরি টার্গেট শব্দ টাইপ করুন।'
+                  : 'ইংরেজি ওয়ার্ড টার্গেট ও দ্রুতগতির স্পেস শুটার টাইপিং চ্যালেঞ্জ।'}
               </p>
             </div>
 
@@ -671,19 +784,19 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
                   {
                     id: 'classic' as GameMode,
                     title: 'Classic Mode',
-                    subtitle: 'ধীরে ধীরে গতি ও শত্রু বাড়বে। ৩টি লাইফ নিয়ে সর্বোচ্চ স্কোর গড়ুন।',
+                    subtitle: 'ধাপে ধাপে প্রতিটি লেভেলের Word Target পূরণ করে এগিয়ে যান। ৩টি লাইফ নিয়ে সর্বোচ্চ স্কোর গড়ুন।',
                     icon: <Rocket className="w-5 h-5 text-sky-400" />,
                   },
                   {
                     id: 'time-attack' as GameMode,
                     title: 'Time Attack',
-                    subtitle: 'নির্দিষ্ট সময়ের মধ্যে যত বেশি সম্ভব শত্রু ধ্বংস করে স্কোর করুন।',
+                    subtitle: 'নির্দিষ্ট সময়ের মধ্যে মাঝের পোর্টাল থেকে আসা সর্বোচ্চ সংখ্যক Word Target ধ্বংস করুন।',
                     icon: <Clock className="w-5 h-5 text-emerald-400" />,
                   },
                   {
                     id: 'survival' as GameMode,
                     title: 'Survival Mode',
-                    subtitle: 'ক্রমাগত বাড়তে থাকা গতি ও শত্রুর ঢেউ মোকাবিলা করে টিকে থাকুন।',
+                    subtitle: 'ক্রমাগত বাড়তে থাকা গতি ও শত্রু বহরের মাঝে প্রতিটি লেভেল জয় করে টিকে থাকুন।',
                     icon: <Flame className="w-5 h-5 text-amber-400" />,
                   },
                 ] as const
@@ -724,7 +837,7 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
             </div>
           </div>
 
-          {/* Game Settings Controls */}
+          {/* Game Settings Controls: Difficulty, Speed, Starting Level & Word Target, Sound/Time */}
           <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             {/* Difficulty */}
             <div className="space-y-2">
@@ -745,6 +858,35 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
                     }`}
                   >
                     {diff}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Starting Level */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-slate-400 flex items-center justify-between gap-1.5">
+                <span className="inline-flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Starting Level</span>
+                </span>
+                <span className="text-[11px] font-mono-tabular text-sky-400">
+                  Target: {startLevelTarget} Words
+                </span>
+              </label>
+              <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800">
+                {START_LEVEL_OPTIONS.map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setSettings((s) => ({ ...s, startLevel: lvl }))}
+                    className={`py-1.5 rounded-md text-xs font-mono-tabular font-semibold transition-colors ${
+                      settings.startLevel === lvl
+                        ? 'bg-blue-600 text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Lv.{lvl}
                   </button>
                 ))}
               </div>
@@ -804,49 +946,72 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
               </div>
             ) : (
               <div className="space-y-2">
-                <span className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
-                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                  <span>এই মোডে সর্বোচ্চ</span>
-                </span>
-                <div className="h-[38px] px-3 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between text-xs font-mono-tabular">
-                  <span className="text-slate-400">Best Score</span>
-                  <span className="font-bold text-amber-400">
-                    {modeBestScore.toLocaleString()}
+                <label className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+                  <Sliders className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Sound Effects</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))
+                  }
+                  aria-pressed={settings.soundEnabled}
+                  className={`w-full h-[38px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-between transition-colors ${
+                    settings.soundEnabled
+                      ? 'bg-emerald-950/50 border-emerald-700/70 text-emerald-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {settings.soundEnabled ? (
+                      <Volume2 className="w-4 h-4" />
+                    ) : (
+                      <VolumeX className="w-4 h-4" />
+                    )}
+                    <span>{settings.soundEnabled ? 'Sound On' : 'Sound Off'}</span>
                   </span>
-                </div>
+                  <span className="text-[11px] opacity-80">
+                    {settings.soundEnabled ? 'চালু' : 'বন্ধ'}
+                  </span>
+                </button>
               </div>
             )}
+          </div>
 
-            {/* Sound On / Off */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
-                <Sliders className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Sound Effects</span>
-              </label>
-              <button
-                type="button"
-                onClick={() =>
-                  setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))
-                }
-                aria-pressed={settings.soundEnabled}
-                className={`w-full h-[38px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-between transition-colors ${
-                  settings.soundEnabled
-                    ? 'bg-emerald-950/50 border-emerald-700/70 text-emerald-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2">
-                  {settings.soundEnabled ? (
-                    <Volume2 className="w-4 h-4" />
-                  ) : (
-                    <VolumeX className="w-4 h-4" />
-                  )}
-                  <span>{settings.soundEnabled ? 'Sound On' : 'Sound Off'}</span>
-                </span>
-                <span className="text-[11px] opacity-80">
-                  {settings.soundEnabled ? 'চালু' : 'বন্ধ'}
-                </span>
-              </button>
+          {/* Enemy Target Fleet Guide */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span className="font-semibold text-slate-300 inline-flex items-center gap-1.5">
+                <Target className="w-3.5 h-3.5 text-sky-400" />
+                <span>টার্গেট শত্রু বহর ও পয়েন্ট</span>
+              </span>
+              <span className="font-mono-tabular">
+                এই মোডে সর্বোচ্চ: <strong className="text-amber-400">{modeBestScore.toLocaleString()}</strong>
+              </span>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {SHIP_CLASS_SHOWCASE.map((ship) => (
+                <div
+                  key={ship.kind}
+                  className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800/90 flex items-center gap-3"
+                >
+                  <div className="w-11 h-11 rounded-lg bg-slate-950/90 border border-slate-800 flex items-center justify-center shrink-0">
+                    <ShipPreviewIcon kind={ship.kind} color={ship.color} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                      <span>{ship.name}</span>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span className="font-mono-tabular" style={{ color: ship.color }}>
+                        +{ship.points}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                      {ship.tierLabel}
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -871,17 +1036,41 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => startOrRestartGame()}
-              className="h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold inline-flex items-center gap-2.5 shadow-lg shadow-blue-600/30 transition-all hover:-translate-y-0.5 whitespace-nowrap"
-            >
-              <Play className="w-4 h-4 fill-white" />
-              <span>Start Game</span>
-            </button>
+            <div className="flex items-center gap-3">
+              {settings.mode === 'time-attack' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))
+                  }
+                  aria-pressed={settings.soundEnabled}
+                  className={`h-12 px-4 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
+                    settings.soundEnabled
+                      ? 'bg-emerald-950/50 border-emerald-700/70 text-emerald-300'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {settings.soundEnabled ? (
+                    <Volume2 className="w-4 h-4" />
+                  ) : (
+                    <VolumeX className="w-4 h-4" />
+                  )}
+                  <span>{settings.soundEnabled ? 'Sound On' : 'Sound Off'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => startOrRestartGame()}
+                className="h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold inline-flex items-center gap-2.5 shadow-lg shadow-blue-600/30 transition-all hover:-translate-y-0.5 whitespace-nowrap"
+              >
+                <Play className="w-4 h-4 fill-white" />
+                <span>Start Level {settings.startLevel}</span>
+              </button>
+            </div>
           </div>
 
-          {/* Recent Game Scores Table (if any) */}
+          {/* Recent Game Scores Table */}
           {gameHistory.length > 0 && (
             <div className="pt-4 border-t border-slate-800/80 space-y-3">
               <div className="flex items-center justify-between">
@@ -921,12 +1110,20 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
   }
 
   // --- VIEW 2: FULL-SCREEN SPACE ARENA (PLAYING / PAUSED / GAMEOVER) ---
+  const levelProgressPct = Math.min(
+    100,
+    Math.round((hud.levelWordsCompleted / Math.max(1, hud.levelWordsTarget)) * 100)
+  );
+  const lockedColor = hud.lockedEnemyKind
+    ? getShipAccentColor(hud.lockedEnemyKind)
+    : '#38BDF8';
+
   return (
     <div
       ref={arenaContainerRef}
       className="fixed inset-0 z-50 bg-[#020617] text-slate-100 flex flex-col select-none overflow-hidden"
     >
-      {/* Always-focused Hidden Input for Full Bengali Unicode IME & Desktop/Mobile Typing */}
+      {/* Always-focused Hidden Input for Full Unicode & Bengali IME Typing */}
       <input
         ref={gameInputRef}
         type="text"
@@ -945,37 +1142,50 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
       />
 
       {/* Top Non-Obstructive Space HUD */}
-      <header className="relative z-20 h-14 px-4 sm:px-6 bg-slate-950/85 border-b border-slate-800/80 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
-        {/* Left: Brand, Language, Level & Timer */}
+      <header className="relative z-20 h-16 px-4 sm:px-6 bg-slate-950/90 border-b border-slate-800/80 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
+        {/* Left: Brand, Level & Explicit Word Target Progress */}
         <div className="flex items-center gap-3 sm:gap-5 min-w-0">
-          <div className="hidden sm:flex items-center gap-2 font-bold text-sm tracking-tight whitespace-nowrap">
+          <div className="hidden lg:flex items-center gap-2 font-bold text-sm tracking-tight whitespace-nowrap">
             <Rocket className="w-4 h-4 text-sky-400" />
             <span className="text-white">BestType</span>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-mono-tabular whitespace-nowrap">
-            <span className="px-2 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-[11px] font-semibold text-sky-300">
-              {settings.language === 'bn' ? 'বাংলা' : 'EN'}
-            </span>
-            <span className="font-bold text-sky-400">
-              Level {hud.level}
-            </span>
-            <span aria-hidden="true" className="text-slate-600">·</span>
-            <span
-              className={`font-semibold ${
-                hud.remainingSeconds !== null && hud.remainingSeconds <= 15
-                  ? 'text-red-400'
-                  : 'text-slate-300'
-              }`}
-            >
-              {hud.remainingSeconds !== null
-                ? formatClock(hud.remainingSeconds)
-                : formatClock(hud.elapsedSeconds)}
-            </span>
+          <div className="flex items-center gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-mono-tabular whitespace-nowrap">
+                <span className="font-bold text-sky-400">Level {hud.level}</span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="text-slate-200 font-semibold">
+                  Target: {hud.levelWordsCompleted}/{hud.levelWordsTarget}
+                </span>
+              </div>
+              <div className="w-32 sm:w-40 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-sky-400 transition-all duration-200"
+                  style={{ width: `${levelProgressPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="hidden sm:flex items-center gap-2 text-xs font-mono-tabular text-slate-400 whitespace-nowrap pl-2 border-l border-slate-800">
+              <span>{settings.language === 'bn' ? 'বাংলা' : 'EN'}</span>
+              <span aria-hidden="true" className="text-slate-600">·</span>
+              <span
+                className={`font-semibold ${
+                  hud.remainingSeconds !== null && hud.remainingSeconds <= 15
+                    ? 'text-red-400'
+                    : 'text-slate-200'
+                }`}
+              >
+                {hud.remainingSeconds !== null
+                  ? formatClock(hud.remainingSeconds)
+                  : formatClock(hud.elapsedSeconds)}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Center: Score, Combo & Health Hearts */}
+        {/* Center: Score, Combo & Shield Hearts */}
         <div className="flex items-center gap-4 sm:gap-7">
           <div className="flex items-baseline gap-1.5">
             <span className="text-[11px] text-slate-400 hidden sm:inline">Score</span>
@@ -1118,37 +1328,61 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
 
         {/* Non-blocking Level Transition Banner */}
         {gameStatus === 'playing' && hud.levelBannerText && (
-          <div className="pointer-events-none absolute top-10 inset-x-0 flex justify-center">
-            <div className="px-5 py-2 rounded-xl bg-slate-900/85 border border-sky-500/40 text-sky-300 text-sm sm:text-base font-bold font-mono-tabular tracking-wider shadow-lg">
+          <div className="pointer-events-none absolute top-16 inset-x-0 flex justify-center">
+            <div className="px-5 py-2 rounded-xl bg-slate-900/90 border border-sky-500/45 text-sky-300 text-sm sm:text-base font-bold font-mono-tabular tracking-wider shadow-xl">
               {hud.levelBannerText}
             </div>
           </div>
         )}
 
-        {/* Quiet IME Composition Buffer Indicator (for Phonetic/Mobile Bangla IMEs) */}
-        {gameStatus === 'playing' && composingText && (
-          <div className="pointer-events-none absolute bottom-12 inset-x-0 flex justify-center">
-            <div className="px-3.5 py-1 rounded-lg bg-slate-900/90 border border-sky-500/50 text-sky-300 text-sm font-semibold shadow-lg">
-              {composingText}
-            </div>
-          </div>
-        )}
-
-        {/* Quiet Gameplay Hint & Mobile Virtual Keyboard Trigger */}
+        {/* Active Word Target Lock Readout + IME Buffer */}
         {gameStatus === 'playing' && (
-          <div className="absolute bottom-3 inset-x-4 flex items-center justify-between pointer-events-none">
-            <span className="text-[11px] text-slate-400/80 hidden sm:inline">
+          <div className="pointer-events-none absolute bottom-3 inset-x-4 flex items-end justify-between gap-4">
+            <span className="text-[11px] text-slate-400/80 hidden lg:inline">
               {settings.language === 'bn'
-                ? 'বাংলা ইউনিকোড কীবোর্ডে শব্দ টাইপ করে লেজার ছুঁড়ুন · Esc দিয়ে টার্গেট পরিবর্তন বা Pause করুন'
-                : 'শব্দ টাইপ করে লেজার ছুঁড়ুন · Esc দিয়ে টার্গেট পরিবর্তন বা Pause করুন'}
+                ? 'বাংলা ইউনিকোডে টার্গেট শব্দ টাইপ করুন · Esc = টার্গেট পরিবর্তন / Pause'
+                : 'শব্দ টাইপ করে টার্গেট ধ্বংস করুন · Esc = টার্গেট পরিবর্তন / Pause'}
             </span>
+
+            <div className="mx-auto flex flex-col items-center gap-1.5">
+              {composingText && (
+                <div className="px-3.5 py-1 rounded-lg bg-slate-900/95 border border-sky-500/50 text-sky-300 text-sm font-semibold shadow-lg">
+                  {composingText}
+                </div>
+              )}
+
+              {lockedWordSegments ? (
+                <div
+                  className="px-4 py-1.5 rounded-xl bg-slate-950/90 border text-sm font-semibold flex items-center gap-3 shadow-lg backdrop-blur-xs"
+                  style={{ borderColor: `${lockedColor}66` }}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-400">
+                    <Crosshair className="w-3.5 h-3.5" />
+                    <span>Target</span>
+                  </span>
+                  <span className="font-mono-tabular tracking-wide text-base">
+                    <span className="text-emerald-400">{lockedWordSegments.typed}</span>
+                    <span className="text-sky-400">{lockedWordSegments.partial}</span>
+                    <span className="text-white">{lockedWordSegments.remaining}</span>
+                  </span>
+                  <span className="text-[11px] font-mono-tabular text-slate-400">
+                    {lockedWordSegments.typedCount}/{lockedWordSegments.total}
+                  </span>
+                </div>
+              ) : (
+                <div className="px-3.5 py-1 rounded-lg bg-slate-950/75 border border-slate-800/90 text-[11px] text-slate-400">
+                  টার্গেট লক করতে যেকোনো শব্দের প্রথম অক্ষর চাপুন
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 focusGameInput();
               }}
-              className="pointer-events-auto md:hidden ml-auto h-10 px-3.5 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 shadow-lg"
+              className="pointer-events-auto md:hidden h-10 px-3.5 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 shadow-lg shrink-0"
             >
               <Keyboard className="w-4 h-4 text-sky-400" />
               <span>Keyboard</span>
@@ -1162,7 +1396,7 @@ export const SpaceTypingGame: React.FC<SpaceTypingGameProps> = ({
             <div className="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center space-y-5 shadow-2xl">
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-sky-400">
-                  Level {hud.level} · Score {hud.score.toLocaleString()}
+                  Level {hud.level} · Target {hud.levelWordsCompleted}/{hud.levelWordsTarget} · Score {hud.score.toLocaleString()}
                 </p>
                 <h2 className="text-2xl font-bold text-white">Game Paused</h2>
               </div>

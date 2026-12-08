@@ -10,6 +10,7 @@ export interface GameSettings {
   difficulty: GameDifficulty;
   speedMultiplier: number; // 0.75 | 1.0 | 1.25 | 1.5
   timeAttackSeconds: number; // 60 | 90 | 120
+  startLevel: number; // 1 | 2 | 3 | 5
   soundEnabled: boolean;
 }
 
@@ -20,6 +21,8 @@ export interface EnemyEntity {
   kind: EnemyShipKind;
   x: number;
   y: number;
+  originX: number;
+  originY: number;
   vx: number;
   vy: number;
   baseX: number;
@@ -27,6 +30,7 @@ export interface EnemyEntity {
   swayAmp: number;
   hitFlash: number; // 0..1 brief red pulse on wrong key
   pulsePhase: number;
+  spawnProgress: number; // 0..1 smooth emergence from central warp portal
   points: number;
 }
 
@@ -76,11 +80,23 @@ export interface StarEntity {
   speed: number;
   alpha: number;
   layer: 0 | 1 | 2;
+  twinklePhase: number;
+}
+
+export interface ShootingStarEntity {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  length: number;
+  alpha: number;
 }
 
 export interface GameHudSnapshot {
   score: number;
   level: number;
+  levelWordsCompleted: number;
+  levelWordsTarget: number;
   lives: number;
   maxLives: number;
   combo: number;
@@ -91,6 +107,8 @@ export interface GameHudSnapshot {
   elapsedSeconds: number;
   remainingSeconds: number | null;
   lockedEnemyWord: string | null;
+  lockedEnemyTypedLength: number;
+  lockedEnemyKind: EnemyShipKind | null;
   levelBannerText: string | null;
 }
 
