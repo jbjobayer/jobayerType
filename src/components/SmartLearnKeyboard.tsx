@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Flame, Keyboard, Lock } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Flame, Lock } from 'lucide-react';
 import { SmartLearnLanguage } from '../types/typing';
 import { DerivedUnitMetrics } from '../utils/smartLearnEngine';
 import { KEYBOARD_ROWS, KeyDef } from './VisualKeyboard';
@@ -13,33 +13,128 @@ interface SmartLearnKeyboardProps {
   onDrillUnit: (unit: string) => void;
 }
 
-const FINGER_BAR_CLASS: Record<KeyDef['fingerGroup'], string> = {
-  'l-pinky': 'bg-rose-400',
-  'l-ring': 'bg-amber-400',
-  'l-mid': 'bg-emerald-400',
-  'l-index': 'bg-sky-400',
-  'r-index': 'bg-indigo-400',
-  'r-mid': 'bg-emerald-400',
-  'r-ring': 'bg-amber-400',
-  'r-pinky': 'bg-rose-400',
-  thumb: 'bg-slate-400',
+type FullKeyCap = {
+  code: string;
+  label: string;
+  subLabel?: string;
+  flexClass: string;
+  fingerGroup: KeyDef['fingerGroup'];
+  interactiveDef?: KeyDef;
+  isModifier?: boolean;
 };
 
-const FINGER_LEGEND: Array<{ label: string; colorClass: string }> = [
-  { label: 'কনিষ্ঠা', colorClass: 'bg-rose-400' },
-  { label: 'অনামিকা', colorClass: 'bg-amber-400' },
-  { label: 'মধ্যমা', colorClass: 'bg-emerald-400' },
-  { label: 'বাম তর্জনী', colorClass: 'bg-sky-400' },
-  { label: 'ডান তর্জনী', colorClass: 'bg-indigo-400' },
+// Map interactive KeyDefs from VisualKeyboard so Bangla Phonetic & Bijoy stay synced
+const KEY_DEF_MAP = new Map<string, KeyDef>(
+  KEYBOARD_ROWS.flat().map((k) => [k.code, k])
+);
+
+function capFromDef(
+  code: string,
+  flexClass = 'w-9 sm:w-11',
+  overrideLabel?: string
+): FullKeyCap {
+  const def = KEY_DEF_MAP.get(code);
+  return {
+    code,
+    label: overrideLabel ?? (def ? def.en.toUpperCase() : code),
+    subLabel: def?.enShift,
+    flexClass,
+    fingerGroup: def?.fingerGroup ?? 'l-pinky',
+    interactiveDef: def,
+  };
+}
+
+const FULL_KEYBR_ROWS: FullKeyCap[][] = [
+  [
+    { code: 'Backquote', label: '`', subLabel: '~', flexClass: 'w-9 sm:w-10', fingerGroup: 'l-pinky', isModifier: true },
+    capFromDef('Digit1', 'w-9 sm:w-10', '1'),
+    capFromDef('Digit2', 'w-9 sm:w-10', '2'),
+    capFromDef('Digit3', 'w-9 sm:w-10', '3'),
+    capFromDef('Digit4', 'w-9 sm:w-10', '4'),
+    capFromDef('Digit5', 'w-9 sm:w-10', '5'),
+    capFromDef('Digit6', 'w-9 sm:w-10', '6'),
+    capFromDef('Digit7', 'w-9 sm:w-10', '7'),
+    capFromDef('Digit8', 'w-9 sm:w-10', '8'),
+    capFromDef('Digit9', 'w-9 sm:w-10', '9'),
+    capFromDef('Digit0', 'w-9 sm:w-10', '0'),
+    { code: 'Minus', label: '-', subLabel: '_', flexClass: 'w-9 sm:w-10', fingerGroup: 'r-pinky', isModifier: true },
+    { code: 'Equal', label: '=', subLabel: '+', flexClass: 'w-9 sm:w-10', fingerGroup: 'r-pinky', isModifier: true },
+    { code: 'Backspace', label: 'Backspace', flexClass: 'w-16 sm:w-20', fingerGroup: 'r-pinky', isModifier: true },
+  ],
+  [
+    { code: 'Tab', label: 'Tab', flexClass: 'w-12 sm:w-14', fingerGroup: 'l-pinky', isModifier: true },
+    capFromDef('KeyQ'),
+    capFromDef('KeyW'),
+    capFromDef('KeyE'),
+    capFromDef('KeyR'),
+    capFromDef('KeyT'),
+    capFromDef('KeyY'),
+    capFromDef('KeyU'),
+    capFromDef('KeyI'),
+    capFromDef('KeyO'),
+    capFromDef('KeyP'),
+    { code: 'BracketLeft', label: '[', subLabel: '{', flexClass: 'w-9 sm:w-10', fingerGroup: 'r-pinky', isModifier: true },
+    { code: 'BracketRight', label: ']', subLabel: '}', flexClass: 'w-9 sm:w-10', fingerGroup: 'r-pinky', isModifier: true },
+    { code: 'Backslash', label: '\\', subLabel: '|', flexClass: 'w-12 sm:w-14', fingerGroup: 'r-pinky', isModifier: true },
+  ],
+  [
+    { code: 'CapsLock', label: 'Caps', flexClass: 'w-14 sm:w-[68px]', fingerGroup: 'l-pinky', isModifier: true },
+    capFromDef('KeyA'),
+    capFromDef('KeyS'),
+    capFromDef('KeyD'),
+    capFromDef('KeyF'),
+    capFromDef('KeyG'),
+    capFromDef('KeyH'),
+    capFromDef('KeyJ'),
+    capFromDef('KeyK'),
+    capFromDef('KeyL'),
+    capFromDef('Semicolon', 'w-9 sm:w-10', ';'),
+    { code: 'Quote', label: "'", subLabel: '"', flexClass: 'w-9 sm:w-10', fingerGroup: 'r-pinky', isModifier: true },
+    { code: 'Enter', label: 'Enter', flexClass: 'w-16 sm:w-[76px]', fingerGroup: 'r-pinky', isModifier: true },
+  ],
+  [
+    { code: 'ShiftLeft', label: 'Shift', flexClass: 'w-16 sm:w-[86px]', fingerGroup: 'l-pinky', isModifier: true },
+    capFromDef('KeyZ'),
+    capFromDef('KeyX'),
+    capFromDef('KeyC'),
+    capFromDef('KeyV'),
+    capFromDef('KeyB'),
+    capFromDef('KeyN'),
+    capFromDef('KeyM'),
+    capFromDef('Comma', 'w-9 sm:w-10', ','),
+    capFromDef('Period', 'w-9 sm:w-10', '.'),
+    capFromDef('Slash', 'w-9 sm:w-10', '/'),
+    { code: 'ShiftRight', label: 'Shift', flexClass: 'w-20 sm:w-[98px]', fingerGroup: 'r-pinky', isModifier: true },
+  ],
+  [
+    { code: 'ControlLeft', label: 'Ctrl', flexClass: 'w-12 sm:w-14', fingerGroup: 'l-pinky', isModifier: true },
+    { code: 'AltLeft', label: 'Alt', flexClass: 'w-12 sm:w-14', fingerGroup: 'l-pinky', isModifier: true },
+    capFromDef('Space', 'w-52 sm:w-[270px]', ' '),
+    { code: 'AltRight', label: 'Alt', flexClass: 'w-12 sm:w-14', fingerGroup: 'r-pinky', isModifier: true },
+    { code: 'ControlRight', label: 'Ctrl', flexClass: 'w-12 sm:w-14', fingerGroup: 'r-pinky', isModifier: true },
+  ],
 ];
 
+// Keybr signature pastel finger-zone palette (light & dark paired cleanly)
+const KEYBR_FINGER_ZONE_CLASS: Record<KeyDef['fingerGroup'], string> = {
+  'l-pinky': 'bg-[#a9cfa8]/85 border-[#8cb58b] text-slate-900 dark:bg-emerald-950/60 dark:border-emerald-800/80 dark:text-emerald-100',
+  'l-ring': 'bg-[#e5cc49]/85 border-[#cbb234] text-slate-900 dark:bg-amber-950/60 dark:border-amber-800/80 dark:text-amber-100',
+  'l-mid': 'bg-[#7dc0e6]/80 border-[#5ea5ce] text-slate-900 dark:bg-sky-950/65 dark:border-sky-800/80 dark:text-sky-100',
+  'l-index': 'bg-[#8cb7e8]/85 border-[#6d9bd1] text-slate-900 dark:bg-blue-950/65 dark:border-blue-800/80 dark:text-blue-100',
+  'r-index': 'bg-[#c5a8dc]/80 border-[#a989c4] text-slate-900 dark:bg-indigo-950/65 dark:border-indigo-800/80 dark:text-indigo-100',
+  'r-mid': 'bg-[#7dc0e6]/80 border-[#5ea5ce] text-slate-900 dark:bg-sky-950/65 dark:border-sky-800/80 dark:text-sky-100',
+  'r-ring': 'bg-[#e5cc49]/85 border-[#cbb234] text-slate-900 dark:bg-amber-950/60 dark:border-amber-800/80 dark:text-amber-100',
+  'r-pinky': 'bg-[#a9cfa8]/85 border-[#8cb58b] text-slate-900 dark:bg-emerald-950/60 dark:border-emerald-800/80 dark:text-emerald-100',
+  thumb: 'bg-[#d98d9d]/85 border-[#be7080] text-slate-900 dark:bg-rose-950/55 dark:border-rose-800/80 dark:text-rose-100',
+};
+
 function findMappedMetricForKey(
-  keyDef: KeyDef,
+  keyDef: KeyDef | undefined,
   language: SmartLearnLanguage,
   bnLayout: 'phonetic' | 'bijoy',
   unitMetricsByKey: Map<string, DerivedUnitMetrics>
 ): DerivedUnitMetrics | undefined {
-  if (keyDef.code === 'Space') return undefined;
+  if (!keyDef || keyDef.code === 'Space') return undefined;
   if (language === 'en') {
     return unitMetricsByKey.get(keyDef.en.toLowerCase());
   }
@@ -70,6 +165,15 @@ export const SmartLearnKeyboard: React.FC<SmartLearnKeyboardProps> = ({
   onDrillUnit,
 }) => {
   const [bnLayout, setBnLayout] = useState<'phonetic' | 'bijoy'>('phonetic');
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const keyButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const prevTargetCodeRef = useRef<string | null>(null);
+  const [arcCoords, setArcCoords] = useState<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  } | null>(null);
 
   const normalizedNext = (nextTargetChar ?? '').toLowerCase();
 
@@ -77,14 +181,16 @@ export const SmartLearnKeyboard: React.FC<SmartLearnKeyboardProps> = ({
     if (!nextTargetChar) return { activeKeyDef: undefined, needsShift: false };
     if (nextTargetChar === ' ') {
       return {
-        activeKeyDef: KEYBOARD_ROWS.flat().find((k) => k.code === 'Space'),
+        activeKeyDef: KEY_DEF_MAP.get('Space'),
         needsShift: false,
       };
     }
 
     for (const k of KEYBOARD_ROWS.flat()) {
       if (language === 'en') {
-        if (k.en === normalizedNext) return { activeKeyDef: k, needsShift: nextTargetChar !== normalizedNext };
+        if (k.en === normalizedNext) {
+          return { activeKeyDef: k, needsShift: nextTargetChar !== normalizedNext };
+        }
         if (k.enShift === nextTargetChar) return { activeKeyDef: k, needsShift: true };
       } else if (bnLayout === 'bijoy') {
         if (k.bnBijoy?.split('/').some((p) => p === nextTargetChar)) {
@@ -105,77 +211,84 @@ export const SmartLearnKeyboard: React.FC<SmartLearnKeyboardProps> = ({
     return { activeKeyDef: undefined, needsShift: false };
   }, [nextTargetChar, normalizedNext, language, bnLayout]);
 
+  // Compute subtle Keybr-style finger movement path from previous key to next target key
+  useEffect(() => {
+    const nextCode = activeKeyDef?.code ?? null;
+    const prevCode = prevTargetCodeRef.current;
+
+    if (!nextCode || !boardRef.current) {
+      setArcCoords(null);
+      prevTargetCodeRef.current = nextCode;
+      return;
+    }
+
+    if (prevCode && prevCode !== nextCode) {
+      const boardRect = boardRef.current.getBoundingClientRect();
+      const fromEl = keyButtonRefs.current[prevCode];
+      const toEl = keyButtonRefs.current[nextCode];
+      if (fromEl && toEl) {
+        const fr = fromEl.getBoundingClientRect();
+        const tr = toEl.getBoundingClientRect();
+        setArcCoords({
+          x1: fr.left - boardRect.left + fr.width / 2,
+          y1: fr.top - boardRect.top + fr.height / 2,
+          x2: tr.left - boardRect.left + tr.width / 2,
+          y2: tr.top - boardRect.top + tr.height / 2,
+        });
+      }
+    }
+    prevTargetCodeRef.current = nextCode;
+  }, [activeKeyDef?.code]);
+
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-3">
-      {/* Top Guidance Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-          <Keyboard className="w-3.5 h-3.5 text-slate-400" />
-          <span className="font-semibold">
-            {language === 'bn'
-              ? 'বাংলা ইন্টারেক্টিভ কীবোর্ড ও আঙুল গাইড'
-              : 'QWERTY ভিজুয়াল কীবোর্ড ও আঙুল গাইড'}
-          </span>
-          {activeKeyDef && (
-            <span className="text-blue-700 dark:text-blue-400 font-semibold">
-              · পরবর্তী: {activeKeyDef.code === 'Space' ? 'Space' : activeKeyDef.en.toUpperCase()}
-              {needsShift ? ' (+ Shift)' : ''} · আঙুল: {activeKeyDef.finger}
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {language === 'bn' && (
-            <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
-              <button
-                type="button"
-                onClick={() => setBnLayout('phonetic')}
-                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
-                  bnLayout === 'phonetic'
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                অভ্র/ফোনেটিক
-              </button>
-              <button
-                type="button"
-                onClick={() => setBnLayout('bijoy')}
-                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
-                  bnLayout === 'bijoy'
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                বিজয় ইউনিকোড
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={onToggleHeatmap}
-            aria-pressed={showHeatmap}
-            className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold border inline-flex items-center gap-1 transition-colors ${
-              showHeatmap
-                ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
-                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <Flame className="w-3 h-3" />
-            <span>হিটম্যাপ: {showHeatmap ? 'চালু' : 'বন্ধ'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Keyboard Matrix */}
+    <div className="space-y-2.5">
+      {/* Full Keybr-Style Color-Coded Keyboard Surface */}
       <div className="overflow-x-auto pb-1">
-        <div className="min-w-[560px] flex flex-col items-center gap-1.5 select-none">
-          {KEYBOARD_ROWS.map((row, rIdx) => (
-            <div key={rIdx} className="flex items-center justify-center gap-1.5">
-              {row.map((keyDef) => {
-                const isTarget = activeKeyDef?.code === keyDef.code;
-                const isHomeAnchor = keyDef.code === 'KeyF' || keyDef.code === 'KeyJ';
+        <div
+          ref={boardRef}
+          className="relative min-w-[600px] w-fit mx-auto flex flex-col items-center gap-1 select-none p-2.5 rounded-xl bg-slate-100/75 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800"
+        >
+          {/* Keybr-style SVG transition arc between consecutive keys */}
+          {arcCoords && (
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full z-20 overflow-visible"
+            >
+              <line
+                x1={arcCoords.x1}
+                y1={arcCoords.y1}
+                x2={arcCoords.x2}
+                y2={arcCoords.y2}
+                stroke="rgba(37, 99, 235, 0.42)"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <circle
+                cx={arcCoords.x1}
+                cy={arcCoords.y1}
+                r="6"
+                fill="rgba(59, 130, 246, 0.25)"
+              />
+              <circle
+                cx={arcCoords.x2}
+                cy={arcCoords.y2}
+                r="14"
+                fill="rgba(37, 99, 235, 0.22)"
+                stroke="rgba(37, 99, 235, 0.55)"
+                strokeWidth="1.5"
+              />
+            </svg>
+          )}
+
+          {FULL_KEYBR_ROWS.map((row, rIdx) => (
+            <div key={rIdx} className="flex items-center justify-center gap-1 relative z-10">
+              {row.map((cap) => {
+                const keyDef = cap.interactiveDef;
+                const isTarget = activeKeyDef?.code === cap.code;
+                const isShiftTarget =
+                  needsShift && (cap.code === 'ShiftLeft' || cap.code === 'ShiftRight');
+                const isHomeAnchor = cap.code === 'KeyF' || cap.code === 'KeyJ';
+
                 const metric = findMappedMetricForKey(
                   keyDef,
                   language,
@@ -185,88 +298,87 @@ export const SmartLearnKeyboard: React.FC<SmartLearnKeyboardProps> = ({
 
                 const isWeak = metric?.status === 'weak';
                 const isSlow = !isWeak && metric?.isSlow;
-                const isStrong = metric?.status === 'strong';
                 const isLocked = metric?.status === 'locked';
 
-                let keyToneClass =
-                  'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800';
+                let keyClass = KEYBR_FINGER_ZONE_CLASS[cap.fingerGroup];
 
-                if (isTarget) {
-                  keyToneClass =
-                    'bg-blue-600 border-blue-700 text-white shadow-sm ring-2 ring-blue-400/50 scale-[1.04]';
-                } else if (showHeatmap && metric) {
-                  if (isLocked) {
-                    keyToneClass =
-                      'bg-slate-100/60 dark:bg-slate-900 border-slate-200/70 dark:border-slate-800 text-slate-400 dark:text-slate-600 opacity-65';
-                  } else if (isWeak) {
-                    keyToneClass =
-                      'bg-red-50 dark:bg-red-950/60 border-red-300 dark:border-red-800 text-red-800 dark:text-red-200 hover:border-red-400';
-                  } else if (isSlow) {
-                    keyToneClass =
-                      'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:border-amber-400';
-                  } else if (isStrong) {
-                    keyToneClass =
-                      'bg-emerald-50/80 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200';
-                  } else if (metric.attempts > 0) {
-                    keyToneClass =
-                      'bg-blue-50/60 dark:bg-blue-950/35 border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200';
-                  }
+                if (isTarget || isShiftTarget) {
+                  keyClass =
+                    'bg-blue-600 border-blue-700 text-white shadow-md ring-2 ring-blue-400/70 scale-[1.04]';
+                } else if (showHeatmap && metric && isWeak) {
+                  keyClass =
+                    'bg-red-200/90 border-red-400 text-red-950 dark:bg-red-950/75 dark:border-red-700 dark:text-red-100';
+                } else if (showHeatmap && metric && isSlow) {
+                  keyClass =
+                    'bg-amber-200/90 border-amber-400 text-amber-950 dark:bg-amber-950/70 dark:border-amber-700 dark:text-amber-100';
+                } else if (showHeatmap && isLocked) {
+                  keyClass = `${KEYBR_FINGER_ZONE_CLASS[cap.fingerGroup]} opacity-65`;
                 }
 
-                const bnLabel =
-                  bnLayout === 'bijoy'
+                const bnLabel = keyDef
+                  ? bnLayout === 'bijoy'
                     ? keyDef.bnBijoy ?? keyDef.bnPhonetic
-                    : keyDef.bnPhonetic;
+                    : keyDef.bnPhonetic
+                  : '';
 
                 const drillTarget =
-                  metric?.unit ?? (language === 'en' ? keyDef.en : undefined);
+                  metric?.unit ?? (language === 'en' && keyDef ? keyDef.en : undefined);
 
                 return (
                   <button
-                    key={keyDef.code}
+                    key={cap.code}
+                    ref={(el) => {
+                      keyButtonRefs.current[cap.code] = el;
+                    }}
                     type="button"
+                    disabled={cap.isModifier}
                     onClick={() => {
-                      if (drillTarget && keyDef.code !== 'Space') {
+                      if (!cap.isModifier && drillTarget && cap.code !== 'Space') {
                         onDrillUnit(drillTarget);
                       }
                     }}
                     title={
                       metric && metric.attempts > 0
-                        ? `${metric.unit} · সঠিকতা ${metric.accuracy}% · গতি ${metric.unitWpm} WPM · আঙুল: ${keyDef.finger}`
-                        : `${keyDef.finger}`
+                        ? `${metric.unit} · সঠিকতা ${metric.accuracy}% · গতি ${metric.unitWpm} WPM`
+                        : keyDef?.finger ?? cap.label
                     }
-                    className={`${keyDef.widthClass ?? 'w-11 sm:w-12'} relative h-11 sm:h-12 rounded-lg border flex flex-col items-center justify-center px-1 transition-all duration-150 overflow-hidden ${keyToneClass}`}
+                    className={`${cap.flexClass} relative h-9 sm:h-10 rounded-[5px] border flex flex-col items-center justify-center px-1 transition-transform duration-100 ${
+                      cap.isModifier ? 'cursor-default text-[10px] font-medium' : 'cursor-pointer'
+                    } ${keyClass}`}
                   >
-                    <span className="text-[10px] font-mono-tabular uppercase leading-none opacity-80">
-                      {keyDef.en}
+                    {cap.subLabel && (
+                      <span className="text-[8px] leading-none opacity-65 self-start ml-0.5">
+                        {cap.subLabel}
+                      </span>
+                    )}
+
+                    <span
+                      className={`leading-none font-semibold ${
+                        cap.isModifier ? 'text-[10px]' : 'text-xs font-mono-tabular'
+                      }`}
+                    >
+                      {cap.code === 'Space' ? '' : cap.label}
                     </span>
 
-                    {language === 'bn' && keyDef.code !== 'Space' && (
-                      <span className="text-xs font-semibold leading-tight mt-0.5 truncate max-w-full">
+                    {language === 'bn' && keyDef && cap.code !== 'Space' && (
+                      <span className="text-[11px] font-semibold leading-tight mt-0.5 truncate max-w-full">
                         {bnLabel}
                       </span>
                     )}
 
-                    {showHeatmap && metric && metric.attempts > 0 && !isTarget && (
-                      <span className="text-[9px] font-mono-tabular leading-none mt-0.5 opacity-80">
-                        {metric.accuracy}%
-                      </span>
+                    {/* Home-row tactile anchor dots on F & J just like Keybr */}
+                    {isHomeAnchor && (
+                      <span
+                        aria-hidden="true"
+                        className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
+                          isTarget ? 'bg-white' : 'bg-slate-800/80 dark:bg-slate-200/80'
+                        }`}
+                      />
                     )}
 
                     {showHeatmap && isLocked && !isTarget && (
-                      <Lock className="w-2.5 h-2.5 absolute top-1 right-1 opacity-45" />
+                      <Lock className="w-2.5 h-2.5 absolute top-0.5 right-0.5 opacity-40" />
                     )}
-
-                    {isHomeAnchor && !isTarget && (
-                      <span className="w-2.5 h-0.5 rounded-full bg-slate-400 dark:bg-slate-500 mt-0.5" />
-                    )}
-
-                    {/* Bottom finger-zone color indicator */}
-                    <span
-                      className={`absolute bottom-0 inset-x-0 h-[2.5px] ${
-                        isTarget ? 'bg-blue-200' : FINGER_BAR_CLASS[keyDef.fingerGroup]
-                      }`}
-                    />
                   </button>
                 );
               })}
@@ -275,17 +387,59 @@ export const SmartLearnKeyboard: React.FC<SmartLearnKeyboardProps> = ({
         </div>
       </div>
 
-      {/* Compact Finger Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
-        <div className="flex flex-wrap items-center gap-3">
-          {FINGER_LEGEND.map((item) => (
-            <span key={item.label} className="inline-flex items-center gap-1.5">
-              <span className={`w-2.5 h-1.5 rounded-xs ${item.colorClass}`} />
-              <span>{item.label}</span>
-            </span>
-          ))}
-        </div>
-        <span>যেকোনো কী-তে ক্লিক করলে সেটির নিবিড় অনুশীলন শুরু হবে</span>
+      {/* Quiet Compact Keyboard Controls Footer */}
+      <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+        {activeKeyDef && (
+          <span>
+            পরবর্তী কী:{' '}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {activeKeyDef.code === 'Space' ? 'Space' : activeKeyDef.en.toUpperCase()}
+              {needsShift ? ' (+ Shift)' : ''}
+            </strong>{' '}
+            · আঙুল: <strong className="text-slate-700 dark:text-slate-300">{activeKeyDef.finger}</strong>
+          </span>
+        )}
+
+        {language === 'bn' && (
+          <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md">
+            <button
+              type="button"
+              onClick={() => setBnLayout('phonetic')}
+              className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
+                bnLayout === 'phonetic'
+                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              অভ্র/ফোনেটিক
+            </button>
+            <button
+              type="button"
+              onClick={() => setBnLayout('bijoy')}
+              className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
+                bnLayout === 'bijoy'
+                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              বিজয় ইউনিকোড
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onToggleHeatmap}
+          aria-pressed={showHeatmap}
+          className={`px-2 py-0.5 rounded border inline-flex items-center gap-1 text-[11px] font-medium transition-colors ${
+            showHeatmap
+              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+              : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          <Flame className="w-3 h-3" />
+          <span>হিটম্যাপ: {showHeatmap ? 'চালু' : 'বন্ধ'}</span>
+        </button>
       </div>
     </div>
   );

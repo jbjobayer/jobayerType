@@ -8,8 +8,10 @@ import {
   ChevronRight,
   Flame,
   Keyboard,
-  Lock,
+  Maximize2,
+  Minimize2,
   RotateCcw,
+  Settings,
   Sliders,
   Sparkles,
   TrendingUp,
@@ -69,6 +71,31 @@ interface SmartLearnViewProps {
 type SmartLearnSubTab = 'practice' | 'dashboard';
 type BanglaTelemetryFilter = 'letter' | 'kars' | 'jukto';
 
+interface RoundMetricSnapshot {
+  wpm: number;
+  wpmDelta: number | null;
+  accuracy: number;
+  accDelta: number | null;
+  score: number;
+  scoreDelta: number | null;
+  newlyUnlocked: string[];
+  stageAdvancedTo: SmartLearnStage | null;
+}
+
+function computeProfileScore(profile: SmartLearnProfileData): number {
+  const hitPoints = Object.values(profile.keyStats).reduce(
+    (sum, s) => sum + (s?.hits ?? 0) * 4,
+    0
+  );
+  return hitPoints + profile.totalRounds * 45;
+}
+
+function formatDelta(val: number | null, suffix = ''): string | null {
+  if (val === null || val === 0) return null;
+  const arrow = val > 0 ? '↑+' : '↓';
+  return `${arrow}${Number.isInteger(val) ? val : val.toFixed(1)}${suffix}`;
+}
+
 export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   user,
   profiles,
@@ -81,6 +108,9 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   const [subTab, setSubTab] = useState<SmartLearnSubTab>('practice');
   const [bnUnitFilter, setBnUnitFilter] = useState<BanglaTelemetryFilter>('letter');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
+  const [autoAdvance, setAutoAdvance] = useState(true);
+  const [focusMode, setFocusMode] = useState(false);
 
   const activeProfile = profiles[language];
   const stageMetas = useMemo(() => getStageMetas(language), [language]);
@@ -100,10 +130,18 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   const [isFocused, setIsFocused] = useState(false);
   const [isRecentlyTyping, setIsRecentlyTyping] = useState(false);
   const [roundOutcome, setRoundOutcome] = useState<RoundApplyOutcome | null>(null);
+  const [lastMetricSnapshot, setLastMetricSnapshot] =
+    useState<RoundMetricSnapshot | null>(null);
+  const [inlineToast, setInlineToast] = useState<{
+    message: string;
+    highlight?: string;
+    isMilestone?: boolean;
+  } | null>(null);
 
   const hiddenInputRef = useRef<HTMLTextAreaElement | null>(null);
   const isComposingRef = useRef(false);
   const typingPulseRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const roundStartMsRef = useRef<number | null>(null);
   const lastKeystrokeMsRef = useRef<number | null>(null);
   const latencySamplesRef = useRef<number[]>([]);
@@ -187,6 +225,8 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
     setLanguage(nextLang);
     setFocusOverride(undefined);
     setConfirmReset(false);
+    setLastMetricSnapshot(null);
+    setInlineToast(null);
     startFreshRound(profiles[nextLang]);
   };
 
@@ -205,6 +245,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   useEffect(() => {
     return () => {
       if (typingPulseRef.current) window.clearTimeout(typingPulseRef.current);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
 
@@ -264,7 +305,8 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
     }
 
     const denom = Math.max(totalG, correctG + errors);
-    const accuracy = denom > 0 ? Math.max(0, Number((((denom - errors) / denom) * 100).toFixed(1))) : 100;
+    const accuracy =
+      denom > 0 ? Math.max(0, Number((((denom - errors) / denom) * 100).toFixed(1))) : 100;
     const charsWithSpaces = Array.from(normalizedTyped.replace(/[\r\n]+/g, '')).length;
     const elapsedMin = Math.max(elapsedSeconds, 1) / 60;
     const grossWpm = charsWithSpaces > 0 ? (charsWithSpaces / 5) / elapsedMin : 0;
@@ -306,6 +348,9 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
           : Math.round((durationSec * 1000) / Math.max(1, Array.from(finalText).length));
 
       const perKeyTelemetry = keystrokeTrackerRef.current.getSummary();
+      const prevScore = computeProfileScore(activeProfile);
+      const prevLastWpm = lastMetricSnapshot?.wpm ?? (activeProfile.avgWpm || null);
+      const prevLastAcc = lastMetricSnapshot?.accuracy ?? (activeProfile.totalRounds > 0 ? activeProfile.avgAccuracy : null);
 
       const outcome = applyRoundResults(activeProfile, {
         targetText: roundPrompt.text,
@@ -317,12 +362,26 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
         perKeyTelemetry,
       });
 
-      setRoundStatus('finished');
-      setElapsedSeconds(durationSec);
-      setRoundOutcome(outcome);
+      const nextScore = computeProfileScore(outcome.updatedProfile);
+      const nextSnapshot: RoundMetricSnapshot = {
+        wpm: outcome.wpm,
+        wpmDelta: prevLastWpm !== null ? Number((outcome.wpm - prevLastWpm).toFixed(1)) : null,
+        accuracy: outcome.accuracy,
+        accDelta:
+          prevLastAcc !== null ? Number((outcome.accuracy - prevLastAcc).toFixed(1)) : null,
+        score: nextScore,
+        scoreDelta: nextScore - prevScore,
+        newlyUnlocked: outcome.newlyUnlocked,
+        stageAdvancedTo: outcome.stageAdvancedTo,
+      };
+      setLastMetricSnapshot(nextSnapshot);
+
       if (soundEnabled) playKeySound('complete');
 
-      // Persist locally first so page reload never loses state
+      // Prevent useEffect from double-generating when activeProfile updates
+      lastInitialRoundsRef.current = outcome.updatedProfile.totalRounds;
+
+      // Persist locally & cloud
       saveLocalSmartLearnProfile(outcome.updatedProfile);
       onUpdateProfile(outcome.updatedProfile);
 
@@ -354,11 +413,69 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
           console.error(err)
         );
       }
+
+      if (autoAdvance) {
+        // Keybr-style automatic seamless transition to the next adaptive lesson!
+        const nextPrompt = generateAdaptiveRound(outcome.updatedProfile, {
+          focusOverride: focusOverride,
+          previousText: roundPrompt.text,
+        });
+
+        clearHiddenInput();
+        setTypedText('');
+        setRoundStatus('idle');
+        setElapsedSeconds(0);
+        setRoundOutcome(null);
+        roundStartMsRef.current = null;
+        lastKeystrokeMsRef.current = null;
+        latencySamplesRef.current = [];
+        keystrokeTrackerRef.current = createKeystrokeTracker(
+          nextPrompt.words,
+          outcome.updatedProfile.language
+        );
+        setRoundPrompt(nextPrompt);
+        submittingRoundRef.current = false;
+
+        // Show non-blocking inline milestone / completion notice
+        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+        if (outcome.stageAdvancedTo) {
+          const stMeta = stageMetas.find((s) => s.stage === outcome.stageAdvancedTo);
+          setInlineToast({
+            message: `ধাপ সম্পন্ন! নতুন ধাপে উন্নীত হয়েছেন: ${stMeta?.titleBn ?? ''}`,
+            isMilestone: true,
+          });
+        } else if (outcome.newlyUnlocked.length > 0) {
+          setInlineToast({
+            message: `নতুন অক্ষর আনলক হয়েছে:`,
+            highlight: outcome.newlyUnlocked
+              .map((u) => (language === 'en' ? u.toUpperCase() : u))
+              .join(', '),
+            isMilestone: true,
+          });
+        } else {
+          setInlineToast({
+            message: `রাউন্ড সম্পন্ন: ${outcome.wpm} WPM · ${outcome.accuracy}% সঠিকতা — পরবর্তী ধাপ লোড হয়েছে`,
+            isMilestone: false,
+          });
+        }
+        toastTimerRef.current = window.setTimeout(() => {
+          setInlineToast(null);
+        }, 4200);
+
+        requestAnimationFrame(() => {
+          hiddenInputRef.current?.focus({ preventScroll: true });
+        });
+      } else {
+        setRoundStatus('finished');
+        setElapsedSeconds(durationSec);
+        setRoundOutcome(outcome);
+      }
     },
     [
       roundStatus,
       elapsedSeconds,
       activeProfile,
+      lastMetricSnapshot,
       roundPrompt,
       soundEnabled,
       onUpdateProfile,
@@ -366,6 +483,10 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
       language,
       onAddHistoryItem,
       history,
+      autoAdvance,
+      focusOverride,
+      clearHiddenInput,
+      stageMetas,
     ]
   );
 
@@ -412,7 +533,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   );
 
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    if (roundStatus === 'finished') return;
+    if (roundStatus === 'finished' || submittingRoundRef.current) return;
     const rawVal = e.currentTarget.value;
     if (isComposingRef.current) {
       if (roundStatus === 'idle' && rawVal.length > 0) {
@@ -451,7 +572,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
     }
   };
 
-  // Allow quick Enter shortcut on finished summary to launch next adaptive round immediately
+  // Allow quick Enter shortcut if Auto-Advance was turned off
   useEffect(() => {
     if (subTab !== 'practice' || roundStatus !== 'finished') return;
     const onWindowKeyDown = (e: KeyboardEvent) => {
@@ -471,6 +592,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
       currentStage: stage,
       updatedAtMs: Date.now(),
     };
+    lastInitialRoundsRef.current = updated.totalRounds;
     saveLocalSmartLearnProfile(updated);
     onUpdateProfile(updated);
     if (isCloudSyncEligible(user)) {
@@ -486,6 +608,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
       autoDifficulty: !activeProfile.autoDifficulty,
       updatedAtMs: Date.now(),
     };
+    lastInitialRoundsRef.current = updated.totalRounds;
     saveLocalSmartLearnProfile(updated);
     onUpdateProfile(updated);
     if (isCloudSyncEligible(user)) {
@@ -496,7 +619,6 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   const handleDrillUnit = (units: string[]) => {
     setFocusOverride(units);
     setSubTab('practice');
-    // Pick appropriate stage if drilling Bangla kars or jukto
     let targetStage: SmartLearnStage | undefined;
     if (language === 'bn' && units.length > 0) {
       const sample = units[0];
@@ -516,6 +638,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
       targetWpm: clamped,
       updatedAtMs: Date.now(),
     };
+    lastInitialRoundsRef.current = updated.totalRounds;
     saveLocalSmartLearnProfile(updated);
     onUpdateProfile(updated);
     if (isCloudSyncEligible(user)) {
@@ -529,6 +652,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
       showKeyboardHint: !(activeProfile.showKeyboardHint ?? true),
       updatedAtMs: Date.now(),
     };
+    lastInitialRoundsRef.current = updated.totalRounds;
     saveLocalSmartLearnProfile(updated);
     onUpdateProfile(updated);
     if (isCloudSyncEligible(user)) {
@@ -542,6 +666,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
       showHeatmap: !(activeProfile.showHeatmap ?? true),
       updatedAtMs: Date.now(),
     };
+    lastInitialRoundsRef.current = updated.totalRounds;
     saveLocalSmartLearnProfile(updated);
     onUpdateProfile(updated);
     if (isCloudSyncEligible(user)) {
@@ -551,6 +676,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
 
   const handleResetLanguageTrack = () => {
     const fresh = createDefaultSmartLearnProfile(user.uid, language);
+    lastInitialRoundsRef.current = fresh.totalRounds;
     saveLocalSmartLearnProfile(fresh);
     onUpdateProfile(fresh);
     if (isCloudSyncEligible(user)) {
@@ -558,10 +684,12 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
     }
     setConfirmReset(false);
     setFocusOverride(undefined);
+    setLastMetricSnapshot(null);
+    setInlineToast(null);
     startFreshRound(fresh);
   };
 
-  // Key grid items to display in telemetry strip
+  // Key grid items for Keybr "All keys" row
   const displayedTelemetryUnits = useMemo(() => {
     if (language === 'en') {
       const byUnit = new Map(telemetry.allUnits.map((u) => [u.unit, u]));
@@ -594,87 +722,123 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   const currentStageMeta =
     stageMetas.find((s) => s.stage === roundPrompt.stage) ?? stageMetas[0];
 
+  // Keybr Telemetry Row calculations
+  const primaryUnitMetric = unitMetricsByKey.get(roundPrompt.primaryFocusKey);
+  const profileScore = computeProfileScore(activeProfile);
+  const displayedWpm =
+    roundStatus === 'running'
+      ? liveMetrics.wpm
+      : lastMetricSnapshot?.wpm ?? activeProfile.avgWpm;
+  const displayedAccuracy =
+    roundStatus === 'running'
+      ? liveMetrics.accuracy
+      : lastMetricSnapshot?.accuracy ??
+        (activeProfile.totalRounds > 0 ? activeProfile.avgAccuracy : 100);
+  const displayedScore = lastMetricSnapshot?.score ?? profileScore;
+
+  const wpmDeltaText =
+    roundStatus === 'idle' ? formatDelta(lastMetricSnapshot?.wpmDelta ?? null, ' wpm') : null;
+  const accDeltaText =
+    roundStatus === 'idle' ? formatDelta(lastMetricSnapshot?.accDelta ?? null, '%') : null;
+  const scoreDeltaText =
+    roundStatus === 'idle' ? formatDelta(lastMetricSnapshot?.scoreDelta ?? null) : null;
+
+  const todayKey = getTodayDateKey();
+  const todaySeconds = activeProfile.dailyStats[todayKey]?.seconds ?? 0;
+  const dailyGoalMinutes = 20;
+  const dailyGoalPct = Math.min(
+    100,
+    Math.round((todaySeconds / (dailyGoalMinutes * 60)) * 100)
+  );
+
+  const learningRateLabel = !primaryUnitMetric || primaryUnitMetric.attempts < 4
+    ? 'অনিশ্চিত (Uncertain)'
+    : primaryUnitMetric.status === 'strong'
+      ? 'দক্ষ (Confident)'
+      : primaryUnitMetric.status === 'weak'
+        ? 'উন্নতি প্রয়োজন'
+        : 'অগ্রসর হচ্ছে';
+
   return (
-    <div className="space-y-6">
-      {/* Smart Learn Top Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-4">
-        <div>
-          <div className="flex items-center gap-2">
+    <div className="space-y-5">
+      {/* Top Language & Mode Header (hidden in Focus Mode for ultra-clean distraction-free typing) */}
+      {!focusMode && (
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-3.5">
+          <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs">
               <Sparkles className="w-4 h-4" />
             </span>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Smart Learn
-            </h1>
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/70">
-              অ্যাডাপ্টিভ সিস্টেম
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            আপনার দুর্বল অক্ষর বিশ্লেষণ করে স্বয়ংক্রিয়ভাবে নতুন অনুশীলন তৈরি হয়
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Independent Language Track Switcher: English Smart Learn vs বাংলা Smart Learn */}
-          <div
-            role="group"
-            aria-label="Smart Learn ভাষা নির্বাচন"
-            className="neu-well p-1 rounded-xl inline-flex items-center gap-1"
-          >
-            <button
-              type="button"
-              onClick={() => handleSwitchLanguage('en')}
-              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
-                language === 'en'
-                  ? 'neu-tab-active'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              English Smart Learn
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSwitchLanguage('bn')}
-              className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
-                language === 'bn'
-                  ? 'neu-tab-active'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              বাংলা Smart Learn
-            </button>
+            <div>
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+                Smart Learn
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Keybr-স্টাইল অ্যাডাপ্টিভ টাইপিং · শেষ হলেই স্বয়ংক্রিয়ভাবে পরবর্তী ধাপ আসবে
+              </p>
+            </div>
           </div>
 
-          {/* Sub-view Toggle: Practice vs Progress Dashboard */}
-          <div className="neu-well p-1 rounded-xl inline-flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setSubTab('practice')}
-              className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                subTab === 'practice'
-                  ? 'neu-tab-active'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Independent Language Switcher: English vs Bangla */}
+            <div
+              role="group"
+              aria-label="Smart Learn ভাষা নির্বাচন"
+              className="neu-well p-1 rounded-xl inline-flex items-center gap-1"
             >
-              <Keyboard className="w-3.5 h-3.5" />
-              <span>অনুশীলন</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab('dashboard')}
-              className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                subTab === 'dashboard'
-                  ? 'neu-tab-active'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span>ড্যাশবোর্ড</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchLanguage('en')}
+                className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                  language === 'en'
+                    ? 'neu-tab-active'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                English Smart Learn
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchLanguage('bn')}
+                className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                  language === 'bn'
+                    ? 'neu-tab-active'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                বাংলা Smart Learn
+              </button>
+            </div>
+
+            {/* Practice vs Dashboard Sub-Tab */}
+            <div className="neu-well p-1 rounded-xl inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setSubTab('practice')}
+                className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                  subTab === 'practice'
+                    ? 'neu-tab-active'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Keyboard className="w-3.5 h-3.5" />
+                <span>অনুশীলন</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubTab('dashboard')}
+                className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                  subTab === 'dashboard'
+                    ? 'neu-tab-active'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>ড্যাশবোর্ড</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {subTab === 'dashboard' ? (
         <SmartLearnDashboard
@@ -687,126 +851,151 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
           }}
         />
       ) : (
-        <div className="space-y-5">
-          {/* Curriculum Stage Stepper & Auto-Difficulty Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 rounded-xl px-4 py-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {stageMetas.map((s) => {
-                const isActive = activeProfile.currentStage === s.stage;
-                return (
-                  <button
-                    key={s.stage}
-                    type="button"
-                    onClick={() => handleSelectStage(s.stage)}
-                    title={s.subtitleBn}
-                    className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                      isActive
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700'
-                    }`}
-                  >
-                    {s.titleBn}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 inline-flex items-center gap-2 text-xs">
-                <span className="text-slate-500 dark:text-slate-400">লক্ষ্য গতি:</span>
-                <button
-                  type="button"
-                  onClick={() => handleUpdateTargetWpm(activeTargetWpm - 5)}
-                  className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-200 dark:hover:bg-slate-700"
-                  aria-label="লক্ষ্য গতি কমান"
-                >
-                  -
-                </button>
-                <span className="font-mono-tabular font-bold text-blue-600 dark:text-blue-400">
-                  {activeTargetWpm} WPM
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleUpdateTargetWpm(activeTargetWpm + 5)}
-                  className="w-5 h-5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-200 dark:hover:bg-slate-700"
-                  aria-label="লক্ষ্য গতি বাড়ান"
-                >
-                  +
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleToggleKeyboardHint}
-                aria-pressed={showKeyboard}
-                className={`h-8 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap ${
-                  showKeyboard
-                    ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
-                    : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                <Keyboard className="w-3.5 h-3.5" />
-                <span>কীবোর্ড গাইড</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleAutoDifficulty}
-                aria-pressed={activeProfile.autoDifficulty}
-                className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap ${
-                  activeProfile.autoDifficulty
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                <Sliders className="w-3.5 h-3.5" />
+        <div className="max-w-4xl mx-auto space-y-6">
+          {/* Non-blocking Round Auto-Advance Notification Banner */}
+          {inlineToast && (
+            <div
+              className={`px-4 py-2 rounded-lg border text-xs font-medium flex items-center justify-between gap-3 transition-all ${
+                inlineToast.isMilestone
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                  : 'bg-blue-50/80 dark:bg-blue-950/40 border-blue-200/80 dark:border-blue-800/70 text-blue-800 dark:text-blue-200'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>
-                  অটো-কঠিনতা: {activeProfile.autoDifficulty ? 'চালু' : 'বন্ধ'}
+                  {inlineToast.message}{' '}
+                  {inlineToast.highlight && (
+                    <strong className="font-bold underline">{inlineToast.highlight}</strong>
+                  )}
                 </span>
-              </button>
-
-              {confirmReset ? (
-                <div className="inline-flex items-center gap-1.5 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg px-2.5 h-8">
-                  <button
-                    type="button"
-                    onClick={handleResetLanguageTrack}
-                    className="text-xs font-bold text-red-600 dark:text-red-400 hover:underline"
-                  >
-                    রিসেট নিশ্চিত
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                  >
-                    বাতিল
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-                >
-                  রিসেট
-                </button>
-              )}
+              </span>
+              <span className="text-[11px] opacity-75 whitespace-nowrap">
+                সরাসরি টাইপ চালিয়ে যান
+              </span>
             </div>
-          </div>
+          )}
 
-          {/* Per-Key Mastery Strip (Click any key/unit to drill it) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-4 py-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                <span>অক্ষর দক্ষতা মিটার</span>
-                <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                  (যেকোনো অক্ষরে ক্লিক করলে সেটির অনুশীলন শুরু হবে)
+          {/* KEYBR-STYLE COMPACT TELEMETRY HEADER */}
+          <div className="bg-slate-50/70 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-2.5 text-xs">
+            {/* Row 1: Metrics + Top-Right Action Icons (exactly like Keybr screenshot) */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="grid grid-cols-[84px_1fr] items-baseline gap-x-3">
+                <span className="text-right font-semibold text-slate-500 dark:text-slate-400">
+                  Metrics:
                 </span>
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono-tabular text-slate-700 dark:text-slate-200">
+                  <span>
+                    Speed:{' '}
+                    <strong className="text-slate-900 dark:text-white">
+                      {displayedWpm} wpm
+                    </strong>
+                    {wpmDeltaText && (
+                      <span
+                        className={`ml-1 text-[11px] ${
+                          (lastMetricSnapshot?.wpmDelta ?? 0) >= 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-red-500'
+                        }`}
+                      >
+                        ({wpmDeltaText})
+                      </span>
+                    )}
+                  </span>
+
+                  <span>
+                    Accuracy:{' '}
+                    <strong className="text-slate-900 dark:text-white">
+                      {displayedAccuracy}%
+                    </strong>
+                    {accDeltaText && (
+                      <span
+                        className={`ml-1 text-[11px] ${
+                          (lastMetricSnapshot?.accDelta ?? 0) >= 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-red-500'
+                        }`}
+                      >
+                        ({accDeltaText})
+                      </span>
+                    )}
+                  </span>
+
+                  <span>
+                    Score:{' '}
+                    <strong className="text-slate-900 dark:text-white">
+                      {displayedScore.toLocaleString()}
+                    </strong>
+                    {scoreDeltaText && (
+                      <span className="ml-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                        ({scoreDeltaText})
+                      </span>
+                    )}
+                  </span>
+                </div>
               </div>
 
-              <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+              {/* Compact Keybr-style Utility Icon Cluster */}
+              <div className="flex items-center gap-1 ml-auto">
+                <button
+                  type="button"
+                  onClick={() =>
+                    startFreshRound(activeProfile, {
+                      stageOverride: roundPrompt.stage,
+                      focusUnitsOverride: focusOverride,
+                      previousText: roundPrompt.text,
+                    })
+                  }
+                  title="নতুন অনুশীলন (Esc)"
+                  aria-label="নতুন অনুশীলন"
+                  className="w-7 h-7 rounded-md inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFocusMode((f) => !f)}
+                  title={focusMode ? 'স্বাভাবিক ভিউ' : 'ফোকাস মোড'}
+                  aria-label="ফোকাস মোড"
+                  className={`w-7 h-7 rounded-md inline-flex items-center justify-center transition-colors ${
+                    focusMode
+                      ? 'bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400'
+                      : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {focusMode ? (
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsDrawer((s) => !s)}
+                  title="সেটিংস ও ধাপ নির্বাচন"
+                  aria-label="সেটিংস ও ধাপ"
+                  aria-expanded={showSettingsDrawer}
+                  className={`w-7 h-7 rounded-md inline-flex items-center justify-center transition-colors ${
+                    showSettingsDrawer
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: All keys (Keybr compact squares: green unlocked, gray slashed locked) */}
+            <div className="grid grid-cols-[84px_1fr] items-start gap-x-3">
+              <span className="text-right font-semibold text-slate-500 dark:text-slate-400 pt-1">
+                All keys:
+              </span>
+              <div className="space-y-1.5">
                 {language === 'bn' && (
-                  <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg mr-1">
+                  <div className="inline-flex items-center gap-1 bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-md mb-0.5">
                     {(
                       [
                         { id: 'letter', label: 'বর্ণ' },
@@ -818,7 +1007,7 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                         key={f.id}
                         type="button"
                         onClick={() => setBnUnitFilter(f.id)}
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
+                        className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
                           bnUnitFilter === f.id
                             ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
                             : 'text-slate-600 dark:text-slate-300'
@@ -829,138 +1018,103 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                     ))}
                   </div>
                 )}
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" /> সবল
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-blue-500" /> অনুশীলনরত
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-red-500" /> দুর্বল
-                </span>
-              </div>
-            </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {displayedTelemetryUnits.map((item) => {
-                const isPrimaryTarget = roundPrompt.primaryFocusKey === item.unit;
-                const isFocusedUnit = roundPrompt.focusUnits.includes(item.unit);
-                const isLocked =
-                  language === 'en' || bnUnitFilter === 'letter'
-                    ? item.status === 'locked'
-                    : false;
+                <div className="flex flex-wrap gap-1">
+                  {displayedTelemetryUnits.map((item) => {
+                    const isPrimaryTarget = roundPrompt.primaryFocusKey === item.unit;
+                    const isLocked =
+                      language === 'en' || bnUnitFilter === 'letter'
+                        ? item.status === 'locked'
+                        : false;
 
-                const statusStyles = isLocked
-                  ? 'bg-slate-100/70 dark:bg-slate-950 border-slate-200/60 dark:border-slate-800/70 text-slate-400 dark:text-slate-600 opacity-60'
-                  : item.status === 'weak'
-                    ? 'bg-red-50 dark:bg-red-950/45 border-red-300 dark:border-red-800 text-red-700 dark:text-red-300'
-                    : item.status === 'strong'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-blue-50/70 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300';
-
-                const fillBarColor =
-                  item.status === 'weak'
-                    ? 'bg-red-500'
-                    : item.status === 'strong'
-                      ? 'bg-emerald-500'
-                      : 'bg-blue-500';
-
-                return (
-                  <button
-                    key={item.unit}
-                    type="button"
-                    onClick={() => handleDrillUnit([item.unit])}
-                    title={
-                      isLocked
-                        ? `${item.unit} — ক্লিক করে সরাসরি অনুশীলন করুন`
-                        : `${item.unit} · সঠিকতা ${item.accuracy}% · গতি ${item.unitWpm} WPM · আত্মবিশ্বাস ${item.confidence}%`
+                    let tileClass =
+                      'bg-emerald-600/90 border-emerald-700 text-white';
+                    if (isLocked) {
+                      tileClass =
+                        'bg-slate-200/70 dark:bg-slate-800/70 border-slate-300/80 dark:border-slate-700 text-slate-500 dark:text-slate-400';
+                    } else if (item.status === 'weak') {
+                      tileClass =
+                        'bg-red-500 border-red-600 text-white';
+                    } else if (item.status === 'learning') {
+                      tileClass =
+                        item.attempts > 0
+                          ? 'bg-emerald-600/80 border-emerald-700 text-white'
+                          : 'bg-sky-600/85 border-sky-700 text-white';
                     }
-                    className={`relative min-w-[36px] h-10 px-2 pb-1 rounded-lg border text-sm font-bold inline-flex items-center justify-center gap-1 transition-all overflow-hidden ${statusStyles} ${
-                      isPrimaryTarget
-                        ? 'ring-2 ring-blue-600 ring-offset-1 dark:ring-offset-slate-900'
-                        : isFocusedUnit
-                          ? 'ring-1 ring-blue-400/70'
-                          : ''
-                    }`}
-                  >
-                    <span>{language === 'en' ? item.unit.toUpperCase() : item.unit}</span>
-                    {isLocked && <Lock className="w-2.5 h-2.5 opacity-60" />}
-                    {!isLocked && item.attempts > 0 && (
-                      <span className="absolute bottom-0 inset-x-0 h-[3px] bg-slate-200/70 dark:bg-slate-800">
-                        <span
-                          className={`block h-full ${fillBarColor}`}
-                          style={{ width: `${Math.min(100, Math.max(8, item.confidence))}%` }}
-                        />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
-          {/* Minimal Monkeytype-Style Direct Typing Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-[0_6px_30px_rgba(15,23,42,0.04)] overflow-hidden relative">
-            {/* Top 2px live progress bar */}
-            <div className="h-[3px] w-full bg-slate-100 dark:bg-slate-800">
-              <div
-                className="h-full bg-blue-600 dark:bg-blue-500 transition-all duration-150"
-                style={{
-                  width: `${roundStatus === 'finished' ? 100 : liveMetrics.progressPct}%`,
-                }}
-              />
-            </div>
-
-            {/* Clean Top Metric Strip */}
-            <div className="px-5 sm:px-7 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-                <div>
-                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 block">
-                    গতি (WPM)
-                  </span>
-                  <span className="text-lg font-bold font-mono-tabular text-blue-600 dark:text-blue-400">
-                    {roundStatus === 'finished' && roundOutcome
-                      ? roundOutcome.wpm
-                      : liveMetrics.wpm}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 block">
-                    সঠিকতা
-                  </span>
-                  <span className="text-lg font-bold font-mono-tabular text-emerald-600 dark:text-emerald-400">
-                    {roundStatus === 'finished' && roundOutcome
-                      ? roundOutcome.accuracy
-                      : liveMetrics.accuracy}
-                    %
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 block">
-                    অগ্রগতি
-                  </span>
-                  <span className="text-lg font-bold font-mono-tabular text-slate-800 dark:text-slate-200">
-                    {roundStatus === 'finished' ? 100 : liveMetrics.progressPct}%
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 block">
-                    সময়
-                  </span>
-                  <span className="text-lg font-bold font-mono-tabular text-slate-600 dark:text-slate-300">
-                    {formatClock(elapsedSeconds)}
-                  </span>
+                    return (
+                      <button
+                        key={item.unit}
+                        type="button"
+                        onClick={() => handleDrillUnit([item.unit])}
+                        title={
+                          isLocked
+                            ? `${item.unit} — ক্লিক করে সরাসরি অনুশীলন করুন`
+                            : `${item.unit} · সঠিকতা ${item.accuracy}% · গতি ${item.unitWpm} WPM`
+                        }
+                        className={`relative min-w-[23px] h-[24px] px-1 rounded-[3px] border text-[11px] font-bold font-mono-tabular inline-flex items-center justify-center transition-transform hover:scale-105 overflow-hidden ${tileClass} ${
+                          isPrimaryTarget
+                            ? 'ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-slate-900'
+                            : ''
+                        }`}
+                      >
+                        <span className="relative z-10">
+                          {language === 'en' ? item.unit.toUpperCase() : item.unit}
+                        </span>
+                        {/* Diagonal slash on locked keys just like Keybr */}
+                        {isLocked && (
+                          <svg
+                            viewBox="0 0 20 20"
+                            aria-hidden="true"
+                            className="absolute inset-0 w-full h-full text-slate-400/80 dark:text-slate-500/80 pointer-events-none"
+                          >
+                            <line
+                              x1="2"
+                              y1="18"
+                              x2="18"
+                              y2="2"
+                              stroke="currentColor"
+                              strokeWidth="1.4"
+                            />
+                          </svg>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+            </div>
 
-              <div className="flex items-center gap-2">
-                <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800/80 px-2.5 py-1.5 rounded-lg">
-                  <span className="text-slate-400">টার্গেট:</span>
-                  <span className="font-bold text-blue-600 dark:text-blue-400">
-                    {roundPrompt.focusUnits.join('  ')}
-                  </span>
-                </div>
-
+            {/* Row 3: Current key */}
+            <div className="grid grid-cols-[84px_1fr] items-center gap-x-3">
+              <span className="text-right font-semibold text-slate-500 dark:text-slate-400">
+                Current key:
+              </span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700 dark:text-slate-300">
+                <span className="min-w-[23px] h-[23px] px-1.5 rounded-[3px] bg-emerald-600 text-white font-bold font-mono-tabular inline-flex items-center justify-center text-xs">
+                  {language === 'en'
+                    ? roundPrompt.primaryFocusKey.toUpperCase()
+                    : roundPrompt.primaryFocusKey}
+                </span>
+                <span className="font-mono-tabular">
+                  Last speed:{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    {primaryUnitMetric?.unitWpm ?? 0} wpm
+                  </strong>{' '}
+                  ({primaryUnitMetric?.recentAccuracy ?? 100}%)
+                </span>
+                <span className="font-mono-tabular">
+                  Confidence:{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    {primaryUnitMetric?.confidence ?? 0}%
+                  </strong>
+                </span>
+                <span>
+                  Learning rate:{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    {learningRateLabel}
+                  </strong>
+                </span>
                 {focusOverride && (
                   <button
                     type="button"
@@ -968,265 +1122,335 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                       setFocusOverride(undefined);
                       startFreshRound(activeProfile, { previousText: roundPrompt.text });
                     }}
-                    className="h-8 px-2.5 rounded-lg text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 transition-colors"
+                    className="text-blue-600 dark:text-blue-400 font-semibold hover:underline"
                   >
                     অটো ফোকাসে ফিরুন
                   </button>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    startFreshRound(activeProfile, {
-                      stageOverride: roundPrompt.stage,
-                      focusUnitsOverride: focusOverride,
-                      previousText: roundPrompt.text,
-                    })
-                  }
-                  title="নতুন রাউন্ড (Esc)"
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 transition-colors"
-                >
-                  <ArrowLeftRight className="w-3.5 h-3.5" />
-                  <span>নতুন লেখা</span>
-                </button>
               </div>
             </div>
 
-            {roundStatus === 'finished' && roundOutcome ? (
-              /* Round Evaluation View */
-              <div className="p-6 sm:p-8 space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                      <CheckCircle2 className="w-5 h-5" />
-                    </span>
-                    <div>
-                      <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                        রাউন্ড সম্পন্ন হয়েছে!
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {currentStageMeta.titleBn} · {formatClock(elapsedSeconds)}
-                      </p>
-                    </div>
-                  </div>
+            {/* Row 4: Stage & Target Goal */}
+            <div className="grid grid-cols-[84px_1fr] items-center gap-x-3">
+              <span className="text-right font-semibold text-slate-500 dark:text-slate-400">
+                Stage:
+              </span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700 dark:text-slate-300">
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {currentStageMeta.titleBn}
+                </span>
+                <span aria-hidden="true" className="text-slate-400">·</span>
+                <span>
+                  লক্ষ্য গতি: <strong className="font-mono-tabular">{activeTargetWpm} WPM</strong>
+                </span>
+                <span aria-hidden="true" className="text-slate-400">·</span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  {roundPrompt.roundReasonBn}
+                </span>
+              </div>
+            </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {roundOutcome.weakUnitsFound.length > 0 && (
+            {/* Row 5: Daily goal */}
+            <div className="grid grid-cols-[84px_1fr] items-center gap-x-3">
+              <span className="text-right font-semibold text-slate-500 dark:text-slate-400">
+                Daily goal:
+              </span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono-tabular text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                  {dailyGoalPct}% / {dailyGoalMinutes} minutes
+                </span>
+                <div className="flex-1 max-w-md h-2 rounded-xs bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${Math.max(dailyGoalPct > 0 ? 4 : 0, dailyGoalPct)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Optional Expandable Stage & Preferences Strip (toggled by Gear icon) */}
+            {showSettingsDrawer && (
+              <div className="pt-3 mt-2 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {stageMetas.map((s) => {
+                    const isActive = activeProfile.currentStage === s.stage;
+                    return (
                       <button
+                        key={s.stage}
                         type="button"
-                        onClick={() =>
-                          handleDrillUnit(roundOutcome.weakUnitsFound.slice(0, 4))
-                        }
-                        className="h-10 px-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
+                        onClick={() => handleSelectStage(s.stage)}
+                        className={`h-7 px-2.5 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                          isActive
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-blue-400'
+                        }`}
                       >
-                        <Flame className="w-3.5 h-3.5" />
-                        <span>
-                          ভুল হওয়া ({roundOutcome.weakUnitsFound.slice(0, 3).join(', ')}) চর্চা করুন
-                        </span>
+                        {s.titleBn}
                       </button>
-                    )}
+                    );
+                  })}
+                </div>
 
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="h-7 px-2 rounded-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 inline-flex items-center gap-1.5 text-[11px]">
+                    <span className="text-slate-500">Target WPM:</span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setFocusOverride(undefined);
-                        startFreshRound(activeProfile, { previousText: roundPrompt.text });
-                      }}
-                      className="neu-btn-primary h-10 px-5 rounded-xl text-sm font-semibold inline-flex items-center gap-2"
+                      onClick={() => handleUpdateTargetWpm(activeTargetWpm - 5)}
+                      className="w-4 h-4 rounded bg-slate-100 dark:bg-slate-800 font-bold"
                     >
-                      <span>পরবর্তী রাউন্ড</span>
-                      <ArrowRight className="w-4 h-4" />
+                      -
+                    </button>
+                    <span className="font-mono-tabular font-bold text-blue-600 dark:text-blue-400">
+                      {activeTargetWpm}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateTargetWpm(activeTargetWpm + 5)}
+                      className="w-4 h-4 rounded bg-slate-100 dark:bg-slate-800 font-bold"
+                    >
+                      +
                     </button>
                   </div>
-                </div>
 
-                {/* Adaptive Highlights: Newly Unlocked / Stage Up */}
-                {(roundOutcome.newlyUnlocked.length > 0 || roundOutcome.stageAdvancedTo) && (
-                  <div className="p-4 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex flex-wrap items-center gap-4 text-sm">
-                    {roundOutcome.newlyUnlocked.length > 0 && (
-                      <div className="flex items-center gap-2 text-blue-800 dark:text-blue-200 font-semibold">
-                        <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                        <span>
-                          নতুন অক্ষর আনলক হয়েছে:{' '}
-                          <strong className="text-base px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-700">
-                            {roundOutcome.newlyUnlocked.join(', ')}
-                          </strong>
-                        </span>
-                      </div>
-                    )}
-                    {roundOutcome.stageAdvancedTo && (
-                      <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
-                        <TrendingUp className="w-4 h-4" />
-                        <span>
-                          উন্নীত! নতুন ধাপ:{' '}
-                          {
-                            stageMetas.find((s) => s.stage === roundOutcome.stageAdvancedTo)
-                              ?.titleBn
-                          }
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 4 Result Boxes */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                  <div className="p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/70">
-                    <span className="text-xs font-medium text-blue-700 dark:text-blue-300">
-                      গতি (WPM)
-                    </span>
-                    <p className="mt-1 text-3xl font-bold font-mono-tabular text-blue-600 dark:text-blue-400">
-                      {roundOutcome.wpm}
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      CPM
-                    </span>
-                    <p className="mt-1 text-3xl font-bold font-mono-tabular text-slate-900 dark:text-white">
-                      {roundOutcome.cpm}
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      সঠিকতা
-                    </span>
-                    <p className="mt-1 text-3xl font-bold font-mono-tabular text-emerald-600 dark:text-emerald-400">
-                      {roundOutcome.accuracy}%
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      ভুল সংখ্যা
-                    </span>
-                    <p className="mt-1 text-3xl font-bold font-mono-tabular text-slate-800 dark:text-slate-200">
-                      {toBanglaDigits(roundOutcome.errorCount)}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Per-Unit Breakdown & Confusion Matrix Summary for This Round */}
-                {roundOutcome.roundUnitBreakdown.length > 0 && (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                      <span className="font-semibold">
-                        এই রাউন্ডে প্রতি-অক্ষরের গতি ও নির্ভুলতা:
-                      </span>
-                      {roundOutcome.correctedErrors > 0 && (
-                        <span>
-                          Backspace দিয়ে সংশোধিত ভুল:{' '}
-                          <strong className="text-amber-600 dark:text-amber-400 font-mono-tabular">
-                            {toBanglaDigits(roundOutcome.correctedErrors)}
-                          </strong>
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {roundOutcome.roundUnitBreakdown.slice(0, 16).map((u) => (
-                        <span
-                          key={u.unit}
-                          className={`px-2.5 py-1 rounded-lg border text-xs font-mono-tabular inline-flex items-center gap-1.5 ${
-                            u.misses > 0
-                              ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900 text-red-700 dark:text-red-300'
-                              : 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300'
-                          }`}
-                        >
-                          <span className="font-bold text-sm">{u.unit}</span>
-                          {u.unitWpm ? (
-                            <span className="opacity-75">{u.unitWpm} WPM ·</span>
-                          ) : null}
-                          {u.misses > 0 ? (
-                            <span>{toBanglaDigits(u.misses)} ভুল</span>
-                          ) : (
-                            <span>{toBanglaDigits(u.hits)} সঠিক</span>
-                          )}
-                        </span>
-                      ))}
-                    </div>
-
-                    {roundOutcome.confusionPairsFound.length > 0 && (
-                      <div className="pt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                        <span className="font-semibold">এই রাউন্ডের বিভ্রান্তি:</span>
-                        {roundOutcome.confusionPairsFound.map((p) => (
-                          <span
-                            key={`${p.expected}->${p.actual}`}
-                            className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 font-mono-tabular"
-                          >
-                            {p.expected} → {p.actual} ({toBanglaDigits(p.count)})
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-                  <span>পরবর্তী অ্যাডাপ্টিভ রাউন্ড শুরু করতে Enter চাপুন</span>
                   <button
                     type="button"
-                    onClick={() => setSubTab('dashboard')}
-                    className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                    onClick={() => setAutoAdvance((v) => !v)}
+                    aria-pressed={autoAdvance}
+                    className={`h-7 px-2.5 rounded-md border text-[11px] font-semibold transition-colors ${
+                      autoAdvance
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
                   >
-                    <span>সম্পূর্ণ ড্যাশবোর্ড দেখুন</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    অটো পরবর্তী ধাপ: {autoAdvance ? 'চালু' : 'বন্ধ'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleAutoDifficulty}
+                    aria-pressed={activeProfile.autoDifficulty}
+                    className={`h-7 px-2.5 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                      activeProfile.autoDifficulty
+                        ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
+                        : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <Sliders className="w-3 h-3" />
+                    <span>অটো-কঠিনতা: {activeProfile.autoDifficulty ? 'চালু' : 'বন্ধ'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleKeyboardHint}
+                    aria-pressed={showKeyboard}
+                    className={`h-7 px-2.5 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                      showKeyboard
+                        ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
+                        : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <Keyboard className="w-3 h-3" />
+                    <span>কীবোর্ড: {showKeyboard ? 'দৃশ্যমান' : 'লুকানো'}</span>
+                  </button>
+
+                  {confirmReset ? (
+                    <div className="inline-flex items-center gap-1.5 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-md px-2 h-7">
+                      <button
+                        type="button"
+                        onClick={handleResetLanguageTrack}
+                        className="text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline"
+                      >
+                        নিশ্চিত রিসেট
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(false)}
+                        className="text-[11px] text-slate-500"
+                      >
+                        বাতিল
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(true)}
+                      className="h-7 px-2 rounded-md text-[11px] text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                    >
+                      রিসেট
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* KEYBR-STYLE MINIMAL DIRECT TYPING AREA */}
+          {roundStatus === 'finished' && roundOutcome ? (
+            /* Manual Round Summary (shown only when user explicitly turns Auto-Advance OFF) */
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                      রাউন্ড সম্পন্ন হয়েছে!
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {currentStageMeta.titleBn} · {formatClock(elapsedSeconds)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {roundOutcome.weakUnitsFound.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleDrillUnit(roundOutcome.weakUnitsFound.slice(0, 4))
+                      }
+                      className="h-10 px-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <Flame className="w-3.5 h-3.5" />
+                      <span>
+                        ভুল ({roundOutcome.weakUnitsFound.slice(0, 3).join(', ')}) চর্চা করুন
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFocusOverride(undefined);
+                      startFreshRound(activeProfile, { previousText: roundPrompt.text });
+                    }}
+                    className="neu-btn-primary h-10 px-5 rounded-xl text-sm font-semibold inline-flex items-center gap-2"
+                  >
+                    <span>পরবর্তী রাউন্ড</span>
+                    <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
               </div>
-            ) : (
-              /* Direct Monkeytype-Style Passage Canvas (NO visible input box) */
-              <div className="relative">
-                <textarea
-                  key={`smartlearn-input-${language}`}
-                  id="smartlearn-direct-input"
-                  ref={hiddenInputRef}
-                  aria-label="Smart Learn সরাসরি টাইপিং ইনপুট"
-                  lang={language}
-                  defaultValue=""
-                  onChange={handleInputChange}
-                  onKeyDown={handleKeyDown}
-                  onFocus={() => setIsFocused(true)}
-                  onBlur={() => setIsFocused(false)}
-                  onCompositionStart={() => {
-                    isComposingRef.current = true;
-                  }}
-                  onCompositionUpdate={() => {
-                    isComposingRef.current = true;
-                  }}
-                  onCompositionEnd={(e) => {
-                    isComposingRef.current = false;
-                    const finalComposed = e.currentTarget.value;
-                    commitTypedValue(
-                      finalComposed,
-                      finalComposed.length > typedText.length
-                    );
-                  }}
-                  spellCheck={false}
-                  autoComplete="off"
-                  className="absolute top-6 left-6 w-px h-6 opacity-0 pointer-events-none p-0 m-0 border-0 outline-none resize-none overflow-hidden"
-                />
 
-                <div
-                  onClick={focusTypingCanvas}
-                  className="px-6 py-10 sm:px-10 sm:py-12 cursor-text select-none"
+              {(roundOutcome.newlyUnlocked.length > 0 || roundOutcome.stageAdvancedTo) && (
+                <div className="p-4 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex flex-wrap items-center gap-4 text-sm">
+                  {roundOutcome.newlyUnlocked.length > 0 && (
+                    <div className="flex items-center gap-2 text-blue-800 dark:text-blue-200 font-semibold">
+                      <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <span>
+                        নতুন অক্ষর আনলক হয়েছে: <strong>{roundOutcome.newlyUnlocked.join(', ')}</strong>
+                      </span>
+                    </div>
+                  )}
+                  {roundOutcome.stageAdvancedTo && (
+                    <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
+                      <TrendingUp className="w-4 h-4" />
+                      <span>
+                        উন্নীত! {stageMetas.find((s) => s.stage === roundOutcome.stageAdvancedTo)?.titleBn}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                <div className="p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/70">
+                  <span className="text-xs font-medium text-blue-700 dark:text-blue-300">গতি (WPM)</span>
+                  <p className="mt-1 text-3xl font-bold font-mono-tabular text-blue-600 dark:text-blue-400">
+                    {roundOutcome.wpm}
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">CPM</span>
+                  <p className="mt-1 text-3xl font-bold font-mono-tabular text-slate-900 dark:text-white">
+                    {roundOutcome.cpm}
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">সঠিকতা</span>
+                  <p className="mt-1 text-3xl font-bold font-mono-tabular text-emerald-600 dark:text-emerald-400">
+                    {roundOutcome.accuracy}%
+                  </p>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">ভুল সংখ্যা</span>
+                  <p className="mt-1 text-3xl font-bold font-mono-tabular text-slate-800 dark:text-slate-200">
+                    {toBanglaDigits(roundOutcome.errorCount)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                <span>পরবর্তী অ্যাডাপ্টিভ রাউন্ড শুরু করতে Enter চাপুন</span>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('dashboard')}
+                  className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                 >
-                  <label htmlFor="smartlearn-direct-input" className="block cursor-text">
-                    <p
-                      className={`typing-passage text-2xl sm:text-[28px] leading-[1.95] flex flex-wrap gap-x-3.5 gap-y-3 justify-center ${
-                        language === 'bn' ? 'font-normal' : 'tracking-wide'
-                      }`}
-                    >
-                      {targetWords.map((word, wIdx) => {
-                        const expG = splitGraphemes(word);
+                  <span>সম্পূর্ণ ড্যাশবোর্ড দেখুন</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="relative py-4 sm:py-6">
+              {/* Hidden Direct Input */}
+              <textarea
+                key={`smartlearn-input-${language}`}
+                id="smartlearn-direct-input"
+                ref={hiddenInputRef}
+                aria-label="Smart Learn সরাসরি টাইপিং ইনপুট"
+                lang={language}
+                defaultValue=""
+                onChange={handleInputChange}
+                onKeyDown={handleKeyDown}
+                onFocus={() => setIsFocused(true)}
+                onBlur={() => setIsFocused(false)}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionUpdate={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={(e) => {
+                  isComposingRef.current = false;
+                  const finalComposed = e.currentTarget.value;
+                  commitTypedValue(
+                    finalComposed,
+                    finalComposed.length > typedText.length
+                  );
+                }}
+                spellCheck={false}
+                autoComplete="off"
+                className="absolute top-4 left-4 w-px h-6 opacity-0 pointer-events-none p-0 m-0 border-0 outline-none resize-none overflow-hidden"
+              />
 
-                        if (wIdx < completedCount) {
-                          const typedWord = typedTokens[wIdx] ?? '';
-                          const typG = splitGraphemes(typedWord);
-                          const hasErr = typedWord !== word;
-                          const extraG = typG.slice(expG.length);
+              {/* Keybr-style Clean Borderless Typing Canvas with · Space Dots & Underline Cursor */}
+              <div
+                onClick={focusTypingCanvas}
+                className="cursor-text select-none px-2 sm:px-4"
+              >
+                <label htmlFor="smartlearn-direct-input" className="block cursor-text">
+                  <p
+                    className={`typing-passage text-[26px] sm:text-[31px] leading-[1.7] flex flex-wrap items-baseline gap-y-2 ${
+                      language === 'bn' ? 'font-normal' : 'font-mono tracking-[0.01em]'
+                    }`}
+                  >
+                    {targetWords.map((word, wIdx) => {
+                      const expG = splitGraphemes(word);
+                      const hasNextSpace = wIdx < targetWords.length - 1;
 
-                          return (
+                      if (wIdx < completedCount) {
+                        const typedWord = typedTokens[wIdx] ?? '';
+                        const typG = splitGraphemes(typedWord);
+                        const hasErr = typedWord !== word;
+                        const extraG = typG.slice(expG.length);
+
+                        return (
+                          <span key={wIdx} className="inline-flex items-baseline">
                             <span
-                              key={wIdx}
                               className={
                                 hasErr
                                   ? 'underline decoration-red-400/75 decoration-1 underline-offset-[6px]'
@@ -1267,120 +1491,114 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                                 </span>
                               ))}
                             </span>
-                          );
-                        }
+                            {hasNextSpace && (
+                              <span
+                                aria-hidden="true"
+                                className="text-slate-400 dark:text-slate-500 px-[3px] select-none"
+                              >
+                                ·
+                              </span>
+                            )}
+                          </span>
+                        );
+                      }
 
-                        if (wIdx === completedCount) {
-                          const actG = splitGraphemes(activeToken);
-                          const extraActG = actG.slice(expG.length);
-                          const cursorAtEnd = actG.length >= expG.length;
-                          const caretClass = `pointer-events-none absolute start-0 top-[0.14em] bottom-[0.14em] w-[2.5px] rounded-full bg-blue-600 dark:bg-blue-400 ${
-                            !isFocused
-                              ? 'opacity-40'
-                              : isRecentlyTyping
-                                ? 'typing-caret-solid'
-                                : 'typing-caret'
-                          }`;
+                      if (wIdx === completedCount) {
+                        const actG = splitGraphemes(activeToken);
+                        const extraActG = actG.slice(expG.length);
+                        const cursorAtSpace = actG.length >= expG.length;
+                        const underlineCursorClass = isFocused
+                          ? isRecentlyTyping
+                            ? 'border-blue-600 dark:border-sky-400'
+                            : 'border-blue-600 dark:border-sky-400 animate-pulse'
+                          : 'border-slate-400/60';
 
-                          return (
-                            <span key={wIdx} className="relative">
+                        return (
+                          <span key={wIdx} className="inline-flex items-baseline">
+                            <span>
                               {expG.map((g, gIdx) => {
                                 const isCaretHere = gIdx === actG.length;
                                 const isTyped = gIdx < actG.length;
                                 const ok = isTyped && actG[gIdx] === g;
 
                                 return (
-                                  <span key={gIdx} className="relative inline">
-                                    {isCaretHere && (
-                                      <span aria-hidden="true" className={caretClass} />
-                                    )}
-                                    <span
-                                      className={
-                                        !isTyped
-                                          ? 'text-slate-400 dark:text-slate-500'
-                                          : ok
-                                            ? 'text-slate-900 dark:text-slate-100'
-                                            : 'text-red-600 dark:text-red-400 bg-red-100/75 dark:bg-red-950/60 rounded-[2px]'
-                                      }
-                                    >
-                                      {g}
-                                    </span>
+                                  <span
+                                    key={gIdx}
+                                    className={`inline-block border-b-[2.5px] pb-[1px] ${
+                                      isCaretHere ? underlineCursorClass : 'border-transparent'
+                                    } ${
+                                      !isTyped
+                                        ? isCaretHere
+                                          ? 'text-slate-900 dark:text-white'
+                                          : 'text-slate-400 dark:text-slate-500'
+                                        : ok
+                                          ? 'text-slate-900 dark:text-slate-100'
+                                          : 'text-red-600 dark:text-red-400 bg-red-100/75 dark:bg-red-950/60 rounded-[2px]'
+                                    }`}
+                                  >
+                                    {g}
                                   </span>
                                 );
                               })}
                               {extraActG.map((eg, eIdx) => (
                                 <span
                                   key={`act-ex-${eIdx}`}
-                                  className="text-red-700 dark:text-red-300 bg-red-100/80 dark:bg-red-900/50 rounded-[2px]"
+                                  className="inline-block border-b-[2.5px] border-transparent pb-[1px] text-red-700 dark:text-red-300 bg-red-100/80 dark:bg-red-900/50 rounded-[2px]"
                                 >
                                   {eg}
                                 </span>
                               ))}
-                              {cursorAtEnd && (
-                                <span className="relative inline-block w-0 h-[1.1em] align-middle">
-                                  <span
-                                    aria-hidden="true"
-                                    className={`pointer-events-none absolute start-0 top-0 bottom-0 w-[2.5px] rounded-full bg-blue-600 dark:bg-blue-400 ${
-                                      !isFocused
-                                        ? 'opacity-40'
-                                        : isRecentlyTyping
-                                          ? 'typing-caret-solid'
-                                          : 'typing-caret'
-                                    }`}
-                                  />
-                                </span>
-                              )}
                             </span>
-                          );
-                        }
-
-                        return (
-                          <span key={wIdx} className="text-slate-400 dark:text-slate-500">
-                            {word}
+                            {hasNextSpace && (
+                              <span
+                                aria-hidden="true"
+                                className={`inline-block border-b-[2.5px] px-[3px] pb-[1px] select-none ${
+                                  cursorAtSpace
+                                    ? `${underlineCursorClass} text-blue-600 dark:text-sky-400 font-bold`
+                                    : 'border-transparent text-slate-300 dark:text-slate-600'
+                                }`}
+                              >
+                                ·
+                              </span>
+                            )}
                           </span>
                         );
-                      })}
-                    </p>
-                  </label>
-                </div>
-
-                {/* Quiet Footer Guidance inside Typing Workspace */}
-                <div className="px-6 py-3 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span>
-                    {roundPrompt.roundReasonBn} · {toBanglaDigits(roundPrompt.composition.weakPct)}% দুর্বল/ধীর · {toBanglaDigits(roundPrompt.composition.revisionPct)}% রিভিশন
-                  </span>
-                  <div className="flex items-center gap-3">
-                    {!isFocused && (
-                      <button
-                        type="button"
-                        onClick={focusTypingCanvas}
-                        className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                      >
-                        টাইপ করতে এখানে ক্লিক করুন
-                      </button>
-                    )}
-                    {language === 'bn' && (
-                      <span>কম্পিউটারের ইউনিকোড বাংলা কীবোর্ড দিয়ে সরাসরি টাইপ করুন</span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        startFreshRound(activeProfile, {
-                          stageOverride: roundPrompt.stage,
-                          focusUnitsOverride: focusOverride,
-                        })
                       }
-                      className="inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>রিস্টার্ট (Esc)</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
 
+                      return (
+                        <span key={wIdx} className="inline-flex items-baseline">
+                          <span className="text-slate-400 dark:text-slate-500">{word}</span>
+                          {hasNextSpace && (
+                            <span
+                              aria-hidden="true"
+                              className="text-slate-300 dark:text-slate-600 px-[3px] select-none"
+                            >
+                              ·
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </p>
+                </label>
+              </div>
+
+              {/* Subtle status / click-to-focus prompt only when unfocused */}
+              {!isFocused && (
+                <div className="mt-4 flex items-center justify-center">
+                  <button
+                    type="button"
+                    onClick={focusTypingCanvas}
+                    className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors"
+                  >
+                    টাইপ শুরু করতে এখানে ক্লিক করুন
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* KEYBR-STYLE VISUAL KEYBOARD */}
           {roundStatus !== 'finished' && showKeyboard && (
             <SmartLearnKeyboard
               language={language}
@@ -1390,6 +1608,29 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
               onToggleHeatmap={handleToggleHeatmap}
               onDrillUnit={(u) => handleDrillUnit([u])}
             />
+          )}
+
+          {/* Quiet bottom helper line */}
+          {roundStatus !== 'finished' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500 pt-1">
+              <span>
+                অগ্রগতি: {liveMetrics.progressPct}% · সময়: {formatClock(elapsedSeconds)} · শেষ হলেই স্বয়ংক্রিয়ভাবে পরবর্তী ধাপ আসবে
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  startFreshRound(activeProfile, {
+                    stageOverride: roundPrompt.stage,
+                    focusUnitsOverride: focusOverride,
+                    previousText: roundPrompt.text,
+                  })
+                }
+                className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-300"
+              >
+                <ArrowLeftRight className="w-3 h-3" />
+                <span>নতুন লেখা (Esc)</span>
+              </button>
+            </div>
           )}
         </div>
       )}
