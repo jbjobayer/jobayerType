@@ -139,6 +139,13 @@ export const ENGLISH_COMMON_WORDS: string[] = [
   'trust', 'truth', 'twice', 'under', 'union', 'unity', 'until', 'upper', 'upset', 'urban',
   'usage', 'usual', 'valid', 'vital', 'waste', 'wheel', 'where', 'which', 'while', 'white',
   'whole', 'whose', 'woman', 'worth', 'would', 'wound', 'wrong', 'wrote', 'yield', 'young',
+  'listen', 'silent', 'tinsel', 'inlet', 'liner', 'inter', 'inner', 'enter', 'entire', 'retire',
+  'trite', 'title', 'little', 'letter', 'rattle', 'settle', 'tester', 'street', 'sister', 'artist',
+  'listen', 'retain', 'rental', 'retail', 'detail', 'attain', 'talent', 'latent', 'intent', 'tenet',
+  'stint', 'print', 'spirit', 'strict', 'direct', 'select', 'client', 'notice', 'reason', 'season',
+  'lesson', 'person', 'center', 'recent', 'secret', 'create', 'relate', 'rotate', 'action', 'nation',
+  'station', 'notion', 'portion', 'motion', 'caution', 'option', 'senior', 'mentor', 'nature', 'return',
+  'strain', 'stream', 'stride', 'string', 'strong', 'social', 'single', 'simple', 'sample', 'planet',
 ];
 
 export const ENGLISH_DIFFICULT_WORDS: string[] = [
@@ -158,9 +165,18 @@ export const ENGLISH_DIFFICULT_WORDS: string[] = [
   'infrastructure', 'modernization', 'precipitation', 'sovereignty', 'undernourishment',
   'entrepreneurship', 'expenditure', 'automation', 'agricultural', 'deforestation',
   'sustainability', 'reproducibility', 'institution', 'meteorological', 'manufacturing',
+  'retention', 'relentless', 'settlement', 'newsletter', 'literature', 'intolerance', 'interstellar',
+  'attentive', 'initiative', 'reiterate', 'territorial', 'alternation', 'orientation', 'restoration',
+  'translation', 'illustration', 'coordination', 'consideration', 'determination', 'concentration',
+  'presentation', 'construction', 'instruction', 'destination', 'combination', 'calculation',
 ];
 
 export const ENGLISH_SENTENCES: string[] = [
+  'ten little trees line the silent street near ten tall lanterns.',
+  'real talent lets true learners retain clean notes in less time.',
+  'listen closely to inner rhythm and train every letter in silent ease.',
+  'careful learners practice clean lines and master steady speed.',
+  'consistent attention builds strong control across common letter patterns.',
   'Consistent daily practice builds lasting muscle memory and effortless speed.',
   'Focus on accuracy first, and clean typing velocity will naturally follow.',
   'Quiet focus turns difficult letter combinations into smooth rhythmic motion.',
@@ -204,6 +220,7 @@ export const BANGLA_LETTER_ORDER: string[] = [
   'ট', 'ড', 'অ', 'আ', 'ই', 'উ',
   'এ', 'ও', 'খ', 'ঘ', 'ছ', 'ঝ',
   'ঠ', 'ঢ', 'থ', 'ফ', 'য়', 'ড়',
+  'ণ', 'ষ', 'ঙ', 'ঈ', 'ঐ', 'ৎ',
 ];
 
 export const BANGLA_INITIAL_UNLOCKED = ['ক', 'ত', 'ন', 'ম', 'র', 'স'];
@@ -213,11 +230,15 @@ export const BANGLA_KAR_PHOLA_UNITS: string[] = [
   'ং', 'ঃ', 'ঁ', '্র', '্য', 'র্',
 ];
 
+export const BANGLA_STARTER_KARS = ['া', 'ি', 'ে'];
+
 export const BANGLA_JUKTO_UNITS: string[] = [
   'ক্ষ', 'ত্র', 'জ্ঞ', 'ন্ত', 'ন্দ', 'স্ত', 'ক্ত', 'ম্প',
   'ঙ্ক', 'ত্ত', 'দ্ব', 'স্ব', 'শ্চ', 'ষ্ট', 'ণ্ড', 'স্প',
   'ঙ্গ', 'ন্ন', 'ল্প', 'ব্ধ', 'স্থ', 'দ্ধ',
 ];
+
+export const BANGLA_STARTER_JUKTO = ['ক্ষ', 'ত্র', 'ন্ত'];
 
 export const BANGLA_SIMPLE_WORDS: string[] = [
   'কর', 'তর', 'নর', 'মর', 'সর', 'কম', 'তম', 'নম', 'রম', 'সম',
@@ -311,6 +332,8 @@ export const BANGLA_JUKTO_WORDS: string[] = [
   'শুদ্ধ', 'বুদ্ধি', 'সিদ্ধান্ত', 'সমৃদ্ধ', 'যুদ্ধ', 'বিরুদ্ধ', 'বদ্ধ', 'নিষিদ্ধ',
   // পরীক্ষার অতিরিক্ত যুক্তবর্ণ শব্দ
   'শতাব্দী', 'বৃত্তান্ত', 'প্রজাপতি', 'মন্দির', 'অরণ্য', 'নক্ষত্র', 'অক্সিজেন', 'বিদ্যুৎ',
+  'অন্তর', 'সন্তান', 'বসন্ত', 'প্রান্ত', 'দক্ষ', 'রক্ষা', 'পত্র', 'মাত্র', 'মিত্র', 'সূত্র',
+  'মুক্ত', 'রক্ত', 'মস্ত', 'সমস্ত', 'সস্তা', 'বাস্তব', 'তত্ত্ব', 'উত্তম', 'মত্ত', 'সত্তা',
 ];
 
 export const BANGLA_DIFFICULT_WORDS: string[] = [
@@ -330,6 +353,9 @@ export const BANGLA_DIFFICULT_WORDS: string[] = [
 ];
 
 export const BANGLA_SENTENCES: string[] = [
+  'সকাল বেলা বাগান পথে নীরব মন নিয়ে সহজ কথা পড়া আর লেখা শুরু করি।',
+  'কাজ আর সময় ঠিক রাখলে মন সবসময় সরল ও শান্ত থাকে।',
+  'পাতা ঝরা বনে নরম বাতাস বয়ে যায় আর নদীর তীরে দিন শেষ হয়।',
   'নিয়মিত ও ধৈর্যশীল অনুশীলনের মাধ্যমে বাংলা ইউনিকোড টাইপিংয়ে দ্রুত দক্ষতা অর্জন করা যায়।',
   'প্রথমে নির্ভুলতার দিকে মনোযোগ দিলে সময়ের সাথে সাথে টাইপিংয়ের গতি স্বয়ংক্রিয়ভাবে বৃদ্ধি পায়।',
   'প্রতিটি ভুল অক্ষর ও যুক্তবর্ণ চিহ্নিত করে অনুশীলন করলে হাতের ছন্দ অনেক সুন্দর হয়।',

@@ -22,6 +22,11 @@ import {
   SmartLearnStage,
 } from '../types/typing';
 import {
+  BANGLA_STARTER_JUKTO,
+  BANGLA_STARTER_KARS,
+} from '../data/smartLearnCurriculum';
+import {
+  classifyBanglaUnit,
   createDefaultSmartLearnProfile,
   getDefaultTargetWpm,
 } from '../utils/smartLearnEngine';
@@ -189,10 +194,39 @@ export function normalizeSmartLearnProfile(
       ? clamp(Math.round(rawTargetWpm), 10, 120)
       : fallbackTargetWpm;
 
+  const stage = sanitizeStage(raw.currentStage);
+  const keyStats = sanitizeKeyStatsMap(raw.keyStats);
+  let unlockedUnits = sanitizeUnlockedUnits(raw.unlockedUnits, language);
+
+  // Safe backward migration for existing Bangla Stage 2/3+ profiles
+  if (language === 'bn' && stage >= 2) {
+    const unlockedSet = new Set(unlockedUnits);
+    const hasKar = unlockedUnits.some((u) => classifyBanglaUnit(u) === 'kars');
+    if (!hasKar) {
+      for (const k of BANGLA_STARTER_KARS) {
+        if (!unlockedSet.has(k) && unlockedUnits.length < 115) {
+          unlockedSet.add(k);
+          unlockedUnits = [...unlockedUnits, k];
+        }
+      }
+    }
+    if (stage >= 3) {
+      const hasJukto = unlockedUnits.some((u) => classifyBanglaUnit(u) === 'jukto');
+      if (!hasJukto) {
+        for (const j of BANGLA_STARTER_JUKTO) {
+          if (!unlockedSet.has(j) && unlockedUnits.length < 115) {
+            unlockedSet.add(j);
+            unlockedUnits = [...unlockedUnits, j];
+          }
+        }
+      }
+    }
+  }
+
   return {
     userId: safeUid,
     language,
-    currentStage: sanitizeStage(raw.currentStage),
+    currentStage: stage,
     autoDifficulty: raw.autoDifficulty === undefined ? true : Boolean(raw.autoDifficulty),
     totalPracticeSeconds: clamp(Math.round(Number(raw.totalPracticeSeconds ?? 0)), 0, 10000000),
     totalRounds: clamp(Math.round(Number(raw.totalRounds ?? 0)), 0, 500000),
@@ -200,8 +234,8 @@ export function normalizeSmartLearnProfile(
     avgWpm: clamp(Number(Number(raw.avgWpm ?? 0).toFixed(1)), 0, 400),
     avgCpm: clamp(Math.round(Number(raw.avgCpm ?? 0)), 0, 2500),
     avgAccuracy: clamp(Number(Number(raw.avgAccuracy ?? 100).toFixed(1)), 0, 100),
-    unlockedUnits: sanitizeUnlockedUnits(raw.unlockedUnits, language),
-    keyStats: sanitizeKeyStatsMap(raw.keyStats),
+    unlockedUnits,
+    keyStats,
     dailyStats: sanitizeDailyStatsMap(raw.dailyStats),
     updatedAtMs: Number(raw.updatedAtMs ?? Date.now()),
     targetWpm,

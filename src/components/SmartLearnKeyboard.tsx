@@ -331,20 +331,22 @@ export const SmartLearnKeyboard: React.FC<SmartLearnKeyboardProps> = ({
                       keyButtonRefs.current[cap.code] = el;
                     }}
                     type="button"
-                    disabled={cap.isModifier}
+                    disabled={cap.isModifier || Boolean(isLocked)}
                     onClick={() => {
-                      if (!cap.isModifier && drillTarget && cap.code !== 'Space') {
+                      if (!cap.isModifier && !isLocked && drillTarget && cap.code !== 'Space') {
                         onDrillUnit(drillTarget);
                       }
                     }}
                     title={
-                      metric && metric.attempts > 0
-                        ? `${metric.unit} · সঠিকতা ${metric.accuracy}% · গতি ${metric.unitWpm} WPM`
-                        : keyDef?.finger ?? cap.label
+                      isLocked
+                        ? `${metric?.unit ?? cap.label} — এখনো আনলক হয়নি`
+                        : metric && metric.attempts > 0
+                          ? `${metric.unit} · সঠিকতা ${metric.accuracy}% · গতি ${metric.unitWpm} WPM`
+                          : keyDef?.finger ?? cap.label
                     }
                     className={`${cap.flexClass} relative h-9 sm:h-10 rounded-[5px] border flex flex-col items-center justify-center px-1 transition-transform duration-100 ${
-                      cap.isModifier ? 'cursor-default text-[10px] font-medium' : 'cursor-pointer'
-                    } ${keyClass}`}
+                      cap.isModifier || isLocked ? 'cursor-default' : 'cursor-pointer'
+                    } ${cap.isModifier ? 'text-[10px] font-medium' : ''} ${keyClass}`}
                   >
                     {cap.subLabel && (
                       <span className="text-[8px] leading-none opacity-65 self-start ml-0.5">

@@ -20,6 +20,8 @@ import {
   BANGLA_JUKTO_UNITS,
   BANGLA_KAR_PHOLA_UNITS,
   BANGLA_LETTER_ORDER,
+  BANGLA_STARTER_JUKTO,
+  BANGLA_STARTER_KARS,
   ENGLISH_LETTER_ORDER,
   getStageMetas,
 } from '../data/smartLearnCurriculum';
@@ -39,6 +41,7 @@ import {
 import {
   AdaptiveRoundPrompt,
   applyRoundResults,
+  classifyBanglaUnit,
   computeDashboardTelemetry,
   createDefaultSmartLearnProfile,
   generateAdaptiveRound,
@@ -587,9 +590,35 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   }, [subTab, roundStatus, activeProfile, roundPrompt.text, startFreshRound]);
 
   const handleSelectStage = (stage: SmartLearnStage) => {
+    let nextUnlocked = [...activeProfile.unlockedUnits];
+    const unlockedSet = new Set(nextUnlocked);
+    if (language === 'bn' && stage >= 2) {
+      const hasKar = nextUnlocked.some((u) => classifyBanglaUnit(u) === 'kars');
+      if (!hasKar) {
+        for (const k of BANGLA_STARTER_KARS) {
+          if (!unlockedSet.has(k) && nextUnlocked.length < 115) {
+            unlockedSet.add(k);
+            nextUnlocked.push(k);
+          }
+        }
+      }
+      if (stage >= 3) {
+        const hasJukto = nextUnlocked.some((u) => classifyBanglaUnit(u) === 'jukto');
+        if (!hasJukto) {
+          for (const j of BANGLA_STARTER_JUKTO) {
+            if (!unlockedSet.has(j) && nextUnlocked.length < 115) {
+              unlockedSet.add(j);
+              nextUnlocked.push(j);
+            }
+          }
+        }
+      }
+    }
+
     const updated: SmartLearnProfileData = {
       ...activeProfile,
       currentStage: stage,
+      unlockedUnits: nextUnlocked,
       updatedAtMs: Date.now(),
     };
     lastInitialRoundsRef.current = updated.totalRounds;
@@ -617,17 +646,27 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
   };
 
   const handleDrillUnit = (units: string[]) => {
-    setFocusOverride(units);
+    const unlockedSet = new Set(
+      language === 'en'
+        ? activeProfile.unlockedUnits.map((u) => u.toLowerCase())
+        : activeProfile.unlockedUnits
+    );
+    const validUnits = units.filter((u) =>
+      unlockedSet.has(language === 'en' ? u.toLowerCase() : u)
+    );
+    if (validUnits.length === 0) return;
+
+    setFocusOverride(validUnits);
     setSubTab('practice');
     let targetStage: SmartLearnStage | undefined;
-    if (language === 'bn' && units.length > 0) {
-      const sample = units[0];
+    if (language === 'bn' && validUnits.length > 0) {
+      const sample = validUnits[0];
       if (BANGLA_JUKTO_UNITS.includes(sample)) targetStage = 3;
       else if (BANGLA_KAR_PHOLA_UNITS.includes(sample)) targetStage = 2;
     }
     startFreshRound(activeProfile, {
       stageOverride: targetStage,
-      focusUnitsOverride: units,
+      focusUnitsOverride: validUnits,
     });
   };
 
@@ -1022,37 +1061,40 @@ export const SmartLearnView: React.FC<SmartLearnViewProps> = ({
                 <div className="flex flex-wrap gap-1">
                   {displayedTelemetryUnits.map((item) => {
                     const isPrimaryTarget = roundPrompt.primaryFocusKey === item.unit;
-                    const isLocked =
-                      language === 'en' || bnUnitFilter === 'letter'
-                        ? item.status === 'locked'
-                        : false;
+                    const isLocked = item.status === 'locked';
 
                     let tileClass =
                       'bg-emerald-600/90 border-emerald-700 text-white';
                     if (isLocked) {
                       tileClass =
-                        'bg-slate-200/70 dark:bg-slate-800/70 border-slate-300/80 dark:border-slate-700 text-slate-500 dark:text-slate-400';
+                        'bg-slate-200/70 dark:bg-slate-800/70 border-slate-300/80 dark:border-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed';
                     } else if (item.status === 'weak') {
                       tileClass =
-                        'bg-red-500 border-red-600 text-white';
+                        'bg-red-500 border-red-600 text-white hover:scale-105';
                     } else if (item.status === 'learning') {
                       tileClass =
                         item.attempts > 0
-                          ? 'bg-emerald-600/80 border-emerald-700 text-white'
-                          : 'bg-sky-600/85 border-sky-700 text-white';
+                          ? 'bg-emerald-600/80 border-emerald-700 text-white hover:scale-105'
+                          : 'bg-sky-600/85 border-sky-700 text-white hover:scale-105';
+                    } else {
+                      tileClass =
+                        'bg-emerald-600/90 border-emerald-700 text-white hover:scale-105';
                     }
 
                     return (
                       <button
                         key={item.unit}
                         type="button"
-                        onClick={() => handleDrillUnit([item.unit])}
+                        disabled={isLocked}
+                        onClick={() => {
+                          if (!isLocked) handleDrillUnit([item.unit]);
+                        }}
                         title={
                           isLocked
-                            ? `${item.unit} — ক্লিক করে সরাসরি অনুশীলন করুন`
-                            : `${item.unit} · সঠিকতা ${item.accuracy}% · গতি ${item.unitWpm} WPM`
+                            ? `${item.unit} — এখনো আনলক হয়নি (টার্গেট গতি ও নির্ভুলতা অর্জনে আনলক হবে)`
+                            : `${item.unit} · সঠিকতা ${item.accuracy}% · গতি ${item.unitWpm} WPM (ড্রিল করতে ক্লিক করুন)`
                         }
-                        className={`relative min-w-[23px] h-[24px] px-1 rounded-[3px] border text-[11px] font-bold font-mono-tabular inline-flex items-center justify-center transition-transform hover:scale-105 overflow-hidden ${tileClass} ${
+                        className={`relative min-w-[23px] h-[24px] px-1 rounded-[3px] border text-[11px] font-bold font-mono-tabular inline-flex items-center justify-center transition-transform overflow-hidden ${tileClass} ${
                           isPrimaryTarget
                             ? 'ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-slate-900'
                             : ''

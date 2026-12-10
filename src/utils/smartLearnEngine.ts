@@ -8,6 +8,8 @@ import {
   BANGLA_LETTER_ORDER,
   BANGLA_SENTENCES,
   BANGLA_SIMPLE_WORDS,
+  BANGLA_STARTER_JUKTO,
+  BANGLA_STARTER_KARS,
   ENGLISH_COMBOS,
   ENGLISH_COMMON_WORDS,
   ENGLISH_DIFFICULT_WORDS,
@@ -48,6 +50,7 @@ export interface DerivedUnitMetrics {
   speedRatio: number;
   confidence: number;
   consistentMasteryRounds: number;
+  lastPracticedMs: number;
   isSlow: boolean;
   status: SmartLearnUnitStatus;
   banglaCategory?: BanglaUnitCategory;
@@ -108,25 +111,15 @@ export interface RoundApplyOutcome {
 
 const BANGLA_JUKTO_SET = new Set(BANGLA_JUKTO_UNITS);
 const BANGLA_KAR_SET = new Set(BANGLA_KAR_PHOLA_UNITS);
+const BANGLA_VOWEL_LETTERS = new Set(['অ', 'আ', 'ই', 'ঈ', 'উ', 'ঊ', 'ঋ', 'এ', 'ঐ', 'ও', 'ঔ']);
+const BANGLA_VOWEL_SIGNS = ['া', 'ি', 'ী', 'ু', 'ূ', 'ৃ', 'ে', 'ৈ', 'ো', 'ৌ'];
+const BANGLA_MODIFIER_SIGNS = ['ং', 'ঃ', 'ঁ'];
 
-// Regex matching Bangla conjuncts (consonant + virama + consonant...), pholas (্র, ্য, র্),
-// vowel signs/modifiers, and independent Bangla letters.
-const BN_UNIT_REGEX =
-  /[\u0995-\u09B9\u09DC-\u09DF]\u09CD[\u0995-\u09B9\u09DC-\u09DF](?:\u09CD[\u0995-\u09B9\u09DC-\u09DF])*|\u09CD[\u09B0\u09AF]|\u09B0\u09CD|[\u0985-\u09B9\u09DC-\u09DF\u09BE-\u09CC\u09D7\u0981\u0982\u0983\u09CE]/g;
+const isBanglaConsonantChar = (ch: string): boolean =>
+  /[\u0995-\u09B9\u09DC-\u09DF]/.test(ch);
 
-// Natural English onset/nucleus/coda phonotactic clusters for pronounceable early-stage generation
-const EN_ONSETS = [
-  't', 'n', 'r', 'l', 's', 'd', 'c', 'm', 'p', 'g', 'h', 'b', 'f', 'w', 'k', 'v', 'j', 'y', 'z',
-  'tr', 'st', 'pr', 'pl', 'cl', 'cr', 'br', 'fr', 'gr', 'dr', 'sp', 'sl', 'sn', 'sm', 'th', 'ch', 'sh', 'wh',
-];
-const EN_NUCLEI = [
-  'e', 'i', 'a', 'o', 'u',
-  'ee', 'ea', 'ai', 'ie', 'oo', 'oa', 'ou',
-];
-const EN_CODAS = [
-  'n', 't', 'r', 'l', 's', 'd', 'm', 'p', 'k', 'g', 'b', 'f', 'x', 'z',
-  'nt', 'nd', 'st', 'lt', 'rt', 'rn', 'rm', 'rk', 'ct', 'pt', 'ng', 'nk', 'sh', 'ch', 'th', 'll', 'ss',
-];
+const isBanglaSimpleUnitChar = (ch: string): boolean =>
+  /[\u0985-\u09B9\u09DC-\u09DF\u09BE-\u09CC\u09D7\u0981\u0982\u0983\u09CE]/.test(ch);
 
 export function classifyBanglaUnit(unit: string): BanglaUnitCategory {
   if (BANGLA_JUKTO_SET.has(unit)) return 'jukto';
@@ -146,8 +139,79 @@ export function extractSmartUnits(text: string, language: SmartLearnLanguage): s
     const matches = normalized.toLowerCase().match(/[a-z]/g);
     return matches ?? [];
   }
-  const matches = normalized.match(BN_UNIT_REGEX);
-  return matches ?? [];
+
+  const units: string[] = [];
+  let i = 0;
+  while (i < normalized.length) {
+    const ch = normalized[i];
+    const next = normalized[i + 1];
+    const third = normalized[i + 2];
+
+    // 1) Reph (র্ = র + ্ before a consonant)
+    if (ch === '\u09B0' && next === '\u09CD' && third && isBanglaConsonantChar(third)) {
+      units.push('\u09B0\u09CD');
+      i += 2;
+      continue;
+    }
+
+    // 2) Consonant + virama + consonant clusters
+    if (isBanglaConsonantChar(ch) && next === '\u09CD' && third && isBanglaConsonantChar(third)) {
+      // য-ফলা (C + ্ + য) -> separate base consonant and phola ্য
+      if (third === '\u09AF') {
+        units.push(ch);
+        units.push('\u09CD\u09AF');
+        i += 3;
+        continue;
+      }
+      // র-ফলা (C + ্ + র), except the core conjunct ত্র (ত + ্ + র)
+      if (third === '\u09B0' && ch !== '\u09A4') {
+        units.push(ch);
+        units.push('\u09CD\u09B0');
+        i += 3;
+        continue;
+      }
+
+      // Multi-consonant conjunct cluster, stopping before trailing phola (্র or ্য)
+      let end = i + 3;
+      while (
+        end + 1 < normalized.length &&
+        normalized[end] === '\u09CD' &&
+        isBanglaConsonantChar(normalized[end + 1])
+      ) {
+        const trailingCons = normalized[end + 1];
+        if (trailingCons === '\u09AF' || trailingCons === '\u09B0') {
+          break;
+        }
+        end += 2;
+      }
+      units.push(normalized.slice(i, end));
+      i = end;
+      continue;
+    }
+
+    // 3) Standalone phola sequence (্র or ্য) following a conjunct cluster
+    if (ch === '\u09CD' && (next === '\u09B0' || next === '\u09AF')) {
+      units.push(normalized.slice(i, i + 2));
+      i += 2;
+      continue;
+    }
+
+    if (isBanglaSimpleUnitChar(ch)) {
+      units.push(ch);
+    }
+    i += 1;
+  }
+
+  return units;
+}
+
+export function isWordStrictlyAllowed(
+  word: string,
+  allowedSet: Set<string>,
+  language: SmartLearnLanguage
+): boolean {
+  const units = extractSmartUnits(word, language);
+  return units.length > 0 && units.every((u) => allowedSet.has(u));
 }
 
 export function getAllTrackUnits(language: SmartLearnLanguage): string[] {
@@ -156,6 +220,20 @@ export function getAllTrackUnits(language: SmartLearnLanguage): string[] {
   }
   return [...BANGLA_LETTER_ORDER, ...BANGLA_KAR_PHOLA_UNITS, ...BANGLA_JUKTO_UNITS];
 }
+
+// Natural English onset/nucleus/coda phonotactic clusters for pronounceable early-stage generation
+const EN_ONSETS = [
+  't', 'n', 'r', 'l', 's', 'd', 'c', 'm', 'p', 'g', 'h', 'b', 'f', 'w', 'k', 'v', 'j', 'y', 'z',
+  'tr', 'st', 'pr', 'pl', 'cl', 'cr', 'br', 'fr', 'gr', 'dr', 'sp', 'sl', 'sn', 'sm', 'th', 'ch', 'sh', 'wh',
+];
+const EN_NUCLEI = [
+  'e', 'i', 'a', 'o', 'u',
+  'ee', 'ea', 'ai', 'ie', 'oo', 'oa', 'ou',
+];
+const EN_CODAS = [
+  'n', 't', 'r', 'l', 's', 'd', 'm', 'p', 'k', 'g', 'b', 'f', 'x', 'z',
+  'nt', 'nd', 'st', 'lt', 'rt', 'rn', 'rm', 'rk', 'ct', 'pt', 'ng', 'nk', 'sh', 'ch', 'th', 'll', 'ss',
+];
 
 export function getStagePoolUnits(
   language: SmartLearnLanguage,
@@ -294,6 +372,7 @@ export function getUnitMetrics(
     speedRatio,
     confidence,
     consistentMasteryRounds,
+    lastPracticedMs: stat?.lastPracticedMs ?? 0,
     isSlow,
     status,
     banglaCategory: language === 'bn' ? classifyBanglaUnit(unit) : undefined,
@@ -480,9 +559,13 @@ function hasExcessiveTripleRepeat(word: string): boolean {
 function generatePronounceableEnglishWords(
   unlockedLetters: string[],
   priorityUnits: string[],
-  neededCount: number
+  neededCount: number,
+  options?: { minLength?: number; maxLength?: number }
 ): string[] {
   const allowed = new Set(unlockedLetters.map((c) => c.toLowerCase()));
+  if (allowed.size === 0) return [];
+
+  const allowedList = Array.from(allowed);
   const validOnsets = EN_ONSETS.filter((c) =>
     c.split('').every((ch) => allowed.has(ch))
   );
@@ -493,20 +576,27 @@ function generatePronounceableEnglishWords(
     c.split('').every((ch) => allowed.has(ch))
   );
 
-  const safeOnsets = validOnsets.length > 0 ? validOnsets : unlockedLetters.slice(0, 4);
-  const safeNuclei = validNuclei.length > 0 ? validNuclei : ['e', 'i'];
-  const safeCodas = validCodas.length > 0 ? validCodas : unlockedLetters.slice(0, 4);
+  const unlockedVowels = allowedList.filter((c) => 'aeiouy'.includes(c));
+  const safeOnsets = validOnsets.length > 0 ? validOnsets : allowedList.slice(0, 4);
+  const safeNuclei =
+    validNuclei.length > 0
+      ? validNuclei
+      : unlockedVowels.length > 0
+        ? unlockedVowels
+        : allowedList.slice(0, 2);
+  const safeCodas = validCodas.length > 0 ? validCodas : allowedList.slice(0, 4);
 
+  const minLength = options?.minLength ?? 3;
+  const maxLength = options?.maxLength ?? 6;
   const generated = new Set<string>();
   const prioritySet = new Set(priorityUnits);
   let guard = 0;
 
-  while (generated.size < neededCount * 2 && guard < 350) {
+  while (generated.size < neededCount * 2 && guard < 420) {
     guard += 1;
     const focusPick =
       priorityUnits.length > 0 ? priorityUnits[guard % priorityUnits.length] : '';
 
-    // Pick onset/nucleus/coda favoring priority focus letter
     const onsetPool =
       focusPick && safeOnsets.some((o) => o.includes(focusPick))
         ? safeOnsets.filter((o) => o.includes(focusPick))
@@ -529,7 +619,7 @@ function generatePronounceableEnglishWords(
     const coda = codaPool[Math.floor(Math.random() * codaPool.length)] ?? safeCodas[0];
 
     let candidate = '';
-    const patternRoll = guard % 4;
+    const patternRoll = guard % 5;
     if (patternRoll === 0) {
       candidate = `${onset}${nucleus}${coda}`;
     } else if (patternRoll === 1) {
@@ -537,14 +627,18 @@ function generatePronounceableEnglishWords(
       candidate = `${onset}${nucleus}${coda.slice(0, 1)}${nucleus2}`;
     } else if (patternRoll === 2) {
       candidate = `${nucleus}${coda}`;
-    } else {
+    } else if (patternRoll === 3) {
       const midCoda = safeCodas[Math.floor(Math.random() * safeCodas.length)].slice(0, 1);
       candidate = `${onset}${nucleus}${midCoda}${nucleus.slice(0, 1)}${coda.slice(0, 1)}`;
+    } else {
+      const onset2 = safeOnsets[Math.floor(Math.random() * safeOnsets.length)];
+      const nuc2 = safeNuclei[Math.floor(Math.random() * safeNuclei.length)];
+      candidate = `${onset}${nucleus}${onset2.slice(0, 1)}${nuc2}${coda.slice(0, 1)}`;
     }
 
     if (
-      candidate.length >= 3 &&
-      candidate.length <= 6 &&
+      candidate.length >= minLength &&
+      candidate.length <= maxLength &&
       !hasExcessiveTripleRepeat(candidate) &&
       !/(.)\1$/.test(candidate.slice(0, 2)) &&
       candidate.split('').every((ch) => allowed.has(ch))
@@ -552,7 +646,7 @@ function generatePronounceableEnglishWords(
       if (
         prioritySet.size === 0 ||
         candidate.split('').some((ch) => prioritySet.has(ch)) ||
-        guard > 150
+        guard > 160
       ) {
         generated.add(candidate);
       }
@@ -562,19 +656,59 @@ function generatePronounceableEnglishWords(
   return Array.from(generated);
 }
 
+function generateUnlockedEnglishCombos(
+  unlockedLetters: string[],
+  priorityUnits: string[],
+  neededCount: number
+): string[] {
+  const allowed = Array.from(new Set(unlockedLetters.map((c) => c.toLowerCase())));
+  if (allowed.length < 2) return [];
+  const vowels = allowed.filter((c) => 'aeiouy'.includes(c));
+  const cons = allowed.filter((c) => !'aeiouy'.includes(c));
+  const primaryList = cons.length > 0 ? cons : allowed;
+  const secondaryList = vowels.length > 0 ? vowels : allowed;
+
+  const combos = new Set<string>();
+  const prioritySet = new Set(priorityUnits);
+
+  // Build CV, VC, and CVC unlocked pronounceable syllables
+  for (const c of shuffleArray(primaryList)) {
+    for (const v of shuffleArray(secondaryList)) {
+      const cv = `${c}${v}`;
+      const vc = `${v}${c}`;
+      if (prioritySet.size === 0 || prioritySet.has(c) || prioritySet.has(v)) {
+        combos.add(cv);
+        combos.add(vc);
+      }
+      if (combos.size >= neededCount * 2) break;
+    }
+    if (combos.size >= neededCount * 2) break;
+  }
+
+  if (combos.size < neededCount) {
+    for (const c of primaryList) {
+      for (const v of secondaryList) {
+        combos.add(`${c}${v}`);
+        combos.add(`${v}${c}`);
+      }
+    }
+  }
+
+  return Array.from(combos).slice(0, neededCount);
+}
+
 function generateNaturalBanglaPatterns(
   unlockedLetters: string[],
   priorityUnits: string[],
   neededCount: number
 ): string[] {
-  const consonants = unlockedLetters.filter(
-    (ch) => !['অ', 'আ', 'ই', 'ঈ', 'উ', 'ঊ', 'এ', 'ঐ', 'ও', 'ঔ'].includes(ch)
-  );
-  const safeCons = consonants.length >= 3 ? consonants : unlockedLetters;
+  if (unlockedLetters.length === 0) return [];
+  const consonants = unlockedLetters.filter((ch) => !BANGLA_VOWEL_LETTERS.has(ch));
+  const safeCons = consonants.length >= 2 ? consonants : unlockedLetters;
   const generated = new Set<string>();
   let guard = 0;
 
-  while (generated.size < neededCount * 2 && guard < 240) {
+  while (generated.size < neededCount * 2 && guard < 260) {
     guard += 1;
     const len = guard % 3 === 0 ? 3 : 2;
     const focus =
@@ -588,8 +722,7 @@ function generateNaturalBanglaPatterns(
       } else {
         pick = safeCons[Math.floor(Math.random() * safeCons.length)];
       }
-      // Avoid identical adjacent characters (no ককক or নন)
-      if (chars.length > 0 && chars[chars.length - 1] === pick) {
+      if (chars.length > 0 && chars[chars.length - 1] === pick && safeCons.length > 1) {
         pick = safeCons[(safeCons.indexOf(pick) + 1) % safeCons.length];
       }
       chars.push(pick);
@@ -604,6 +737,145 @@ function generateNaturalBanglaPatterns(
   return Array.from(generated);
 }
 
+function generateNaturalBanglaKarWords(
+  unlockedLetters: string[],
+  unlockedKars: string[],
+  priorityUnits: string[],
+  neededCount: number,
+  allowedBn: Set<string>
+): string[] {
+  const consonants = unlockedLetters.filter(
+    (ch) => isBanglaConsonantChar(ch) && !BANGLA_VOWEL_LETTERS.has(ch)
+  );
+  if (consonants.length === 0 || unlockedKars.length === 0) return [];
+
+  const vowelSigns = unlockedKars.filter((k) => BANGLA_VOWEL_SIGNS.includes(k));
+  const modSigns = unlockedKars.filter((k) => BANGLA_MODIFIER_SIGNS.includes(k));
+  const hasRafala = unlockedKars.includes('্র');
+  const hasJafala = unlockedKars.includes('্য');
+  const hasReph = unlockedKars.includes('র্');
+
+  const priorityCons = consonants.filter((c) => priorityUnits.includes(c));
+  const consPool = priorityCons.length > 0 ? [...priorityCons, ...consonants] : consonants;
+
+  const generated = new Set<string>();
+  let guard = 0;
+
+  while (generated.size < neededCount * 2 && guard < 360) {
+    guard += 1;
+    const c1 = consPool[Math.floor(Math.random() * consPool.length)];
+    let c2 = consonants[Math.floor(Math.random() * consonants.length)];
+    if (c1 === c2 && consonants.length > 1) {
+      c2 = consonants[(consonants.indexOf(c1) + 1) % consonants.length];
+    }
+
+    let word = '';
+    const roll = guard % 5;
+
+    if (roll === 0 && vowelSigns.length > 0) {
+      const k = vowelSigns[guard % vowelSigns.length];
+      word = `${c1}${k}${c2}`;
+    } else if (roll === 1 && vowelSigns.length > 0) {
+      const k1 = vowelSigns[guard % vowelSigns.length];
+      const k2 = vowelSigns[(guard + 1) % vowelSigns.length];
+      word = `${c1}${k1}${c2}${k2}`;
+    } else if (roll === 2 && hasRafala && c1 !== 'ত') {
+      const k = vowelSigns.length > 0 ? vowelSigns[guard % vowelSigns.length] : '';
+      word = `${c1}্র${k}${c2}`;
+    } else if (roll === 3 && hasJafala) {
+      const k = vowelSigns.length > 0 ? vowelSigns[guard % vowelSigns.length] : '';
+      word = `${c1}${c2}্য${k}`;
+    } else if (roll === 4 && hasReph) {
+      const k = vowelSigns.length > 0 ? vowelSigns[guard % vowelSigns.length] : '';
+      word = `${c1}${k}র্${c2}`;
+    } else if (modSigns.length > 0) {
+      const m = modSigns[guard % modSigns.length];
+      word = `${c1}${c2}${m}`;
+    } else if (vowelSigns.length > 0) {
+      const k = vowelSigns[guard % vowelSigns.length];
+      word = `${c1}${k}${c2}`;
+    }
+
+    const nfc = word.normalize('NFC');
+    if (nfc.length >= 2 && isWordStrictlyAllowed(nfc, allowedBn, 'bn')) {
+      generated.add(nfc);
+    }
+  }
+
+  return Array.from(generated);
+}
+
+function generateNaturalBanglaJuktoWords(
+  unlockedLetters: string[],
+  unlockedKars: string[],
+  unlockedJukto: string[],
+  priorityUnits: string[],
+  neededCount: number,
+  allowedBn: Set<string>
+): string[] {
+  const consonants = unlockedLetters.filter((ch) => isBanglaConsonantChar(ch));
+  if (consonants.length === 0 || unlockedJukto.length === 0) return [];
+
+  const vowelSigns = unlockedKars.filter((k) => BANGLA_VOWEL_SIGNS.includes(k));
+  const priorityJukto = unlockedJukto.filter((j) => priorityUnits.includes(j));
+  const juktoPool = priorityJukto.length > 0 ? [...priorityJukto, ...unlockedJukto] : unlockedJukto;
+
+  const generated = new Set<string>();
+  let guard = 0;
+
+  while (generated.size < neededCount * 2 && guard < 280) {
+    guard += 1;
+    const juk = juktoPool[guard % juktoPool.length];
+    const c = consonants[Math.floor(Math.random() * consonants.length)];
+    const k = vowelSigns.length > 0 ? vowelSigns[guard % vowelSigns.length] : '';
+    const candidate =
+      guard % 2 === 0 ? `${c}${k}${juk}` : `${juk}${k}${c}`;
+    const nfc = candidate.normalize('NFC');
+    if (nfc.length >= 2 && isWordStrictlyAllowed(nfc, allowedBn, 'bn')) {
+      generated.add(nfc);
+    }
+  }
+
+  return Array.from(generated);
+}
+
+function avoidAdjacentDuplicateWords(words: string[]): string[] {
+  const arr = [...words];
+  for (let i = 1; i < arr.length; i++) {
+    if (arr[i] === arr[i - 1]) {
+      const swapIdx = arr.findIndex(
+        (cand, idx) =>
+          idx !== i &&
+          idx !== i - 1 &&
+          cand !== arr[i - 1] &&
+          (idx === 0 || arr[idx - 1] !== arr[i]) &&
+          (idx === arr.length - 1 || arr[idx + 1] !== arr[i])
+      );
+      if (swapIdx !== -1) {
+        [arr[i], arr[swapIdx]] = [arr[swapIdx], arr[i]];
+      }
+    }
+  }
+  return arr;
+}
+
+function computeUnitPriorityScore(
+  m: DerivedUnitMetrics,
+  targetWpm: number,
+  confusionCounts: Map<string, number>,
+  nowMs: number
+): number {
+  const errPenalty = (100 - m.recentAccuracy) * 2.4 + (100 - m.accuracy) * 1.1;
+  const speedDeficit =
+    m.unitWpm > 0 ? Math.max(0, (targetWpm - m.unitWpm) / Math.max(10, targetWpm)) * 45 : 22;
+  const confPenalty = (100 - m.confidence) * 0.45;
+  const confusionBoost = Math.min(30, (confusionCounts.get(m.unit) ?? 0) * 4);
+  const hoursSince =
+    m.lastPracticedMs > 0 ? Math.min(24, (nowMs - m.lastPracticedMs) / 3600000) : 12;
+  const stalenessBoost = hoursSince * 0.4;
+  return errPenalty + speedDeficit + confPenalty + confusionBoost + stalenessBoost;
+}
+
 function composeAdaptiveWordBucket(
   corpus: string[],
   weakFocusUnits: string[],
@@ -615,64 +887,106 @@ function composeAdaptiveWordBucket(
   excludeText?: string
 ): string[] {
   const weakSet = new Set(weakFocusUnits);
+  const primaryWeak = weakFocusUnits[0];
   const revSet = new Set(revisionUnits);
   const newSet = new Set(frontierUnits);
+  const prevWords = new Set(
+    (excludeText ?? '').normalize('NFC').split(/\s+/).filter(Boolean)
+  );
 
   const uniqueCorpus = Array.from(new Set(corpus));
-  const weakPool: string[] = [];
-  const revPool: string[] = [];
+  const weakScored: Array<{ word: string; score: number }> = [];
   const newPool: string[] = [];
+  const revPool: string[] = [];
   const neutralPool: string[] = [];
+  const repeatedPool: string[] = [];
 
   for (const word of shuffleArray(uniqueCorpus)) {
     const units = extractSmartUnits(word, language);
-    const hasWeak = units.some((u) => weakSet.has(u));
+    if (units.length === 0) continue;
+    const weakHits = units.filter((u) => weakSet.has(u)).length;
+    const primaryHits = primaryWeak ? units.filter((u) => u === primaryWeak).length : 0;
     const hasNew = units.some((u) => newSet.has(u));
     const hasRev = units.some((u) => revSet.has(u));
-    const repeated = Boolean(excludeText && excludeText.split(/\s+/).includes(word));
+    const repeated = prevWords.has(word);
 
-    if (hasWeak && !repeated) weakPool.push(word);
-    else if (hasNew && !repeated) newPool.push(word);
-    else if (hasRev && !repeated) revPool.push(word);
-    else neutralPool.push(word);
+    if (repeated) {
+      repeatedPool.push(word);
+      continue;
+    }
+
+    if (weakHits > 0) {
+      weakScored.push({
+        word,
+        score: weakHits * 3 + primaryHits * 2 + Math.random() * 1.5,
+      });
+    } else if (hasNew) {
+      newPool.push(word);
+    } else if (hasRev) {
+      revPool.push(word);
+    } else {
+      neutralPool.push(word);
+    }
   }
 
-  const weakQuota = Math.max(1, Math.round((totalCount * weights.weakPct) / 100));
+  weakScored.sort((a, b) => b.score - a.score);
+  const weakPool = weakScored.map((item) => item.word);
+
   const newQuota =
-    frontierUnits.length > 0
+    frontierUnits.length > 0 && newPool.length > 0
       ? Math.max(1, Math.round((totalCount * weights.newPct) / 100))
       : 0;
-  const revQuota = Math.max(0, totalCount - weakQuota - newQuota);
+  const revQuota = Math.max(
+    0,
+    Math.min(
+      Math.round((totalCount * weights.revisionPct) / 100),
+      totalCount - newQuota - 1
+    )
+  );
+  const weakQuota = Math.max(1, totalCount - revQuota - newQuota);
 
   const picked: string[] = [];
-  const pullFrom = (
-    primary: string[],
-    fallback: string[],
-    quota: number
-  ) => {
-    const combined = [...primary, ...fallback];
-    for (let i = 0; i < quota && combined.length > 0 && picked.length < totalCount; i++) {
-      // Avoid putting identical word back-to-back
-      let candidate = combined[i % combined.length];
-      if (picked[picked.length - 1] === candidate && combined.length > 1) {
-        candidate = combined[(i + 1) % combined.length];
-      }
+  const usedInRound = new Set<string>();
+
+  const pullUnique = (sources: string[][], quota: number) => {
+    const flat = sources.flat();
+    for (const candidate of flat) {
+      if (picked.length >= totalCount || quota <= 0) break;
+      if (usedInRound.has(candidate)) continue;
       picked.push(candidate);
+      usedInRound.add(candidate);
+      quota -= 1;
     }
+    return quota;
   };
 
-  pullFrom(weakPool, [...newPool, ...revPool, ...neutralPool], weakQuota);
-  pullFrom(revPool, [...neutralPool, ...weakPool], revQuota);
-  pullFrom(newPool, [...weakPool, ...neutralPool], newQuota);
+  pullUnique([weakPool, newPool, revPool, neutralPool, repeatedPool], weakQuota);
+  pullUnique([revPool, neutralPool, weakPool, newPool, repeatedPool], revQuota);
+  pullUnique([newPool, weakPool, revPool, neutralPool, repeatedPool], newQuota);
 
-  const fillPool = [...weakPool, ...revPool, ...newPool, ...neutralPool];
+  const remainingFresh = [
+    ...weakPool,
+    ...revPool,
+    ...newPool,
+    ...neutralPool,
+    ...repeatedPool,
+  ];
+  for (const w of remainingFresh) {
+    if (picked.length >= totalCount) break;
+    if (!usedInRound.has(w)) {
+      picked.push(w);
+      usedInRound.add(w);
+    }
+  }
+
+  // Only allow repeats in the same round if the total unique valid corpus is smaller than totalCount
   let idx = 0;
-  while (picked.length < totalCount && fillPool.length > 0) {
-    picked.push(fillPool[idx % fillPool.length]);
+  while (picked.length < totalCount && remainingFresh.length > 0) {
+    picked.push(remainingFresh[idx % remainingFresh.length]);
     idx += 1;
   }
 
-  return shuffleArray(picked).slice(0, totalCount);
+  return avoidAdjacentDuplicateWords(shuffleArray(picked).slice(0, totalCount));
 }
 
 export function generateAdaptiveRound(
@@ -685,65 +999,120 @@ export function generateAdaptiveRound(
 ): AdaptiveRoundPrompt {
   const stage = options?.stageOverride ?? profile.currentStage;
   const lang = profile.language;
+  const targetWpm = profile.targetWpm ?? getDefaultTargetWpm(lang);
   const telemetry = computeDashboardTelemetry(profile);
-  const unlockedSet = new Set(profile.unlockedUnits);
 
-  // 1. Identify Weak, Slow, Confused, Revision, and New/Frontier Keys
-  const weakKeys = telemetry.weakUnits.map((u) => u.unit);
+  // Strict unlocked-units set — NEVER augmented with locked units from focusOverride
+  const strictAllowedSet = new Set(
+    lang === 'en'
+      ? profile.unlockedUnits.map((u) => u.toLowerCase())
+      : profile.unlockedUnits
+  );
+
+  // Filter any caller-supplied focusOverride so locked units can never leak in
+  const safeFocusOverride = (options?.focusOverride ?? [])
+    .map((u) => (lang === 'en' ? u.toLowerCase() : u))
+    .filter((u) => strictAllowedSet.has(u));
+
+  // Build confusion counts per expected unit for priority scoring
+  const confusionCounts = new Map<string, number>();
+  for (const pair of telemetry.topConfusionPairs) {
+    if (strictAllowedSet.has(pair.expected)) {
+      confusionCounts.set(
+        pair.expected,
+        (confusionCounts.get(pair.expected) ?? 0) + pair.count
+      );
+    }
+  }
+
+  const nowMs = Date.now();
+  const unlockedMetrics = telemetry.allUnits
+    .filter((u) => strictAllowedSet.has(lang === 'en' ? u.unit.toLowerCase() : u.unit))
+    .sort(
+      (a, b) =>
+        computeUnitPriorityScore(b, targetWpm, confusionCounts, nowMs) -
+        computeUnitPriorityScore(a, targetWpm, confusionCounts, nowMs)
+    );
+
+  // 1. Identify Weak, Slow, Confused, Revision, and Frontier Keys
+  const weakKeys = telemetry.weakUnits
+    .map((u) => u.unit)
+    .filter((u) => strictAllowedSet.has(lang === 'en' ? u.toLowerCase() : u));
   const slowKeys = telemetry.slowUnits
     .map((u) => u.unit)
-    .filter((u) => !weakKeys.includes(u));
+    .filter((u) => !weakKeys.includes(u) && strictAllowedSet.has(lang === 'en' ? u.toLowerCase() : u));
   const confusedKeys = telemetry.topConfusionPairs
     .map((c) => c.expected)
-    .filter((u) => unlockedSet.has(u));
+    .filter((u) => strictAllowedSet.has(lang === 'en' ? u.toLowerCase() : u));
 
   const priorityWeakAndSlow = Array.from(
-    new Set([...weakKeys, ...confusedKeys, ...slowKeys])
+    new Set([
+      ...weakKeys,
+      ...confusedKeys,
+      ...slowKeys,
+      ...unlockedMetrics
+        .filter((m) => m.status !== 'strong')
+        .slice(0, 4)
+        .map((m) => m.unit),
+    ])
   );
 
   const revisionKeys = [
     ...telemetry.strongUnits.map((u) => u.unit),
     ...telemetry.learningUnits.map((u) => u.unit),
-  ].filter((u) => !priorityWeakAndSlow.includes(u));
+  ].filter(
+    (u) =>
+      strictAllowedSet.has(lang === 'en' ? u.toLowerCase() : u) &&
+      !priorityWeakAndSlow.includes(u)
+  );
+
+  const unlockedLettersOnly =
+    lang === 'en'
+      ? profile.unlockedUnits.map((u) => u.toLowerCase())
+      : profile.unlockedUnits.filter((u) => classifyBanglaUnit(u) === 'letter');
 
   const newestUnlocked =
-    profile.unlockedUnits.length > 0
-      ? [profile.unlockedUnits[profile.unlockedUnits.length - 1]]
+    unlockedLettersOnly.length > 0
+      ? [unlockedLettersOnly[unlockedLettersOnly.length - 1]]
       : [];
 
   let focusUnits: string[] = [];
   let primaryFocusKey = newestUnlocked[0] ?? (lang === 'bn' ? 'ক' : 'e');
 
-  if (options?.focusOverride && options.focusOverride.length > 0) {
-    focusUnits = options.focusOverride.slice(0, 4);
+  if (safeFocusOverride.length > 0) {
+    focusUnits = safeFocusOverride.slice(0, 4);
     primaryFocusKey = focusUnits[0];
   } else if (stage === 2 && lang === 'bn') {
-    const weakKars = telemetry.allUnits
-      .filter((u) => u.banglaCategory === 'kars' && (u.misses > 0 || u.isSlow))
-      .sort((a, b) => a.confidence - b.confidence)
-      .map((u) => u.unit);
-    const unpracticedKars = BANGLA_KAR_PHOLA_UNITS.filter(
-      (k) => !(profile.keyStats[k]?.hits || profile.keyStats[k]?.misses)
+    const unlockedKars = profile.unlockedUnits.filter(
+      (u) => classifyBanglaUnit(u) === 'kars'
     );
-    focusUnits = Array.from(
-      new Set([...weakKars, ...unpracticedKars, ...BANGLA_KAR_PHOLA_UNITS])
-    ).slice(0, 4);
-    primaryFocusKey = focusUnits[0] ?? 'া';
+    const rankedKars = unlockedMetrics
+      .filter((u) => u.banglaCategory === 'kars')
+      .map((u) => u.unit);
+    focusUnits = Array.from(new Set([...rankedKars, ...unlockedKars])).slice(0, 4);
+    if (focusUnits.length === 0) {
+      focusUnits = unlockedMetrics.slice(0, 4).map((u) => u.unit);
+    }
+    primaryFocusKey = focusUnits[0] ?? newestUnlocked[0] ?? 'ক';
   } else if (stage === 3 && lang === 'bn') {
-    const weakJukto = telemetry.allUnits
-      .filter((u) => u.banglaCategory === 'jukto' && (u.misses > 0 || u.isSlow))
-      .sort((a, b) => a.confidence - b.confidence)
-      .map((u) => u.unit);
-    const unpracticedJukto = BANGLA_JUKTO_UNITS.filter(
-      (j) => !(profile.keyStats[j]?.hits || profile.keyStats[j]?.misses)
+    const unlockedJukto = profile.unlockedUnits.filter(
+      (u) => classifyBanglaUnit(u) === 'jukto'
     );
-    focusUnits = Array.from(
-      new Set([...weakJukto, ...unpracticedJukto, ...BANGLA_JUKTO_UNITS])
-    ).slice(0, 4);
-    primaryFocusKey = focusUnits[0] ?? 'ক্ষ';
+    const rankedJukto = unlockedMetrics
+      .filter((u) => u.banglaCategory === 'jukto')
+      .map((u) => u.unit);
+    focusUnits = Array.from(new Set([...rankedJukto, ...unlockedJukto])).slice(0, 4);
+    if (focusUnits.length === 0) {
+      focusUnits = unlockedMetrics.slice(0, 4).map((u) => u.unit);
+    }
+    primaryFocusKey = focusUnits[0] ?? newestUnlocked[0] ?? 'ক';
   } else {
     const lowestConfidenceUnlocked = telemetry.allUnits
-      .filter((u) => unlockedSet.has(u.unit) && u.status !== 'strong')
+      .filter(
+        (u) =>
+          strictAllowedSet.has(lang === 'en' ? u.unit.toLowerCase() : u.unit) &&
+          u.status !== 'strong'
+      )
       .sort((a, b) => a.confidence - b.confidence)
       .map((u) => u.unit);
 
@@ -762,22 +1131,22 @@ export function generateAdaptiveRound(
   let revisionPct = 25;
   let newPct = 10;
 
-  if (options?.focusOverride && options.focusOverride.length > 0) {
+  if (safeFocusOverride.length > 0) {
     weakPct = 80;
     revisionPct = 20;
     newPct = 0;
-  } else if (priorityWeakAndSlow.length >= 3) {
+  } else if (weakKeys.length + slowKeys.length >= 3) {
     weakPct = 70;
     revisionPct = 20;
     newPct = 10;
-  } else if (priorityWeakAndSlow.length === 0) {
+  } else if (weakKeys.length + slowKeys.length === 0) {
     weakPct = 55;
     revisionPct = 30;
     newPct = 15;
   }
 
   const weakBucket =
-    options?.focusOverride && options.focusOverride.length > 0
+    safeFocusOverride.length > 0
       ? focusUnits
       : priorityWeakAndSlow.length > 0
         ? priorityWeakAndSlow.slice(0, 4)
@@ -786,19 +1155,16 @@ export function generateAdaptiveRound(
   let words: string[] = [];
 
   if (lang === 'en') {
-    const allowedLetters = new Set(
-      [...profile.unlockedUnits, ...(options?.focusOverride ?? [])].map((c) =>
-        c.toLowerCase()
-      )
-    );
+    const allowedLetters = strictAllowedSet;
+    const allowedList = Array.from(allowedLetters);
     const unlockedRealWords = ENGLISH_COMMON_WORDS.filter((w) =>
-      w.split('').every((ch) => allowedLetters.has(ch))
+      isWordStrictlyAllowed(w, allowedLetters, 'en')
     );
 
     if (stage === 1) {
       const pseudoNeeded = unlockedRealWords.length < 18 ? 22 : 10;
       const pseudoWords = generatePronounceableEnglishWords(
-        Array.from(allowedLetters),
+        allowedList,
         weakBucket,
         pseudoNeeded
       );
@@ -814,28 +1180,33 @@ export function generateAdaptiveRound(
         options?.previousText
       );
     } else if (stage === 2) {
+      // Strictly unlocked ENGLISH_COMBOS only — NEVER fall back to unfiltered ENGLISH_COMBOS
       const unlockedCombos = ENGLISH_COMBOS.filter((c) =>
-        c.split('').every((ch) => allowedLetters.has(ch))
+        isWordStrictlyAllowed(c, allowedLetters, 'en')
       );
-      const targetCombos = shuffleArray(
-        unlockedCombos.length >= 6 ? unlockedCombos : ENGLISH_COMBOS
-      ).slice(0, 12);
+      const safeCombos =
+        unlockedCombos.length >= 6
+          ? shuffleArray(unlockedCombos).slice(0, 12)
+          : [
+              ...unlockedCombos,
+              ...generateUnlockedEnglishCombos(allowedList, weakBucket, 12),
+            ].slice(0, 12);
+
       const comboWords = unlockedRealWords.filter((w) =>
-        targetCombos.some((c) => w.includes(c))
+        safeCombos.some((c) => w.includes(c))
+      );
+      const pseudoWords = generatePronounceableEnglishWords(
+        allowedList,
+        weakBucket,
+        16
       );
       const pool =
         comboWords.length >= 12
-          ? [...comboWords, ...targetCombos.slice(0, 4)]
-          : [
-              ...unlockedRealWords,
-              ...generatePronounceableEnglishWords(
-                Array.from(allowedLetters),
-                weakBucket,
-                16
-              ),
-            ];
+          ? [...comboWords, ...safeCombos.slice(0, 4)]
+          : [...comboWords, ...unlockedRealWords, ...pseudoWords, ...safeCombos];
+
       words = composeAdaptiveWordBucket(
-        pool,
+        pool.filter((w) => isWordStrictlyAllowed(w, allowedLetters, 'en')),
         weakBucket,
         revisionKeys,
         newestUnlocked,
@@ -851,7 +1222,7 @@ export function generateAdaptiveRound(
           : [
               ...unlockedRealWords,
               ...generatePronounceableEnglishWords(
-                Array.from(allowedLetters),
+                allowedList,
                 weakBucket,
                 16 - unlockedRealWords.length + 6
               ),
@@ -867,15 +1238,24 @@ export function generateAdaptiveRound(
         options?.previousText
       );
     } else if (stage === 4) {
+      // Strictly filter ENGLISH_DIFFICULT_WORDS — NEVER bypass with unfiltered ENGLISH_DIFFICULT_WORDS
       const filteredDifficult = ENGLISH_DIFFICULT_WORDS.filter((w) =>
-        w.split('').every((ch) => allowedLetters.has(ch))
+        isWordStrictlyAllowed(w, allowedLetters, 'en')
       );
-      const pool =
-        filteredDifficult.length >= 11
-          ? filteredDifficult
-          : allowedLetters.size >= 18
-            ? ENGLISH_DIFFICULT_WORDS
-            : [...filteredDifficult, ...unlockedRealWords];
+      const longUnlockedWords = [...unlockedRealWords]
+        .filter((w) => w.length >= 5)
+        .sort((a, b) => b.length - a.length);
+      const fallbackPseudo =
+        filteredDifficult.length + longUnlockedWords.length < 12
+          ? generatePronounceableEnglishWords(allowedList, weakBucket, 14, {
+              minLength: 5,
+              maxLength: 7,
+            })
+          : [];
+      const pool = Array.from(
+        new Set([...filteredDifficult, ...longUnlockedWords, ...unlockedRealWords, ...fallbackPseudo])
+      ).filter((w) => isWordStrictlyAllowed(w, allowedLetters, 'en'));
+
       words = composeAdaptiveWordBucket(
         pool,
         weakBucket,
@@ -887,29 +1267,65 @@ export function generateAdaptiveRound(
         options?.previousText
       );
     } else {
-      // Stage 5: Pick sentences weighted toward weak/slow keys
-      const scoredSentences = ENGLISH_SENTENCES.filter(
-        (s) => s !== options?.previousText
-      ).map((s) => {
-        const units = extractSmartUnits(s, 'en');
-        const weakHits = units.filter((u) => weakBucket.includes(u)).length;
-        return { s, score: weakHits + Math.random() * 4 };
-      });
-      scoredSentences.sort((a, b) => b.score - a.score);
-      const picked = scoredSentences.slice(0, 2).map((item) => item.s);
-      words = picked.join(' ').split(/\s+/).filter(Boolean);
+      // Stage 5: Strictly filter ENGLISH_SENTENCES by unlocked letters
+      const allowedSentences = ENGLISH_SENTENCES.filter((s) =>
+        isWordStrictlyAllowed(s, allowedLetters, 'en')
+      );
+      const freshSentences = allowedSentences.filter(
+        (s) => !options?.previousText?.includes(s)
+      );
+      const candidateSentences =
+        freshSentences.length > 0 ? freshSentences : allowedSentences;
+
+      if (candidateSentences.length > 0) {
+        const scoredSentences = candidateSentences.map((s) => {
+          const units = extractSmartUnits(s, 'en');
+          const weakHits = units.filter((u) => weakBucket.includes(u)).length;
+          return { s, score: weakHits * 2 + Math.random() * 4 };
+        });
+        scoredSentences.sort((a, b) => b.score - a.score);
+        const picked = scoredSentences.slice(0, 2).map((item) => item.s);
+        words = picked.join(' ').split(/\s+/).filter(Boolean);
+      } else {
+        // Safe unlocked fallback when user hasn't unlocked enough letters for full preset sentences
+        const pseudoWords =
+          unlockedRealWords.length < 14
+            ? generatePronounceableEnglishWords(allowedList, weakBucket, 16)
+            : [];
+        words = composeAdaptiveWordBucket(
+          [...unlockedRealWords, ...pseudoWords],
+          weakBucket,
+          revisionKeys,
+          newestUnlocked,
+          'en',
+          14,
+          { weakPct, revisionPct, newPct },
+          options?.previousText
+        );
+      }
     }
   } else {
-    // Bangla adaptive round respecting unlocked basic letters & stage category
-    const allowedBn = new Set([...profile.unlockedUnits, ...(options?.focusOverride ?? [])]);
+    // Bangla adaptive round with 100% strict unlocked unit validation
+    const allowedBn = strictAllowedSet;
     const unlockedLetterUnits = profile.unlockedUnits.filter(
       (u) => classifyBanglaUnit(u) === 'letter'
     );
+    const unlockedKarUnits = profile.unlockedUnits.filter(
+      (u) => classifyBanglaUnit(u) === 'kars'
+    );
+    const unlockedJuktoUnits = profile.unlockedUnits.filter(
+      (u) => classifyBanglaUnit(u) === 'jukto'
+    );
 
-    const realSimple = BANGLA_SIMPLE_WORDS.filter((w) => {
-      const units = extractSmartUnits(w, 'bn');
-      return units.length >= 2 && units.every((u) => allowedBn.has(u));
-    });
+    const realSimple = BANGLA_SIMPLE_WORDS.filter((w) =>
+      isWordStrictlyAllowed(w, allowedBn, 'bn')
+    );
+    const filteredKars = BANGLA_KAR_PHOLA_WORDS.filter((w) =>
+      isWordStrictlyAllowed(w, allowedBn, 'bn')
+    );
+    const filteredJukto = BANGLA_JUKTO_WORDS.filter((w) =>
+      isWordStrictlyAllowed(w, allowedBn, 'bn')
+    );
 
     if (stage === 1) {
       const naturalFallback =
@@ -933,15 +1349,28 @@ export function generateAdaptiveRound(
         options?.previousText
       );
     } else if (stage === 2) {
-      const filteredKars = BANGLA_KAR_PHOLA_WORDS.filter((w) => {
-        const letters = extractSmartUnits(w, 'bn').filter(
-          (u) => classifyBanglaUnit(u) === 'letter'
-        );
-        if (letters.length === 0) return true;
-        const knownCount = letters.filter((l) => allowedBn.has(l)).length;
-        return knownCount >= Math.ceil(letters.length * 0.5) || unlockedLetterUnits.length >= 14;
-      });
-      const pool = filteredKars.length >= 14 ? filteredKars : BANGLA_KAR_PHOLA_WORDS;
+      // Strictly validated Stage 2 — NEVER use unfiltered BANGLA_KAR_PHOLA_WORDS
+      const karSynthetic =
+        filteredKars.length < 14 && unlockedKarUnits.length > 0
+          ? generateNaturalBanglaKarWords(
+              unlockedLetterUnits,
+              unlockedKarUnits,
+              weakBucket,
+              18,
+              allowedBn
+            )
+          : [];
+      const letterFallback =
+        filteredKars.length + karSynthetic.length < 15
+          ? [
+              ...realSimple,
+              ...generateNaturalBanglaPatterns(unlockedLetterUnits, weakBucket, 14),
+            ]
+          : [];
+      const pool = Array.from(
+        new Set([...filteredKars, ...karSynthetic, ...letterFallback])
+      ).filter((w) => isWordStrictlyAllowed(w, allowedBn, 'bn'));
+
       words = composeAdaptiveWordBucket(
         pool,
         weakBucket,
@@ -953,11 +1382,37 @@ export function generateAdaptiveRound(
         options?.previousText
       );
     } else if (stage === 3) {
-      const filteredJukto = BANGLA_JUKTO_WORDS.filter((w) => {
-        const units = extractSmartUnits(w, 'bn');
-        return units.some((u) => weakBucket.includes(u) || allowedBn.has(u));
-      });
-      const pool = filteredJukto.length >= 14 ? filteredJukto : BANGLA_JUKTO_WORDS;
+      // Strictly validated Stage 3 — NEVER use unfiltered BANGLA_JUKTO_WORDS
+      const juktoSynthetic =
+        filteredJukto.length < 14 && unlockedJuktoUnits.length > 0
+          ? generateNaturalBanglaJuktoWords(
+              unlockedLetterUnits,
+              unlockedKarUnits,
+              unlockedJuktoUnits,
+              weakBucket,
+              16,
+              allowedBn
+            )
+          : [];
+      const secondaryFallback =
+        filteredJukto.length + juktoSynthetic.length < 14
+          ? [
+              ...filteredKars,
+              ...generateNaturalBanglaKarWords(
+                unlockedLetterUnits,
+                unlockedKarUnits,
+                weakBucket,
+                14,
+                allowedBn
+              ),
+              ...realSimple,
+              ...generateNaturalBanglaPatterns(unlockedLetterUnits, weakBucket, 12),
+            ]
+          : [];
+      const pool = Array.from(
+        new Set([...filteredJukto, ...juktoSynthetic, ...secondaryFallback])
+      ).filter((w) => isWordStrictlyAllowed(w, allowedBn, 'bn'));
+
       words = composeAdaptiveWordBucket(
         pool,
         weakBucket,
@@ -969,8 +1424,42 @@ export function generateAdaptiveRound(
         options?.previousText
       );
     } else if (stage === 4) {
+      // Strictly validated Stage 4 — NEVER use unfiltered BANGLA_DIFFICULT_WORDS
+      const filteredDifficult = BANGLA_DIFFICULT_WORDS.filter((w) =>
+        isWordStrictlyAllowed(w, allowedBn, 'bn')
+      );
+      const longUnlockedFallbacks = [...filteredJukto, ...filteredKars]
+        .filter((w) => splitGraphemes(w).length >= 3)
+        .sort((a, b) => splitGraphemes(b).length - splitGraphemes(a).length);
+      const syntheticFill =
+        filteredDifficult.length + longUnlockedFallbacks.length < 10
+          ? [
+              ...generateNaturalBanglaJuktoWords(
+                unlockedLetterUnits,
+                unlockedKarUnits,
+                unlockedJuktoUnits,
+                weakBucket,
+                10,
+                allowedBn
+              ),
+              ...generateNaturalBanglaKarWords(
+                unlockedLetterUnits,
+                unlockedKarUnits,
+                weakBucket,
+                12,
+                allowedBn
+              ),
+              ...realSimple,
+              ...generateNaturalBanglaPatterns(unlockedLetterUnits, weakBucket, 10),
+            ]
+          : [];
+
+      const pool = Array.from(
+        new Set([...filteredDifficult, ...longUnlockedFallbacks, ...syntheticFill])
+      ).filter((w) => isWordStrictlyAllowed(w, allowedBn, 'bn'));
+
       words = composeAdaptiveWordBucket(
-        BANGLA_DIFFICULT_WORDS,
+        pool,
         weakBucket,
         revisionKeys,
         newestUnlocked,
@@ -980,17 +1469,69 @@ export function generateAdaptiveRound(
         options?.previousText
       );
     } else {
-      const scoredSentences = BANGLA_SENTENCES.filter(
-        (s) => s !== options?.previousText
-      ).map((s) => {
-        const units = extractSmartUnits(s, 'bn');
-        const weakHits = units.filter((u) => weakBucket.includes(u)).length;
-        return { s, score: weakHits + Math.random() * 4 };
-      });
-      scoredSentences.sort((a, b) => b.score - a.score);
-      const picked = scoredSentences.slice(0, 2).map((item) => item.s);
-      words = picked.join(' ').split(/\s+/).filter(Boolean);
+      // Stage 5: Strictly filter BANGLA_SENTENCES by unlocked units
+      const allowedSentences = BANGLA_SENTENCES.filter((s) =>
+        isWordStrictlyAllowed(s, allowedBn, 'bn')
+      );
+      const freshSentences = allowedSentences.filter(
+        (s) => !options?.previousText?.includes(s)
+      );
+      const candidateSentences =
+        freshSentences.length > 0 ? freshSentences : allowedSentences;
+
+      if (candidateSentences.length > 0) {
+        const scoredSentences = candidateSentences.map((s) => {
+          const units = extractSmartUnits(s, 'bn');
+          const weakHits = units.filter((u) => weakBucket.includes(u)).length;
+          return { s, score: weakHits * 2 + Math.random() * 4 };
+        });
+        scoredSentences.sort((a, b) => b.score - a.score);
+        const picked = scoredSentences.slice(0, 2).map((item) => item.s);
+        words = picked.join(' ').split(/\s+/).filter(Boolean);
+      } else {
+        // Safe strictly-unlocked word fallback when no preset sentence is 100% unlocked yet
+        const safePool = Array.from(
+          new Set([
+            ...filteredJukto,
+            ...filteredKars,
+            ...realSimple,
+            ...generateNaturalBanglaKarWords(
+              unlockedLetterUnits,
+              unlockedKarUnits,
+              weakBucket,
+              12,
+              allowedBn
+            ),
+            ...generateNaturalBanglaPatterns(unlockedLetterUnits, weakBucket, 12),
+          ])
+        ).filter((w) => isWordStrictlyAllowed(w, allowedBn, 'bn'));
+
+        words = composeAdaptiveWordBucket(
+          safePool,
+          weakBucket,
+          revisionKeys,
+          newestUnlocked,
+          'bn',
+          12,
+          { weakPct, revisionPct, newPct },
+          options?.previousText
+        );
+      }
     }
+  }
+
+  // Final uncompromising security invariant: zero locked units may ever appear in generated text
+  words = words.filter((w) => isWordStrictlyAllowed(w, strictAllowedSet, lang));
+  if (words.length === 0) {
+    const emergencyPool =
+      lang === 'en'
+        ? generatePronounceableEnglishWords(Array.from(strictAllowedSet), weakBucket, 12)
+        : generateNaturalBanglaPatterns(
+            profile.unlockedUnits.filter((u) => classifyBanglaUnit(u) === 'letter'),
+            weakBucket,
+            12
+          );
+    words = emergencyPool.filter((w) => isWordStrictlyAllowed(w, strictAllowedSet, lang));
   }
 
   const text = words.join(' ').normalize('NFC');
@@ -1002,7 +1543,7 @@ export function generateAdaptiveRound(
   const hasWeak = weakKeys.some((w) => focusUnits.includes(w));
   const hasSlow = slowKeys.some((s) => focusUnits.includes(s));
 
-  const roundReasonBn = options?.focusOverride?.length
+  const roundReasonBn = safeFocusOverride.length > 0
     ? `টার্গেট অক্ষর (${focusUnits.join(', ')}) নিবিড় অনুশীলন`
     : hasWeak
       ? `দুর্বল ও ভুলপ্রবণ অক্ষর (${focusUnits.slice(0, 3).join(', ')}) উন্নতির জন্য ${weakPct}% ফোকাসড রাউন্ড`
@@ -1198,7 +1739,7 @@ export function applyRoundResults(
     const prevConsistent = prev?.consistentMasteryRounds ?? 0;
     const roundAccRatio = roundHits / roundAttempts;
     let nextConsistent = prevConsistent;
-    if (roundAccRatio >= 0.9 && roundUnitWpm >= targetWpm * 0.85) {
+    if (roundAccRatio >= 0.9 && roundUnitWpm >= targetWpm) {
       nextConsistent = Math.min(20, prevConsistent + 1);
     } else if (roundAccRatio < 0.78) {
       nextConsistent = Math.max(0, prevConsistent - 1);
@@ -1248,24 +1789,15 @@ export function applyRoundResults(
   }
   confusionPairsFound.sort((a, b) => b.count - a.count);
 
-  // Preserve Bangla stage 2/3 practiced kars / jukto in unlockedUnits
   const nextUnlocked = [...profile.unlockedUnits];
   const unlockedSet = new Set(nextUnlocked);
-  for (const u of allTouchedUnits) {
-    if (!unlockedSet.has(u) && nextUnlocked.length < 115) {
-      if (lang === 'bn' && (classifyBanglaUnit(u) === 'kars' || classifyBanglaUnit(u) === 'jukto')) {
-        unlockedSet.add(u);
-        nextUnlocked.push(u);
-      }
-    }
-  }
-
-  // Gradual Key Mastery Unlock: requires multi-round consistency AND target speed readiness
   const newlyUnlocked: string[] = [];
+
+  // Strict Keybr-style Progressive Unlock: requires BOTH targetWpm AND 90%+ accuracy + multi-round consistency
   const letterOrder = lang === 'bn' ? BANGLA_LETTER_ORDER : ENGLISH_LETTER_ORDER;
   const nextLockedLetter = letterOrder.find((l) => !unlockedSet.has(l));
 
-  if (nextLockedLetter && accuracy >= 86 && nextUnlocked.length < 115) {
+  if (nextLockedLetter && accuracy >= 90 && wpm >= targetWpm && nextUnlocked.length < 115) {
     const unlockedLetterMetrics = letterOrder
       .filter((l) => unlockedSet.has(l))
       .map((l) =>
@@ -1277,7 +1809,8 @@ export function applyRoundResults(
       .every(
         (m) =>
           m.attempts >= 8 &&
-          m.recentAccuracy >= 88 &&
+          m.recentAccuracy >= 90 &&
+          m.unitWpm >= targetWpm * 0.92 &&
           m.consistentMasteryRounds >= 2
       );
 
@@ -1287,10 +1820,73 @@ export function applyRoundResults(
         ? practicedUnlocked.reduce((s, m) => s + m.unitWpm, 0) / practicedUnlocked.length
         : wpm;
 
-    if (recentLettersReady && poolAvgUnitWpm >= targetWpm * 0.72) {
+    if (recentLettersReady && poolAvgUnitWpm >= targetWpm) {
       unlockedSet.add(nextLockedLetter);
       nextUnlocked.push(nextLockedLetter);
       newlyUnlocked.push(nextLockedLetter);
+    }
+  }
+
+  // Bangla Stage 2 (Kars/Pholas) & Stage 3 (Jukto) progressive unlocks
+  if (
+    lang === 'bn' &&
+    newlyUnlocked.length === 0 &&
+    accuracy >= 90 &&
+    wpm >= targetWpm &&
+    nextUnlocked.length < 115
+  ) {
+    const activeStage = Math.max(profile.currentStage, input.stage);
+    if (activeStage >= 2) {
+      const nextLockedKar = BANGLA_KAR_PHOLA_UNITS.find((k) => !unlockedSet.has(k));
+      if (nextLockedKar) {
+        const unlockedKarMetrics = BANGLA_KAR_PHOLA_UNITS
+          .filter((k) => unlockedSet.has(k))
+          .map((k) =>
+            getUnitMetrics(k, nextKeyStats[k], unlockedSet, 'bn', targetWpm)
+          );
+        const karsReady =
+          unlockedKarMetrics.length > 0 &&
+          unlockedKarMetrics
+            .slice(-2)
+            .every(
+              (m) =>
+                m.attempts >= 6 &&
+                m.recentAccuracy >= 88 &&
+                m.unitWpm >= targetWpm * 0.9 &&
+                m.consistentMasteryRounds >= 2
+            );
+        if (karsReady) {
+          unlockedSet.add(nextLockedKar);
+          nextUnlocked.push(nextLockedKar);
+          newlyUnlocked.push(nextLockedKar);
+        }
+      }
+    }
+    if (activeStage >= 3 && newlyUnlocked.length === 0) {
+      const nextLockedJukto = BANGLA_JUKTO_UNITS.find((j) => !unlockedSet.has(j));
+      if (nextLockedJukto) {
+        const unlockedJuktoMetrics = BANGLA_JUKTO_UNITS
+          .filter((j) => unlockedSet.has(j))
+          .map((j) =>
+            getUnitMetrics(j, nextKeyStats[j], unlockedSet, 'bn', targetWpm)
+          );
+        const juktoReady =
+          unlockedJuktoMetrics.length > 0 &&
+          unlockedJuktoMetrics
+            .slice(-2)
+            .every(
+              (m) =>
+                m.attempts >= 6 &&
+                m.recentAccuracy >= 88 &&
+                m.unitWpm >= targetWpm * 0.9 &&
+                m.consistentMasteryRounds >= 2
+            );
+        if (juktoReady) {
+          unlockedSet.add(nextLockedJukto);
+          nextUnlocked.push(nextLockedJukto);
+          newlyUnlocked.push(nextLockedJukto);
+        }
+      }
     }
   }
 
@@ -1322,22 +1918,59 @@ export function applyRoundResults(
     },
   });
 
-  // Auto-advance curriculum stage when autoDifficulty is enabled and multi-round mastery holds
+  // Auto-advance curriculum stage when autoDifficulty is enabled AND target speed + accuracy hold
   let nextStage: SmartLearnStage = profile.currentStage;
   let stageAdvancedTo: SmartLearnStage | null = null;
 
-  if (profile.autoDifficulty && accuracy >= 88 && profile.currentStage < 5) {
+  if (profile.autoDifficulty && accuracy >= 90 && wpm >= targetWpm && profile.currentStage < 5) {
     const unlockedLetterCount = letterOrder.filter((l) => unlockedSet.has(l)).length;
-    if (profile.currentStage === 1 && unlockedLetterCount >= 12 && nextRounds >= 4) {
+    const unlockedKarsCount = BANGLA_KAR_PHOLA_UNITS.filter((k) => unlockedSet.has(k)).length;
+    if (
+      profile.currentStage === 1 &&
+      unlockedLetterCount >= (lang === 'bn' ? 10 : 12) &&
+      nextRounds >= 5
+    ) {
       nextStage = 2;
       stageAdvancedTo = 2;
-    } else if (profile.currentStage === 2 && input.stage === 2 && nextRounds >= 7) {
+      if (lang === 'bn') {
+        for (const k of BANGLA_STARTER_KARS) {
+          if (!unlockedSet.has(k) && nextUnlocked.length < 115) {
+            unlockedSet.add(k);
+            nextUnlocked.push(k);
+          }
+        }
+      }
+    } else if (
+      profile.currentStage === 2 &&
+      input.stage === 2 &&
+      nextRounds >= 8 &&
+      (lang === 'en' || unlockedKarsCount >= 5)
+    ) {
       nextStage = 3;
       stageAdvancedTo = 3;
-    } else if (profile.currentStage === 3 && input.stage === 3 && nextRounds >= 10) {
+      if (lang === 'bn') {
+        for (const j of BANGLA_STARTER_JUKTO) {
+          if (!unlockedSet.has(j) && nextUnlocked.length < 115) {
+            unlockedSet.add(j);
+            nextUnlocked.push(j);
+          }
+        }
+      }
+    } else if (
+      profile.currentStage === 3 &&
+      input.stage === 3 &&
+      unlockedLetterCount >= 16 &&
+      nextRounds >= 12
+    ) {
       nextStage = 4;
       stageAdvancedTo = 4;
-    } else if (profile.currentStage === 4 && input.stage === 4 && accuracy >= 90 && nextRounds >= 13) {
+    } else if (
+      profile.currentStage === 4 &&
+      input.stage === 4 &&
+      accuracy >= 91 &&
+      unlockedLetterCount >= 20 &&
+      nextRounds >= 15
+    ) {
       nextStage = 5;
       stageAdvancedTo = 5;
     }
