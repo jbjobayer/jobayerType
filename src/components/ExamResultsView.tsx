@@ -532,6 +532,12 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
       {selectedResult && modalAnalysis && (() => {
         const safeMinutes = Math.max(1, selectedResult.elapsedSeconds) / 60;
         const selectedPassed = getExamPassStatus(selectedResult, spaceMode);
+        const activeStrokeChars =
+          spaceMode === 'with'
+            ? selectedResult.charsWithSpaces
+            : selectedResult.charsWithoutSpaces;
+        const strokeWords = Number((activeStrokeChars / 5).toFixed(2));
+        const strokeWpmPerMin = ((activeStrokeChars / 5) / safeMinutes).toFixed(2);
 
         return (
         <div
@@ -713,8 +719,11 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                       <Gauge className="w-4 h-4 text-blue-600 shrink-0" />
                       <div>
                         <span className="font-semibold">WPM :</span>{' '}
-                        <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
-                          {Number((selectedResult.charsWithoutSpaces / 5).toFixed(2))} শব্দ
+                        <span className="font-mono-tabular text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                          {strokeWpmPerMin}
+                        </span>{' '}
+                        <span className="text-xs text-slate-500">
+                          ({strokeWords} শব্দ)
                         </span>
                       </div>
                     </div>
