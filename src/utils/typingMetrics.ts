@@ -46,7 +46,8 @@ export function normalizeSpaces(text: string): string {
 export function getExamWordCountForDuration(seconds: number): number {
   if (seconds <= 60) return 40;
   if (seconds <= 120) return 75;
-  if (seconds <= 300) return 170;
+  if (seconds <= 180) return 150;
+  if (seconds <= 300) return 210;
   return 340;
 }
 

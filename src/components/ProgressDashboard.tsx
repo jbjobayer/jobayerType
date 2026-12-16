@@ -650,6 +650,7 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
               <option value="all">সব সময়</option>
               <option value={60}>১ মিনিট</option>
               <option value={120}>২ মিনিট</option>
+              <option value={180}>৩ মিনিট</option>
               <option value={300}>৫ মিনিট</option>
               <option value={600}>১০ মিনিট</option>
             </select>

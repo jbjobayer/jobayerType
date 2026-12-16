@@ -456,6 +456,15 @@ export const ENGLISH_PASSAGES: PassageItem[] = [
     text: 'The early train glides smoothly past wide green fields and small brick stations. Travelers look out the glass window at rivers, bridges, and distant hills. A long ride gives plenty of time to read, write notes, or simply watch the world pass by.'
   },
   {
+    id: 'en-bcc-global-market',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'Global Market & Bangladesh Exports (3-Min Exam)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'Global market is an important part of the current world economic system. The global market has been developed through the production, purchase, sale and exchange of goods and services between different countries of the world. As a result of globalization, modern technology, development of communication systems and expansion of international trade, the products of one country are easily reaching the markets of other countries. Through the global market, countries can earn foreign exchange by exporting their manufactured goods and can import necessary products. The global market is very important for the economy of Bangladesh. Ready-made garments, jute products, leather products, medicines, frozen fish and agricultural products are among the notable export products of Bangladesh. Bangladesh is getting opportunities for economic development by exporting these products to different countries of the world. In particular, the ready-made garment industry has increased the recognition of Bangladesh in the global market and created employment for a large number of people.'
+  },
+  {
     id: 'en-bcc-frog-2022',
     language: 'en',
     difficulty: 'easy',

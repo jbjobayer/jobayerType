@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Download,
   Edit3,
   FileText,
   Globe,
@@ -20,6 +21,7 @@ import {
   Timer,
   TrendingUp,
   Volume2,
+  VolumeX,
   XCircle,
   Zap,
 } from 'lucide-react';
@@ -49,6 +51,8 @@ import {
   splitGraphemes,
   toBanglaDigits,
 } from '../utils/typingMetrics';
+import { downloadExamCertificatePng } from '../utils/examCertificate';
+import { ExamContentModal } from './ExamContentModal';
 import { TargetSpeedBar } from './TargetSpeedBar';
 
 interface TypingArenaProps {
@@ -80,6 +84,7 @@ interface TypingArenaProps {
 const DURATION_OPTIONS: Array<{ seconds: DurationOption; label: string }> = [
   { seconds: 60, label: '১ মিনিট' },
   { seconds: 120, label: '২ মিনিট' },
+  { seconds: 180, label: '৩ মিনিট' },
   { seconds: 300, label: '৫ মিনিট' },
   { seconds: 600, label: '১০ মিনিট' },
 ];
@@ -212,6 +217,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   onToggleSound,
   isSignedIn,
   isExamView = false,
+  learnerDisplayName = 'শিক্ষার্থী',
   onPromptSignIn,
   onGoToProgress,
   sessions,
@@ -221,7 +227,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const initialPrefs = useMemo(() => loadArenaPrefs(), []);
   const [languageMode, setLanguageMode] = useState<LanguageMode>('en');
   const [difficultyMode, setDifficultyMode] = useState<DifficultyLevel>('easy');
-  const [duration, setDuration] = useState<DurationOption>(60);
+  const [duration, setDuration] = useState<DurationOption>(() => (isExamView ? 180 : 60));
   const [passageOffset, setPassageOffset] = useState<number>(() =>
     pickUnseenPassageIndex(getPassagesForPool('en', 'easy', isExamView), undefined, isExamView)
   );
@@ -232,6 +238,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [customDraft, setCustomDraft] = useState('');
   const [customActiveText, setCustomActiveText] = useState('');
   const [showCustomModal, setShowCustomModal] = useState(false);
+  const [showExamContentModal, setShowExamContentModal] = useState(false);
 
   const [showAdvancedMenu, setShowAdvancedMenu] = useState(false);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
@@ -245,9 +252,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const [typedText, setTypedText] = useState('');
   const [status, setStatus] = useState<'idle' | 'running' | 'paused' | 'finished'>('idle');
-  const [timeLeft, setTimeLeft] = useState<number>(60);
+  const [timeLeft, setTimeLeft] = useState<number>(() => (isExamView ? 180 : 60));
   const [finalEval, setFinalEval] = useState<TypingEvaluation | null>(null);
-  const [lastElapsed, setLastElapsed] = useState<number>(60);
+  const [lastElapsed, setLastElapsed] = useState<number>(() => (isExamView ? 180 : 60));
 
   const isComposingRef = useRef(false);
   const hiddenInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -331,6 +338,18 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     [activeSessionLanguage, difficultyMode, isExamView]
   );
 
+  const allPassagesForLanguage = useMemo(() => {
+    const all =
+      activeSessionLanguage === 'bn'
+        ? BANGLA_PASSAGES
+        : activeSessionLanguage === 'ar'
+          ? ARABIC_PASSAGES
+          : ENGLISH_PASSAGES;
+    const examItems = all.filter((p) => p.isExamSet);
+    const generalItems = all.filter((p) => !p.isExamSet);
+    return [...examItems, ...generalItems];
+  }, [activeSessionLanguage]);
+
   const currentPassage: PassageItem = useMemo(() => {
     return availablePassages[passageOffset % availablePassages.length];
   }, [availablePassages, passageOffset]);
@@ -338,6 +357,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const targetText = useMemo(() => {
     if (activeLesson) return activeLesson.text;
     if (isCustomMode && customActiveText.trim()) return normalizeSpaces(customActiveText);
+
+    const normalizedSingle = normalizeSpaces(currentPassage.text);
+    const singleWords = normalizedSingle.split(' ').filter(Boolean);
+    if (isExamView && duration <= 180 && singleWords.length >= 50) {
+      return normalizedSingle;
+    }
 
     const timedWordCount = getExamWordCountForDuration(duration);
     const totalPool = availablePassages.length;
@@ -363,7 +388,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     }
 
     return collected.slice(0, timedWordCount).join(' ');
-  }, [activeLesson, isCustomMode, customActiveText, duration, passageOffset, runSeed, availablePassages]);
+  }, [
+    activeLesson,
+    isCustomMode,
+    customActiveText,
+    currentPassage,
+    isExamView,
+    duration,
+    passageOffset,
+    runSeed,
+    availablePassages,
+  ]);
 
   const targetWords = useMemo(
     () => normalizeSpaces(targetText).normalize('NFC').split(' ').filter(Boolean),
@@ -472,9 +507,13 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   useEffect(() => {
     if (prevExamViewRef.current !== isExamView) {
       prevExamViewRef.current = isExamView;
-      resetSession(duration, true);
+      const nextDur: DurationOption = isExamView ? 180 : 60;
+      setDuration(nextDur);
+      setIsCustomMode(false);
+      setShowExamContentModal(false);
+      resetSession(nextDur, true);
     }
-  }, [isExamView, duration, resetSession]);
+  }, [isExamView, resetSession]);
 
   const finishTest = useCallback(
     async (explicitTyped?: string) => {
@@ -801,12 +840,26 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     resetSession(duration);
   };
 
-  const handleApplyCustomText = () => {
-    const cleaned = normalizeSpaces(customDraft);
+  const handleSelectExamPassage = (passage: PassageItem) => {
+    if (activeLesson) onClearLesson();
+    setIsCustomMode(false);
+    setLanguageMode(passage.language);
+    setDifficultyMode(passage.difficulty);
+    const pool = getPassagesForPool(passage.language, passage.difficulty, true);
+    const foundIndex = pool.findIndex((p) => p.id === passage.id);
+    setPassageOffset(foundIndex >= 0 ? foundIndex : 0);
+    resetSession(duration);
+  };
+
+  const handleApplyCustomText = (overrideText?: string) => {
+    const rawSource = typeof overrideText === 'string' ? overrideText : customDraft;
+    const cleaned = normalizeSpaces(rawSource);
     if (cleaned.length < 10) return;
     if (activeLesson) onClearLesson();
     setCustomActiveText(cleaned);
-    setCustomTitle('নিজের লেখা দিয়ে টাইপিং অনুশীলন');
+    setCustomTitle(
+      isExamView ? 'নিজের পরীক্ষার প্রশ্ন (Custom Content)' : 'নিজের লেখা দিয়ে টাইপিং অনুশীলন'
+    );
     setIsCustomMode(true);
     setShowCustomModal(false);
     resetSession(duration);
@@ -872,6 +925,45 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const isRtl = activeSessionLanguage === 'ar';
 
+  const handleDownloadExamCard = useCallback(() => {
+    if (!finalEval) return;
+    const bnSessions = sessions.filter((s) => s.language === 'bn');
+    const enSessions = sessions.filter((s) => s.language === 'en');
+    const bestBn = bnSessions.reduce(
+      (best, cur) => (cur.wpm > best.wpm ? cur : best),
+      { wpm: 0, accuracy: 0 }
+    );
+    const bestEn = enSessions.reduce(
+      (best, cur) => (cur.wpm > best.wpm ? cur : best),
+      { wpm: 0, accuracy: 0 }
+    );
+    const bnWpm = activeSessionLanguage === 'bn' ? finalEval.netWpm : bestBn.wpm;
+    const bnAcc = activeSessionLanguage === 'bn' ? finalEval.accuracy : bestBn.accuracy;
+    const enWpm = activeSessionLanguage === 'en' ? finalEval.netWpm : bestEn.wpm;
+    const enAcc = activeSessionLanguage === 'en' ? finalEval.accuracy : bestEn.accuracy;
+    const passed =
+      activeSessionLanguage === 'bn'
+        ? bnWpm >= 20 && bnAcc >= 85
+        : enWpm >= 30 && enAcc >= 85;
+
+    downloadExamCertificatePng({
+      candidateName: learnerDisplayName,
+      bnWpm,
+      bnAccuracy: bnAcc,
+      enWpm,
+      enAccuracy: enAcc,
+      passed,
+      dateLabel: new Date().toLocaleDateString('bn-BD'),
+    });
+  }, [finalEval, sessions, activeSessionLanguage, learnerDisplayName]);
+
+  const examPassageTextClass =
+    activeFontSize === 'sm'
+      ? 'text-[15px] sm:text-[16px] leading-[1.78]'
+      : activeFontSize === 'lg'
+        ? 'text-[19px] sm:text-[21px] leading-[1.88]'
+        : 'text-[17px] sm:text-[18.5px] leading-[1.82]';
+
   return (
     <section className={isExamView || isLongDuration ? 'space-y-4' : 'space-y-6'}>
       {/* Lesson Target Speed Bar when practicing a guided lesson */}
@@ -885,8 +977,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         />
       )}
 
-      {/* Compact Centered Hero Section */}
-      {!isZenActive && (
+      {/* Compact Centered Hero Section (Practice & Lessons only — Exam uses distraction-free sheet layout) */}
+      {!isZenActive && !isExamView && (
         <div
           className={`text-center max-w-2xl mx-auto ${
             isExamView || isLongDuration ? 'pt-0 pb-0 space-y-1.5' : 'pt-1 pb-1 space-y-2.5'
@@ -952,7 +1044,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
       )}
 
-      {/* Compact Settings Bar (Single horizontal row on Desktop, expandable on Mobile) */}
+      {/* Compact Settings Bar (Practice/Lessons only — Exam has its own clean exam controls) */}
+      {!isExamView && (
       <div className="space-y-3">
         {/* Desktop Toolbar */}
         <div className="hidden md:flex items-center justify-center gap-3">
@@ -1397,6 +1490,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           )}
         </div>
       </div>
+      )}
 
       {/* Custom Passage Drawer (Logged-in only) */}
       {isSignedIn && showCustomModal && (
@@ -1423,7 +1517,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={handleApplyCustomText}
+              onClick={() => handleApplyCustomText()}
               disabled={normalizeSpaces(customDraft).length < 10}
               className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg transition-colors"
             >
@@ -1433,8 +1527,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
       )}
 
-      {/* 4 Compact Live Performance Statistic Cards (hidden once finished to keep focus on Result Showcase) */}
-      {status !== 'finished' && (
+      {/* 4 Compact Live Performance Statistic Cards (Practice/Lessons only — hidden in Exam and when finished) */}
+      {!isExamView && status !== 'finished' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {/* 1. Speed (WPM) */}
           <div
@@ -1847,6 +1941,55 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 </span>
               </div>
 
+              {/* Exam Mistake & Skipped Words Review */}
+              {isExamView && (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+                  <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      ভুল ও বাদ পড়া শব্দের বিশ্লেষণ
+                    </h3>
+                    <span className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
+                      মোট ভুল/পার্থক্য: {toBanglaDigits(finalEval.mistypedWords.length)} টি শব্দ
+                    </span>
+                  </div>
+                  {finalEval.mistypedWords.length === 0 ? (
+                    <div className="px-5 py-4 text-sm text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>অসাধারণ! আপনার টাইপ করা সব শব্দ প্রশ্নপত্রের সাথে শতভাগ মিলেছে।</span>
+                    </div>
+                  ) : (
+                    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                      {finalEval.mistypedWords.slice(0, 50).map((m, idx) => (
+                        <div
+                          key={`${m.index}-${idx}`}
+                          className="px-5 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-slate-400 dark:text-slate-500 font-mono-tabular shrink-0">
+                              #{toBanglaDigits(idx + 1)}
+                            </span>
+                            <span className="text-slate-500 dark:text-slate-400 shrink-0">
+                              প্রশ্নপত্রে:
+                            </span>
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                              {m.expected}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-slate-500 dark:text-slate-400 shrink-0">
+                              আপনি লিখেছেন:
+                            </span>
+                            <span className="font-semibold text-red-600 dark:text-red-400 truncate">
+                              {m.typed}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {!isSignedIn && (
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3">
@@ -1935,6 +2078,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   <span>{isExamView ? 'পরবর্তী প্রশ্ন সেট' : 'পরবর্তী অনুচ্ছেদ'}</span>
                 </button>
               )}
+
+              {isExamView && (
+                <button
+                  type="button"
+                  onClick={handleDownloadExamCard}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>রেজাল্ট কার্ড ডাউনলোড</span>
+                </button>
+              )}
             </div>
 
             {isSignedIn && (
@@ -1950,6 +2104,243 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
           );
         })()
+      ) : isExamView ? (
+        /* TypingBD-Style Clean, Distraction-Free Exam Workspace */
+        <div className="max-w-5xl mx-auto space-y-4">
+          {/* Compact Top Exam Settings Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                {(
+                  [
+                    { id: 'en', label: 'English' },
+                    { id: 'bn', label: 'বাংলা' },
+                    { id: 'ar', label: 'আরবি' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleLanguageChange(item.id)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                      languageMode === item.id
+                        ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 px-2.5 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                <Clock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                <select
+                  aria-label="পরীক্ষার সময় নির্ধারণ"
+                  value={duration}
+                  onChange={(e) => handleDurationChange(Number(e.target.value) as DurationOption)}
+                  className="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer"
+                >
+                  {DURATION_OPTIONS.map((opt) => (
+                    <option key={opt.seconds} value={opt.seconds} className="bg-white dark:bg-slate-900">
+                      {opt.label} ({formatClock(opt.seconds)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-0.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                {(
+                  [
+                    { id: 'sm', label: 'ছোট' },
+                    { id: 'md', label: 'মাঝারি' },
+                    { id: 'lg', label: 'বড়' },
+                  ] as const
+                ).map((sz) => (
+                  <button
+                    key={sz.id}
+                    type="button"
+                    onClick={() => setFontSize(sz.id)}
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                      fontSize === sz.id
+                        ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {sz.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setLockBackspace((v) => !v)}
+                aria-pressed={lockBackspace}
+                className={`h-9 px-3 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                  lockBackspace
+                    ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                ব্যাকস্পেস লক
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleSound}
+                aria-pressed={soundEnabled}
+                aria-label={soundEnabled ? 'সাউন্ড বন্ধ করুন' : 'সাউন্ড চালু করুন'}
+                title={soundEnabled ? 'সাউন্ড চালু' : 'সাউন্ড বন্ধ'}
+                className={`w-9 h-9 rounded-lg border inline-flex items-center justify-center transition-colors ${
+                  soundEnabled
+                    ? 'border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Exam Header Row: Left Timer ("সময়: 03:00 মিনিট") & Right Blue "Content" Button */}
+          <div className="flex items-center justify-between gap-4 pt-1">
+            <div className="flex items-center gap-2 text-base sm:text-lg text-slate-900 dark:text-slate-100">
+              <span className="font-medium">সময়:</span>
+              <span
+                className={`font-mono-tabular font-bold ${
+                  timeLeft <= 15 && status === 'running'
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-slate-900 dark:text-white'
+                }`}
+              >
+                {formatClock(timeLeft)}
+              </span>
+              <span className="font-medium">মিনিট</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowExamContentModal(true)}
+              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap shrink-0"
+            >
+              <FileText className="w-4 h-4" />
+              <span>Content</span>
+            </button>
+          </div>
+
+          {strictHint && (
+            <div className="px-4 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs font-medium text-amber-800 dark:text-amber-300">
+              {strictHint}
+            </div>
+          )}
+
+          {/* Top Passage Box: Pure Static Paper Text (Zero highlights, zero error indicators) */}
+          <div
+            ref={promptBoxRef}
+            dir={isRtl ? 'rtl' : 'ltr'}
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-5 sm:px-7 sm:py-6 shadow-xs select-none"
+          >
+            <p
+              className={`${
+                activeSessionLanguage === 'en'
+                  ? "font-[Georgia,Cambria,'Times_New_Roman',serif]"
+                  : 'typing-passage'
+              } ${examPassageTextClass} text-slate-900 dark:text-slate-100`}
+            >
+              {targetWords.join(' ')}
+            </p>
+          </div>
+
+          {/* Bottom Typing Box: Spacious Uncontrolled Textarea ("Start writing here....") */}
+          <div>
+            <textarea
+              key="exam-typing-box"
+              id="exam-typing-input"
+              aria-label="পরীক্ষার লেখা এখানে টাইপ করুন"
+              ref={hiddenInputRef}
+              lang={activeSessionLanguage}
+              dir={isRtl ? 'rtl' : 'ltr'}
+              rows={6}
+              defaultValue=""
+              onBeforeInput={handleBeforeInput}
+              onChange={handleHiddenInputChange}
+              onKeyDown={handleHiddenKeyDown}
+              onPaste={(e) => {
+                e.preventDefault();
+                setStrictHint('পরীক্ষায় কপি-পেস্ট অনুমোদিত নয় — নিজে টাইপ করুন');
+              }}
+              onFocus={() => setIsInputFocused(true)}
+              onBlur={() => setIsInputFocused(false)}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionUpdate={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={(e) => {
+                isComposingRef.current = false;
+                const finalComposed = e.currentTarget.value;
+                commitTypedValue(
+                  finalComposed,
+                  finalComposed.length > typedText.length,
+                  e.currentTarget
+                );
+              }}
+              placeholder={
+                isRtl
+                  ? 'ابدأ الكتابة هنا....'
+                  : activeSessionLanguage === 'bn'
+                    ? 'এখানে লেখা শুরু করুন....'
+                    : 'Start writing here....'
+              }
+              spellCheck={false}
+              autoComplete="off"
+              className={`w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-5 py-4 text-base sm:text-[17px] leading-[1.75] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-600/15 resize-y ${
+                activeSessionLanguage === 'en'
+                  ? "font-[Georgia,Cambria,'Times_New_Roman',serif]"
+                  : 'typing-passage'
+              }`}
+            />
+          </div>
+
+          {/* Bottom Action Bar: Left Green "Go to Finish" Button & Right Quiet Title + Reset */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const currentVal = hiddenInputRef.current?.value ?? typedText;
+                  if (currentVal.replace(/\s+/g, '').length < 5) {
+                    setStrictHint('ফলাফল দেখতে অন্তত কয়েকটি শব্দ টাইপ করুন');
+                    hiddenInputRef.current?.focus({ preventScroll: true });
+                    return;
+                  }
+                  finishTest(currentVal);
+                }}
+                className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition-colors whitespace-nowrap"
+              >
+                <span>Go to Finish</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 min-w-0">
+              <span className="truncate max-w-[220px] sm:max-w-sm">
+                {isCustomMode ? customTitle : currentPassage.title}
+              </span>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => resetSession(duration, false)}
+                className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>রিসেট</span>
+              </button>
+            </div>
+          </div>
+        </div>
       ) : (
         /* Large, Clean Typing Passage Workspace Card */
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-[0_2px_16px_rgba(15,23,42,0.04)]">
@@ -2336,8 +2727,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
       )}
 
-      {/* Minimal Test Controls Below Typing Workspace */}
-      {status !== 'finished' && (
+      {/* Minimal Test Controls Below Typing Workspace (Practice/Lessons only) */}
+      {!isExamView && status !== 'finished' && (
         <div className="flex justify-center pt-1">
           <div className="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-[0_2px_10px_rgba(15,23,42,0.03)] text-xs">
             <button
@@ -2365,6 +2756,22 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </span>
           </div>
         </div>
+      )}
+
+      {/* Content Selector Modal for Exam Mode */}
+      {isExamView && (
+        <ExamContentModal
+          isOpen={showExamContentModal}
+          onClose={() => setShowExamContentModal(false)}
+          language={activeSessionLanguage}
+          onChangeLanguage={handleLanguageChange}
+          passages={allPassagesForLanguage}
+          selectedPassageId={currentPassage.id}
+          isCustomMode={isCustomMode}
+          onSelectPassage={handleSelectExamPassage}
+          onPickRandomPassage={handleNextPassage}
+          onApplyCustomText={(txt) => handleApplyCustomText(txt)}
+        />
       )}
     </section>
   );
