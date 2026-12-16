@@ -1695,6 +1695,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               enAccuracy: entry.language === 'en' ? entry.accuracyPct : bestEn.accuracy,
               passed: entry.passed,
               dateLabel: new Date(entry.createdAtMs).toLocaleDateString('bn-BD'),
+              strokeBreakdown: {
+                languageLabel:
+                  entry.language === 'bn' ? 'বাংলা' : entry.language === 'ar' ? 'আরবি' : 'English',
+                elapsedLabel: `${Math.floor(entry.elapsedSeconds / 60)} Min ${entry.elapsedSeconds % 60} Sec`,
+                charsWithoutSpaces: entry.charsWithoutSpaces,
+                correctCharsWithoutSpaces: entry.correctCharsWithoutSpaces,
+                wpmWithoutSpaces: entry.wpmWithoutSpaces,
+                charsWithSpaces: entry.charsWithSpaces,
+                correctCharsWithSpaces: entry.correctCharsWithSpaces,
+                wpmWithSpaces: entry.wpmWithSpaces,
+              },
             });
           }}
         />

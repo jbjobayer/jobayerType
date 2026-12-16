@@ -6,6 +6,16 @@ export interface ExamCertificateParams {
   enAccuracy: number;
   passed: boolean;
   dateLabel: string;
+  strokeBreakdown?: {
+    languageLabel: string;
+    elapsedLabel: string;
+    charsWithoutSpaces: number;
+    correctCharsWithoutSpaces: number;
+    wpmWithoutSpaces: number;
+    charsWithSpaces: number;
+    correctCharsWithSpaces: number;
+    wpmWithSpaces: number;
+  };
 }
 
 function drawRoundedRect(
@@ -30,8 +40,9 @@ function drawRoundedRect(
 }
 
 export function downloadExamCertificatePng(params: ExamCertificateParams): void {
-  const width = 1200;
-  const height = 760;
+  const hasStrokeBreakdown = Boolean(params.strokeBreakdown);
+  const width = 1400;
+  const height = hasStrokeBreakdown ? 940 : 840;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -57,23 +68,23 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.stroke();
 
   // Top Header Band
-  drawRoundedRect(ctx, 50, 50, width - 100, 140, 16);
+  drawRoundedRect(ctx, 50, 50, width - 100, 150, 16);
   ctx.fillStyle = '#172554';
   ctx.fill();
 
   ctx.fillStyle = '#93c5fd';
-  ctx.font = '600 18px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('BestType · চাকরির টাইপিং পরীক্ষা সিমুলেশন', 92, 102);
+  ctx.font = '600 20px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('BestType · চাকরির টাইপিং পরীক্ষা সিমুলেশন', 96, 104);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 34px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('টাইপিং দক্ষতা মূল্যায়ন সনদ ও ফলাফল', 92, 148);
+  ctx.font = '700 38px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('টাইপিং দক্ষতা মূল্যায়ন সনদ ও ফলাফল', 96, 156);
 
   // Status Stamp on Top Right
   const badgeColor = params.passed ? '#059669' : '#d97706';
   const badgeBg = params.passed ? '#ecfdf5' : '#fffbeb';
   const badgeText = params.passed ? 'উত্তীর্ণ · PASSED' : 'আরও অনুশীলন প্রয়োজন';
-  drawRoundedRect(ctx, width - 350, 88, 260, 62, 12);
+  drawRoundedRect(ctx, width - 380, 92, 285, 66, 12);
   ctx.fillStyle = badgeBg;
   ctx.fill();
   ctx.lineWidth = 2;
@@ -81,114 +92,191 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.stroke();
 
   ctx.fillStyle = badgeColor;
-  ctx.font = '700 20px "SolaimanLipi", "Inter", sans-serif';
+  ctx.font = '700 22px "SolaimanLipi", "Inter", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(badgeText, width - 220, 126);
+  ctx.fillText(badgeText, width - 237, 132);
   ctx.textAlign = 'left';
 
   // Candidate Metadata
   ctx.fillStyle = '#475569';
-  ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('পরীক্ষার্থীর নাম:', 92, 245);
+  ctx.font = '500 20px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('পরীক্ষার্থীর নাম:', 96, 252);
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = '700 28px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText(params.candidateName || 'শিক্ষার্থী', 92, 282);
+  ctx.font = '700 32px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText(params.candidateName || 'শিক্ষার্থী', 96, 294);
 
   ctx.fillStyle = '#475569';
-  ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
+  ctx.font = '500 20px "SolaimanLipi", "Inter", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(`তারিখ: ${params.dateLabel}`, width - 92, 255);
-  ctx.fillText('পরীক্ষার ধরণ: বাংলা + ইংরেজি যৌথ পরীক্ষা', width - 92, 285);
+  ctx.fillText(`তারিখ: ${params.dateLabel}`, width - 96, 260);
+  ctx.fillText(
+    params.strokeBreakdown
+      ? `ভাষা: ${params.strokeBreakdown.languageLabel} · সময়: ${params.strokeBreakdown.elapsedLabel}`
+      : 'পরীক্ষার ধরণ: বাংলা + ইংরেজি যৌথ পরীক্ষা',
+    width - 96,
+    294
+  );
   ctx.textAlign = 'left';
 
   // Divider
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(92, 315);
-  ctx.lineTo(width - 92, 315);
+  ctx.moveTo(96, 326);
+  ctx.lineTo(width - 96, 326);
   ctx.stroke();
 
-  // Two Result Panels: Bangla & English
-  const cardW = 488;
-  const cardH = 230;
-  const cardY = 345;
+  // Two Result Panels: Bangla & English (or Without Space & With Space)
+  const cardW = 582;
+  const cardH = 248;
+  const cardY = 356;
 
-  // Bangla Panel
-  drawRoundedRect(ctx, 92, cardY, cardW, cardH, 16);
+  // Panel 1: Bangla Typing
+  drawRoundedRect(ctx, 96, cardY, cardW, cardH, 16);
   ctx.fillStyle = '#f8fafc';
   ctx.fill();
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = params.bnWpm >= 20 && params.bnAccuracy >= 85 ? '#10b981' : '#cbd5e1';
+  ctx.strokeStyle = params.bnWpm >= 20 && params.bnAccuracy >= 80 ? '#10b981' : '#cbd5e1';
   ctx.stroke();
 
   ctx.fillStyle = '#1e3a8a';
-  ctx.font = '700 22px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('১. বাংলা টাইপিং পরীক্ষা', 124, cardY + 46);
+  ctx.font = '700 24px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('১. বাংলা টাইপিং পরীক্ষা', 130, cardY + 50);
 
   ctx.fillStyle = '#64748b';
-  ctx.font = '500 16px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও ৮৫% সঠিকতা', 124, cardY + 76);
+  ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও ৮০% সঠিকতা', 130, cardY + 82);
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = '700 54px "JetBrains Mono", "Inter", monospace';
-  ctx.fillText(`${params.bnWpm}`, 124, cardY + 148);
+  ctx.font = '700 58px "JetBrains Mono", "Inter", monospace';
+  ctx.fillText(`${params.bnWpm}`, 130, cardY + 158);
   ctx.fillStyle = '#475569';
-  ctx.font = '600 18px "Inter", sans-serif';
-  ctx.fillText('WPM (নিট গতি)', 124, cardY + 178);
+  ctx.font = '600 20px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('WPM (নিট গতি)', 130, cardY + 192);
 
-  ctx.fillStyle = params.bnAccuracy >= 85 ? '#047857' : '#b45309';
-  ctx.font = '700 44px "JetBrains Mono", "Inter", monospace';
-  ctx.fillText(`${params.bnAccuracy.toFixed(1)}%`, 340, cardY + 146);
+  ctx.fillStyle = params.bnAccuracy >= 80 ? '#047857' : '#b45309';
+  ctx.font = '700 48px "JetBrains Mono", "Inter", monospace';
+  ctx.fillText(`${params.bnAccuracy.toFixed(1)}%`, 380, cardY + 156);
   ctx.fillStyle = '#475569';
-  ctx.font = '600 18px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('সঠিকতা', 340, cardY + 178);
+  ctx.font = '600 20px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('সঠিকতা', 380, cardY + 192);
 
-  // English Panel
-  const enX = width - 92 - cardW;
+  // Panel 2: English Typing
+  const enX = width - 96 - cardW;
   drawRoundedRect(ctx, enX, cardY, cardW, cardH, 16);
   ctx.fillStyle = '#f8fafc';
   ctx.fill();
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = params.enWpm >= 30 && params.enAccuracy >= 85 ? '#10b981' : '#cbd5e1';
+  ctx.strokeStyle = params.enWpm >= 20 && params.enAccuracy >= 80 ? '#10b981' : '#cbd5e1';
   ctx.stroke();
 
   ctx.fillStyle = '#1e3a8a';
-  ctx.font = '700 22px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('২. ইংরেজি টাইপিং পরীক্ষা', enX + 32, cardY + 46);
+  ctx.font = '700 24px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('২. ইংরেজি টাইপিং পরীক্ষা', enX + 34, cardY + 50);
 
   ctx.fillStyle = '#64748b';
-  ctx.font = '500 16px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('মানদণ্ড: ন্যূনতম ৩০ WPM ও ৮৫% সঠিকতা', enX + 32, cardY + 76);
+  ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও ৮০% সঠিকতা', enX + 34, cardY + 82);
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = '700 54px "JetBrains Mono", "Inter", monospace';
-  ctx.fillText(`${params.enWpm}`, enX + 32, cardY + 148);
+  ctx.font = '700 58px "JetBrains Mono", "Inter", monospace';
+  ctx.fillText(`${params.enWpm}`, enX + 34, cardY + 158);
   ctx.fillStyle = '#475569';
-  ctx.font = '600 18px "Inter", sans-serif';
-  ctx.fillText('WPM (Net Speed)', enX + 32, cardY + 178);
+  ctx.font = '600 20px "Inter", sans-serif';
+  ctx.fillText('WPM (Net Speed)', enX + 34, cardY + 192);
 
-  ctx.fillStyle = params.enAccuracy >= 85 ? '#047857' : '#b45309';
-  ctx.font = '700 44px "JetBrains Mono", "Inter", monospace';
-  ctx.fillText(`${params.enAccuracy.toFixed(1)}%`, enX + 248, cardY + 146);
+  ctx.fillStyle = params.enAccuracy >= 80 ? '#047857' : '#b45309';
+  ctx.font = '700 48px "JetBrains Mono", "Inter", monospace';
+  ctx.fillText(`${params.enAccuracy.toFixed(1)}%`, enX + 284, cardY + 156);
   ctx.fillStyle = '#475569';
-  ctx.font = '600 18px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('Accuracy', enX + 248, cardY + 178);
+  ctx.font = '600 20px "SolaimanLipi", "Inter", sans-serif';
+  ctx.fillText('Accuracy', enX + 284, cardY + 192);
+
+  // Dual Stroke Breakdown Strip (Without Space & With Space, 5 Character = 1 Word ÷ Time)
+  if (params.strokeBreakdown) {
+    const sb = params.strokeBreakdown;
+    const stripY = 632;
+    const stripW = (width - 96 * 2 - 28) / 2;
+    const stripH = 190;
+
+    // Without Space Box
+    drawRoundedRect(ctx, 96, stripY, stripW, stripH, 14);
+    ctx.fillStyle = '#eff6ff';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#93c5fd';
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = '700 22px "SolaimanLipi", "Inter", sans-serif';
+    ctx.fillText('Without Space (Space ছাড়া স্ট্রোক হিসাব)', 124, stripY + 42);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '500 19px "SolaimanLipi", "Inter", sans-serif';
+    ctx.fillText(
+      `মোট Character: ${sb.charsWithoutSpaces}  |  সঠিক Character: ${sb.correctCharsWithoutSpaces}`,
+      124,
+      stripY + 84
+    );
+    ctx.fillText(
+      `শব্দ রূপান্তর (${sb.correctCharsWithoutSpaces} ÷ 5): ${(sb.correctCharsWithoutSpaces / 5).toFixed(2)} Word`,
+      124,
+      stripY + 118
+    );
+
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = '700 26px "JetBrains Mono", "Inter", monospace';
+    ctx.fillText(`গতি (Without Space): ${sb.wpmWithoutSpaces.toFixed(2)} WPM`, 124, stripY + 162);
+
+    // With Space Box
+    const rightStripX = 96 + stripW + 28;
+    drawRoundedRect(ctx, rightStripX, stripY, stripW, stripH, 14);
+    ctx.fillStyle = '#ecfdf5';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#6ee7b7';
+    ctx.stroke();
+
+    ctx.fillStyle = '#065f46';
+    ctx.font = '700 22px "SolaimanLipi", "Inter", sans-serif';
+    ctx.fillText('With Space (Space সহ স্ট্রোক হিসাব)', rightStripX + 28, stripY + 42);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '500 19px "SolaimanLipi", "Inter", sans-serif';
+    ctx.fillText(
+      `মোট Character: ${sb.charsWithSpaces}  |  সঠিক Character: ${sb.correctCharsWithSpaces}`,
+      rightStripX + 28,
+      stripY + 84
+    );
+    ctx.fillText(
+      `শব্দ রূপান্তর (${sb.correctCharsWithSpaces} ÷ 5): ${(sb.correctCharsWithSpaces / 5).toFixed(2)} Word`,
+      rightStripX + 28,
+      stripY + 118
+    );
+
+    ctx.fillStyle = '#047857';
+    ctx.font = '700 26px "JetBrains Mono", "Inter", monospace';
+    ctx.fillText(
+      `গতি (With Space): ${sb.wpmWithSpaces.toFixed(2)} WPM`,
+      rightStripX + 28,
+      stripY + 162
+    );
+  }
 
   // Footer Bar
   ctx.fillStyle = '#64748b';
-  ctx.font = '500 16px "SolaimanLipi", "Inter", sans-serif';
+  ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText(
-    'BestType · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও (স্বয়ংক্রিয়ভাবে প্রস্তুতকৃত ফলাফল কার্ড)',
-    92,
-    height - 96
+    'BestType · বাংলা ও ইংরেজি টাইপিং অনুশীলন স্টুডিও (৫ Character = ১ Word ÷ সময়)',
+    96,
+    height - 92
   );
 
   ctx.fillStyle = '#1e3a8a';
-  ctx.font = '700 18px "SolaimanLipi", "Inter", sans-serif';
+  ctx.font = '700 19px "SolaimanLipi", "Inter", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('সর্বনিম্ন যোগ্যতা: বাংলা ২০+ · ইংরেজি ৩০+ WPM', width - 92, height - 96);
+  ctx.fillText('সর্বনিম্ন যোগ্যতা: ২০+ WPM ও ৮০%+ সঠিকতা', width - 96, height - 92);
 
   const dataUrl = canvas.toDataURL('image/png');
   const link = document.createElement('a');

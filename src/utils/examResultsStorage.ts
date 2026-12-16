@@ -2,7 +2,6 @@ import { SessionLanguage } from '../types/typing';
 import {
   alignWordSequences,
   normalizeSpaces,
-  splitGraphemes,
 } from './typingMetrics';
 
 export interface ExamResultEntry {
@@ -26,6 +25,8 @@ export interface ExamResultEntry {
   correctCharsWithSpaces: number;
   wpmWithoutSpaces: number;
   wpmWithSpaces: number;
+  grossWpmWithoutSpaces?: number;
+  grossWpmWithSpaces?: number;
   netWpm: number;
   passed: boolean;
 }
@@ -136,7 +137,8 @@ export function buildExamResultEntry(params: {
   for (const op of ops) {
     if (op.kind === 'match') {
       correctWordCount += 1;
-      correctCharsWithoutSpaces += splitGraphemes(op.expected).length;
+      // Count character strokes consistently with typed character counting (Unicode codepoints)
+      correctCharsWithoutSpaces += Array.from(op.expected).length;
     } else if (op.kind === 'sub' || op.kind === 'extra') {
       wrongWordCount += 1;
     }
@@ -164,7 +166,10 @@ export function buildExamResultEntry(params: {
   const matchedSpaces = Math.max(0, correctWordCount - 1);
   const correctCharsWithSpaces = correctCharsWithoutSpaces + matchedSpaces;
 
-  const safeElapsedMin = Math.max(1, params.elapsedSeconds) / 60;
+  const safeElapsedSeconds = Math.max(1, Math.round(params.elapsedSeconds));
+  const safeElapsedMin = safeElapsedSeconds / 60;
+
+  // 5 characters (strokes) = 1 word; then divide by elapsed time in minutes
   const wpmWithoutSpaces =
     correctCharsWithoutSpaces > 0
       ? Number(((correctCharsWithoutSpaces / 5) / safeElapsedMin).toFixed(2))
@@ -172,6 +177,15 @@ export function buildExamResultEntry(params: {
   const wpmWithSpaces =
     correctCharsWithSpaces > 0
       ? Number(((correctCharsWithSpaces / 5) / safeElapsedMin).toFixed(2))
+      : 0;
+
+  const grossWpmWithoutSpaces =
+    charsWithoutSpaces > 0
+      ? Number(((charsWithoutSpaces / 5) / safeElapsedMin).toFixed(2))
+      : 0;
+  const grossWpmWithSpaces =
+    charsWithSpaces > 0
+      ? Number(((charsWithSpaces / 5) / safeElapsedMin).toFixed(2))
       : 0;
 
   // 20/20 Govt typing exam benchmark (minimum 20 WPM net speed & 80%+ word accuracy)
@@ -186,7 +200,7 @@ export function buildExamResultEntry(params: {
     passageTitle: params.passageTitle,
     targetText: targetNormalized,
     typedText: typedNormalized.trim(),
-    elapsedSeconds: Math.max(1, Math.round(params.elapsedSeconds)),
+    elapsedSeconds: safeElapsedSeconds,
     targetDurationSeconds: params.targetDurationSeconds,
     typedWordCount,
     correctWordCount,
@@ -199,6 +213,8 @@ export function buildExamResultEntry(params: {
     correctCharsWithSpaces,
     wpmWithoutSpaces,
     wpmWithSpaces,
+    grossWpmWithoutSpaces,
+    grossWpmWithSpaces,
     netWpm,
     passed,
   };
