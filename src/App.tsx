@@ -560,6 +560,7 @@ export default function App() {
               soundEnabled={user ? soundEnabled : false}
               onToggleSound={() => setSoundEnabled((s) => !s)}
               isSignedIn={Boolean(user)}
+              userId={user?.uid}
               isExamView={Boolean(user && activeTab === 'exam')}
               learnerDisplayName={
                 user?.displayName || user?.email?.split('@')[0] || user?.phoneNumber || 'শিক্ষার্থী'

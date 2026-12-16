@@ -1,0 +1,269 @@
+import { SessionLanguage } from '../types/typing';
+import {
+  alignWordSequences,
+  normalizeSpaces,
+  splitGraphemes,
+} from './typingMetrics';
+
+export interface ExamResultEntry {
+  id: string;
+  createdAtMs: number;
+  language: SessionLanguage;
+  passageId: string;
+  passageTitle: string;
+  targetText: string;
+  typedText: string;
+  elapsedSeconds: number;
+  targetDurationSeconds: number;
+  typedWordCount: number;
+  correctWordCount: number;
+  wrongWordCount: number;
+  accuracyPct: number;
+  errorPct: number;
+  charsWithoutSpaces: number;
+  charsWithSpaces: number;
+  correctCharsWithoutSpaces: number;
+  correctCharsWithSpaces: number;
+  wpmWithoutSpaces: number;
+  wpmWithSpaces: number;
+  netWpm: number;
+  passed: boolean;
+}
+
+export interface TypedWordAnnotation {
+  word: string;
+  isCorrect: boolean;
+}
+
+export interface ExamIssueHint {
+  anchorWord: string;
+  kind: 'skip' | 'sub' | 'extra';
+  message: string;
+}
+
+export interface ExamWordAnalysis {
+  typedWordAnnotations: TypedWordAnnotation[];
+  issueHints: ExamIssueHint[];
+}
+
+const EXAM_RESULTS_STORAGE_PREFIX = 'besttype_exam_results_v1_';
+const MAX_STORED_EXAM_RESULTS = 60;
+
+export function getExamResultsStorageKey(userId?: string): string {
+  return `${EXAM_RESULTS_STORAGE_PREFIX}${userId || 'guest'}`;
+}
+
+export function loadExamResults(userId?: string): ExamResultEntry[] {
+  try {
+    const raw = localStorage.getItem(getExamResultsStorageKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is ExamResultEntry =>
+        Boolean(item) && typeof item.id === 'string' && typeof item.createdAtMs === 'number'
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveExamResult(
+  userId: string | undefined,
+  entry: ExamResultEntry
+): ExamResultEntry[] {
+  const existing = loadExamResults(userId);
+  const next = [entry, ...existing.filter((item) => item.id !== entry.id)].slice(
+    0,
+    MAX_STORED_EXAM_RESULTS
+  );
+  try {
+    localStorage.setItem(getExamResultsStorageKey(userId), JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+export function deleteExamResult(userId: string | undefined, id: string): ExamResultEntry[] {
+  const existing = loadExamResults(userId);
+  const next = existing.filter((item) => item.id !== id);
+  try {
+    localStorage.setItem(getExamResultsStorageKey(userId), JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+export function clearAllExamResults(userId: string | undefined): ExamResultEntry[] {
+  try {
+    localStorage.removeItem(getExamResultsStorageKey(userId));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return [];
+}
+
+export function formatExamElapsed(seconds: number): string {
+  const safe = Math.max(0, Math.round(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins} Min ${secs} Sec`;
+}
+
+export function buildExamResultEntry(params: {
+  language: SessionLanguage;
+  passageId: string;
+  passageTitle: string;
+  targetText: string;
+  typedText: string;
+  elapsedSeconds: number;
+  targetDurationSeconds: number;
+}): ExamResultEntry {
+  const targetNormalized = normalizeSpaces(params.targetText).normalize('NFC');
+  const typedNormalized = params.typedText.normalize('NFC');
+  const targetWords = targetNormalized.split(' ').filter(Boolean);
+  const typedTokens = typedNormalized.trim().split(/\s+/).filter(Boolean);
+
+  const tokensToAlign = typedTokens.slice(0, Math.min(typedTokens.length, targetWords.length + 80));
+  const ops = alignWordSequences(targetWords, tokensToAlign);
+
+  let correctWordCount = 0;
+  let wrongWordCount = 0;
+  let correctCharsWithoutSpaces = 0;
+
+  for (const op of ops) {
+    if (op.kind === 'match') {
+      correctWordCount += 1;
+      correctCharsWithoutSpaces += splitGraphemes(op.expected).length;
+    } else if (op.kind === 'sub' || op.kind === 'extra') {
+      wrongWordCount += 1;
+    }
+  }
+
+  // If user typed overflow words beyond aligned slice
+  if (typedTokens.length > tokensToAlign.length) {
+    wrongWordCount += typedTokens.length - tokensToAlign.length;
+  }
+
+  const typedWordCount = typedTokens.length;
+  const accuracyPct =
+    typedWordCount > 0
+      ? Number(((correctWordCount / typedWordCount) * 100).toFixed(2))
+      : 0;
+  const errorPct =
+    typedWordCount > 0
+      ? Number(((wrongWordCount / typedWordCount) * 100).toFixed(2))
+      : 0;
+
+  const charsWithSpaces = Array.from(typedNormalized.replace(/[\r\n]+/g, '')).length;
+  const charsWithoutSpaces = Array.from(typedNormalized.replace(/\s+/g, '')).length;
+
+  // Include inter-word spaces belonging to matched words when computing With-Space net score
+  const matchedSpaces = Math.max(0, correctWordCount - 1);
+  const correctCharsWithSpaces = correctCharsWithoutSpaces + matchedSpaces;
+
+  const safeElapsedMin = Math.max(1, params.elapsedSeconds) / 60;
+  const wpmWithoutSpaces =
+    correctCharsWithoutSpaces > 0
+      ? Number(((correctCharsWithoutSpaces / 5) / safeElapsedMin).toFixed(2))
+      : 0;
+  const wpmWithSpaces =
+    correctCharsWithSpaces > 0
+      ? Number(((correctCharsWithSpaces / 5) / safeElapsedMin).toFixed(2))
+      : 0;
+
+  // 20/20 Govt typing exam benchmark (minimum 20 WPM net speed & 80%+ word accuracy)
+  const netWpm = Math.round(wpmWithoutSpaces);
+  const passed = wpmWithoutSpaces >= 20 && accuracyPct >= 80;
+
+  return {
+    id: `exam-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    createdAtMs: Date.now(),
+    language: params.language,
+    passageId: params.passageId,
+    passageTitle: params.passageTitle,
+    targetText: targetNormalized,
+    typedText: typedNormalized.trim(),
+    elapsedSeconds: Math.max(1, Math.round(params.elapsedSeconds)),
+    targetDurationSeconds: params.targetDurationSeconds,
+    typedWordCount,
+    correctWordCount,
+    wrongWordCount,
+    accuracyPct,
+    errorPct,
+    charsWithoutSpaces,
+    charsWithSpaces,
+    correctCharsWithoutSpaces,
+    correctCharsWithSpaces,
+    wpmWithoutSpaces,
+    wpmWithSpaces,
+    netWpm,
+    passed,
+  };
+}
+
+export function buildExamWordAnalysis(
+  rawTargetText: string,
+  rawTypedText: string
+): ExamWordAnalysis {
+  const targetWords = normalizeSpaces(rawTargetText).normalize('NFC').split(' ').filter(Boolean);
+  const typedTokens = rawTypedText.normalize('NFC').trim().split(/\s+/).filter(Boolean);
+
+  if (typedTokens.length === 0) {
+    return { typedWordAnnotations: [], issueHints: [] };
+  }
+
+  const ops = alignWordSequences(
+    targetWords,
+    typedTokens.slice(0, Math.min(typedTokens.length, targetWords.length + 80))
+  );
+
+  const typedWordAnnotations: TypedWordAnnotation[] = [];
+  const issueHints: ExamIssueHint[] = [];
+  let pendingSkipped: string[] = [];
+
+  for (const op of ops) {
+    if (op.kind === 'skip') {
+      pendingSkipped.push(op.expected);
+      continue;
+    }
+
+    if (op.kind === 'match') {
+      if (pendingSkipped.length > 0) {
+        issueHints.push({
+          anchorWord: op.typed,
+          kind: 'skip',
+          message: `${op.typed} → এর আগে এই ${pendingSkipped.length > 1 ? 'শব্দগুলো' : 'শব্দটি'} স্কিপ করেছেন: ${pendingSkipped.join(' ')}`,
+        });
+        pendingSkipped = [];
+      }
+      typedWordAnnotations.push({ word: op.typed, isCorrect: true });
+    } else if (op.kind === 'sub') {
+      if (pendingSkipped.length > 0) {
+        issueHints.push({
+          anchorWord: op.typed,
+          kind: 'skip',
+          message: `${op.typed} → এর আগে এই ${pendingSkipped.length > 1 ? 'শব্দগুলো' : 'শব্দটি'} স্কিপ করেছেন: ${pendingSkipped.join(' ')}`,
+        });
+        pendingSkipped = [];
+      }
+      typedWordAnnotations.push({ word: op.typed, isCorrect: false });
+      issueHints.push({
+        anchorWord: op.typed,
+        kind: 'sub',
+        message: `"${op.typed}" ভুল লিখেছেন — মূল প্যাসেজে ছিল: "${op.expected}"`,
+      });
+    } else if (op.kind === 'extra') {
+      typedWordAnnotations.push({ word: op.typed, isCorrect: false });
+      issueHints.push({
+        anchorWord: op.typed,
+        kind: 'extra',
+        message: `"${op.typed}" অতিরিক্ত বা যুক্ত হয়ে গেছে`,
+      });
+    }
+  }
+
+  return { typedWordAnnotations, issueHints };
+}

@@ -465,6 +465,24 @@ export const ENGLISH_PASSAGES: PassageItem[] = [
     text: 'Global market is an important part of the current world economic system. The global market has been developed through the production, purchase, sale and exchange of goods and services between different countries of the world. As a result of globalization, modern technology, development of communication systems and expansion of international trade, the products of one country are easily reaching the markets of other countries. Through the global market, countries can earn foreign exchange by exporting their manufactured goods and can import necessary products. The global market is very important for the economy of Bangladesh. Ready-made garments, jute products, leather products, medicines, frozen fish and agricultural products are among the notable export products of Bangladesh. Bangladesh is getting opportunities for economic development by exporting these products to different countries of the world. In particular, the ready-made garment industry has increased the recognition of Bangladesh in the global market and created employment for a large number of people.'
   },
   {
+    id: 'en-bcc-bepza',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'BEPZA or Bangladesh Export Processing Zone (3-Min Exam)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'BEPZA or Bangladesh Export Processing Zone is a government organization that plays an important role in the industrialization, growth of exports and employment generation of Bangladesh. The main objective of this organization, established in 1980, is to develop export-oriented industries in the country and attract domestic and foreign investment. Export Processing Zones or EPZs have been established in various parts of the country under BEPZA. Garments, textiles, shoes, leather products, electronics and various industrial products are manufactured in these zones. EPZs create employment for lakhs of people, especially women workers, and earn huge foreign exchange for the country.'
+  },
+  {
+    id: 'en-bcc-un-hq',
+    language: 'en',
+    difficulty: 'easy',
+    title: 'United Nations Headquarters (3-Min Exam)',
+    category: 'BCC · Govt Exam',
+    isExamSet: true,
+    text: 'United Nations Headquarters is one of the most important international diplomatic and administrative centers in the world. It is located in Manhattan, New York City, USA. After the United Nations was established on October 24, 1945, an initiative was taken to establish a permanent headquarters for the organization. New York was selected as the location for the headquarters in 1946. Prominent American businessman John D. Rockefeller Jr. donated money to purchase the land for the construction of the headquarters. Construction of the building began in 1949 and it was officially opened for use in 1951. The United Nations Headquarters plays an important role in maintaining international peace and security, establishing human rights, alleviating poverty, combating climate change, and ensuring sustainable development. Important activities of the General Assembly, Security Council, Economic and Social Council, and Secretariat are carried out here.'
+  },
+  {
     id: 'en-bcc-frog-2022',
     language: 'en',
     difficulty: 'easy',

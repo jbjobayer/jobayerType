@@ -52,7 +52,16 @@ import {
   toBanglaDigits,
 } from '../utils/typingMetrics';
 import { downloadExamCertificatePng } from '../utils/examCertificate';
+import {
+  buildExamResultEntry,
+  clearAllExamResults,
+  deleteExamResult,
+  ExamResultEntry,
+  loadExamResults,
+  saveExamResult,
+} from '../utils/examResultsStorage';
 import { ExamContentModal } from './ExamContentModal';
+import { ExamResultsView } from './ExamResultsView';
 import { TargetSpeedBar } from './TargetSpeedBar';
 
 interface TypingArenaProps {
@@ -66,6 +75,7 @@ interface TypingArenaProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   isSignedIn: boolean;
+  userId?: string;
   isExamView?: boolean;
   learnerDisplayName?: string;
   onPromptSignIn: () => void;
@@ -216,6 +226,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   soundEnabled,
   onToggleSound,
   isSignedIn,
+  userId,
   isExamView = false,
   learnerDisplayName = 'শিক্ষার্থী',
   onPromptSignIn,
@@ -239,6 +250,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [customActiveText, setCustomActiveText] = useState('');
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showExamContentModal, setShowExamContentModal] = useState(false);
+
+  const [examResults, setExamResults] = useState<ExamResultEntry[]>(() =>
+    loadExamResults(userId)
+  );
+  const [examViewMode, setExamViewMode] = useState<'typing' | 'results'>('typing');
+  const [selectedExamResult, setSelectedExamResult] = useState<ExamResultEntry | null>(null);
 
   const [showAdvancedMenu, setShowAdvancedMenu] = useState(false);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
@@ -503,6 +520,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     }
   }, [activeLesson, duration, resetSession]);
 
+  useEffect(() => {
+    setExamResults(loadExamResults(userId));
+  }, [userId]);
+
   const prevExamViewRef = useRef(isExamView);
   useEffect(() => {
     if (prevExamViewRef.current !== isExamView) {
@@ -511,6 +532,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       setDuration(nextDur);
       setIsCustomMode(false);
       setShowExamContentModal(false);
+      setExamViewMode('typing');
+      setSelectedExamResult(null);
       resetSession(nextDur, true);
     }
   }, [isExamView, resetSession]);
@@ -542,6 +565,22 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         playKeySound('complete');
       }
 
+      if (isExamView && evaluation.totalTypedChars >= 5) {
+        const entry = buildExamResultEntry({
+          language: activeSessionLanguage,
+          passageId: isCustomMode ? 'custom-text' : currentPassage.id,
+          passageTitle: isCustomMode ? customTitle : currentPassage.title,
+          targetText,
+          typedText: finalTyped,
+          elapsedSeconds: elapsed,
+          targetDurationSeconds: duration,
+        });
+        const updated = saveExamResult(userId, entry);
+        setExamResults(updated);
+        setSelectedExamResult(entry);
+        setExamViewMode('results');
+      }
+
       if (evaluation.totalTypedChars >= 5) {
         await onSessionComplete({
           language: activeSessionLanguage,
@@ -562,12 +601,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       timeLeft,
       targetText,
       effectiveBlindExam,
+      isSignedIn,
       soundEnabled,
-      onSessionComplete,
+      isExamView,
       activeSessionLanguage,
-      activeLesson,
       isCustomMode,
       currentPassage.id,
+      currentPassage.title,
+      customTitle,
+      userId,
+      onSessionComplete,
+      activeLesson,
     ]
   );
 
@@ -1609,8 +1653,52 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
       )}
 
-      {/* Main Typing Workspace OR Final Result Showcase */}
-      {status === 'finished' && finalEval ? (
+      {/* Main Typing Workspace OR Exam Results View OR Final Result Showcase */}
+      {isExamView && examViewMode === 'results' ? (
+        <ExamResultsView
+          results={examResults}
+          selectedResult={selectedExamResult}
+          onSelectResult={setSelectedExamResult}
+          onDeleteResult={(id) => {
+            const next = deleteExamResult(userId, id);
+            setExamResults(next);
+            if (selectedExamResult?.id === id) {
+              setSelectedExamResult(null);
+            }
+          }}
+          onDeleteAllResults={() => {
+            clearAllExamResults(userId);
+            setExamResults([]);
+            setSelectedExamResult(null);
+          }}
+          onBackToExam={() => {
+            setSelectedExamResult(null);
+            setExamViewMode('typing');
+            resetSession(duration, false);
+          }}
+          onDownloadResultCard={(entry) => {
+            const bnList = examResults.filter((r) => r.language === 'bn');
+            const enList = examResults.filter((r) => r.language === 'en');
+            const bestBn = bnList.reduce(
+              (best, cur) => (cur.wpmWithoutSpaces > best.wpm ? { wpm: cur.netWpm, accuracy: cur.accuracyPct } : best),
+              { wpm: 0, accuracy: 0 }
+            );
+            const bestEn = enList.reduce(
+              (best, cur) => (cur.wpmWithoutSpaces > best.wpm ? { wpm: cur.netWpm, accuracy: cur.accuracyPct } : best),
+              { wpm: 0, accuracy: 0 }
+            );
+            downloadExamCertificatePng({
+              candidateName: learnerDisplayName,
+              bnWpm: entry.language === 'bn' ? entry.netWpm : bestBn.wpm,
+              bnAccuracy: entry.language === 'bn' ? entry.accuracyPct : bestBn.accuracy,
+              enWpm: entry.language === 'en' ? entry.netWpm : bestEn.wpm,
+              enAccuracy: entry.language === 'en' ? entry.accuracyPct : bestEn.accuracy,
+              passed: entry.passed,
+              dateLabel: new Date(entry.createdAtMs).toLocaleDateString('bn-BD'),
+            });
+          }}
+        />
+      ) : status === 'finished' && finalEval ? (
         (() => {
           const priorLangSessions = isSignedIn
             ? sessions.filter(
@@ -2200,6 +2288,18 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 }`}
               >
                 {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedExamResult(null);
+                  setExamViewMode('results');
+                }}
+                className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <Award className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Results ({examResults.length})</span>
               </button>
             </div>
           </div>
