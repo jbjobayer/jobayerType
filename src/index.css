@@ -34,6 +34,12 @@
   letter-spacing: 0.005em;
 }
 
+/* SolaimanLipi font for Exam mode Bangla passages, input, and result analysis */
+.exam-bangla-font {
+  font-family: 'SolaimanLipi', 'Noto Sans Bengali', system-ui, sans-serif;
+  line-height: 1.85;
+}
+
 @keyframes typing-caret-blink {
   0%, 49% {
     opacity: 1;

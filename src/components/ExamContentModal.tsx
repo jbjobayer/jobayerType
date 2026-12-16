@@ -241,7 +241,9 @@ export const ExamContentModal: React.FC<ExamContentModalProps> = ({
 
                       <p
                         dir={item.language === 'ar' ? 'rtl' : 'ltr'}
-                        className="mt-2 text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed"
+                        className={`mt-2 text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed ${
+                          item.language === 'bn' ? 'exam-bangla-font text-[13px]' : ''
+                        }`}
                       >
                         {item.text}
                       </p>

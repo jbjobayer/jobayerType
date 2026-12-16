@@ -146,7 +146,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-4">
+    <div className="w-full max-w-none space-y-4">
       {/* Top Results Header Bar */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -343,11 +343,13 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 max-w-[240px]">
+                      <td className="py-3 px-3 max-w-[260px]">
                         <button
                           type="button"
                           onClick={() => handleOpenDetails(entry)}
-                          className="text-left text-xs sm:text-[13px] font-medium text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 line-clamp-2 transition-colors"
+                          className={`text-left text-xs sm:text-[13px] font-medium text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 line-clamp-2 transition-colors ${
+                            entry.language === 'bn' ? 'exam-bangla-font' : ''
+                          }`}
                         >
                           {entry.passageTitle || entry.targetText}
                         </button>
@@ -738,7 +740,13 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
 
                     <div
                       dir={selectedResult.language === 'ar' ? 'rtl' : 'ltr'}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 p-4 text-sm sm:text-[15px] leading-[1.8] font-[Georgia,Cambria,'Times_New_Roman',serif] flex flex-wrap gap-x-1.5 gap-y-0.5"
+                      className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 p-4 text-[15px] sm:text-[16px] leading-[1.8] flex flex-wrap gap-x-1.5 gap-y-0.5 ${
+                        selectedResult.language === 'bn'
+                          ? 'exam-bangla-font'
+                          : selectedResult.language === 'en'
+                            ? "font-[Georgia,Cambria,'Times_New_Roman',serif]"
+                            : 'typing-passage'
+                      }`}
                     >
                       {modalAnalysis.typedWordAnnotations.length === 0 ? (
                         <span className="text-slate-400 text-xs">(কোনো লেখা পাওয়া যায়নি)</span>
@@ -766,7 +774,13 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                     </span>
                     <div
                       dir={selectedResult.language === 'ar' ? 'rtl' : 'ltr'}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 text-sm sm:text-[15px] leading-[1.8] text-slate-800 dark:text-slate-200 font-[Georgia,Cambria,'Times_New_Roman',serif] max-h-48 overflow-y-auto"
+                      className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 text-[15px] sm:text-[16px] leading-[1.8] text-slate-800 dark:text-slate-200 max-h-48 overflow-y-auto ${
+                        selectedResult.language === 'bn'
+                          ? 'exam-bangla-font'
+                          : selectedResult.language === 'en'
+                            ? "font-[Georgia,Cambria,'Times_New_Roman',serif]"
+                            : 'typing-passage'
+                      }`}
                     >
                       {selectedResult.targetText}
                     </div>

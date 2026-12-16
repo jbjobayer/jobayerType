@@ -547,7 +547,13 @@ export default function App() {
           </div>
         )}
 
-        <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
+        <main
+          className={`flex-1 w-full mx-auto ${
+            user && activeTab === 'exam'
+              ? 'max-w-none px-3 sm:px-6 lg:px-8 py-4 sm:py-5'
+              : 'max-w-[1160px] px-4 sm:px-6 py-5 sm:py-7'
+          }`}
+        >
           {(!user || activeTab === 'practice' || activeTab === 'exam') && (
             <TypingArena
               activeLesson={user && activeTab === 'practice' ? activeLesson : null}

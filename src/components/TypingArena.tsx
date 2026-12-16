@@ -1003,10 +1003,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const examPassageTextClass =
     activeFontSize === 'sm'
-      ? 'text-[15px] sm:text-[16px] leading-[1.78]'
+      ? 'text-[16px] sm:text-[17px] leading-[1.8]'
       : activeFontSize === 'lg'
-        ? 'text-[19px] sm:text-[21px] leading-[1.88]'
-        : 'text-[17px] sm:text-[18.5px] leading-[1.82]';
+        ? 'text-[21px] sm:text-[23px] leading-[1.9]'
+        : 'text-[18px] sm:text-[20px] leading-[1.85]';
 
   return (
     <section className={isExamView || isLongDuration ? 'space-y-4' : 'space-y-6'}>
@@ -2193,8 +2193,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           );
         })()
       ) : isExamView ? (
-        /* TypingBD-Style Clean, Distraction-Free Exam Workspace */
-        <div className="max-w-5xl mx-auto space-y-4">
+        /* TypingBD-Style Clean, Full-Wide Exam Workspace */
+        <div className="w-full max-w-none space-y-4">
           {/* Compact Top Exam Settings Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-2">
@@ -2340,13 +2340,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           <div
             ref={promptBoxRef}
             dir={isRtl ? 'rtl' : 'ltr'}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-5 sm:px-7 sm:py-6 shadow-xs select-none"
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-5 sm:px-8 sm:py-7 min-h-[220px] sm:min-h-[270px] lg:min-h-[300px] shadow-xs select-none"
           >
             <p
               className={`${
                 activeSessionLanguage === 'en'
                   ? "font-[Georgia,Cambria,'Times_New_Roman',serif]"
-                  : 'typing-passage'
+                  : activeSessionLanguage === 'bn'
+                    ? 'exam-bangla-font'
+                    : 'typing-passage'
               } ${examPassageTextClass} text-slate-900 dark:text-slate-100`}
             >
               {targetWords.join(' ')}
@@ -2362,7 +2364,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               ref={hiddenInputRef}
               lang={activeSessionLanguage}
               dir={isRtl ? 'rtl' : 'ltr'}
-              rows={6}
+              rows={7}
               defaultValue=""
               onBeforeInput={handleBeforeInput}
               onChange={handleHiddenInputChange}
@@ -2397,10 +2399,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               }
               spellCheck={false}
               autoComplete="off"
-              className={`w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-5 py-4 text-base sm:text-[17px] leading-[1.75] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-600/15 resize-y ${
+              className={`w-full min-h-[180px] sm:min-h-[210px] lg:min-h-[240px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-5 py-4 sm:px-8 sm:py-5 ${examPassageTextClass} text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-600/15 resize-y ${
                 activeSessionLanguage === 'en'
                   ? "font-[Georgia,Cambria,'Times_New_Roman',serif]"
-                  : 'typing-passage'
+                  : activeSessionLanguage === 'bn'
+                    ? 'exam-bangla-font'
+                    : 'typing-passage'
               }`}
             />
           </div>

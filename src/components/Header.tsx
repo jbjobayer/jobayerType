@@ -121,7 +121,14 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800">
-      <div ref={containerRef} className="max-w-[1160px] mx-auto px-4 sm:px-6">
+      <div
+        ref={containerRef}
+        className={`mx-auto ${
+          user && activeTab === 'exam'
+            ? 'max-w-none px-3 sm:px-6 lg:px-8'
+            : 'max-w-[1160px] px-4 sm:px-6'
+        }`}
+      >
         <div className="h-16 flex items-center justify-between gap-3">
           {/* Left: BestType Logo & Brand Name */}
           <button
