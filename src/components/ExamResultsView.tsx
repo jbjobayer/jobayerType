@@ -146,7 +146,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-none space-y-4">
+    <div className="w-full max-w-none space-y-4 font-['SolaimanLipi','Noto_Sans_Bengali',sans-serif]">
       {/* Top Results Header Bar */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -154,7 +154,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
             Results <span className="text-slate-400 dark:text-slate-600 font-normal">|</span>{' '}
             <span className="text-blue-600 dark:text-blue-400">রেজাল্ট ২০/২০ গতি</span>
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-1">
             ১–১০ মিনিট · Exam মোড · সরকারি ও বিগত প্রশ্নপত্র · Custom (উত্তীর্ণ মানদণ্ড: ২০+ WPM ও ৮০%+ সঠিকতা)
           </p>
         </div>
@@ -162,7 +162,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
         {/* Language Qualification Summary */}
         <div className="flex flex-wrap items-center gap-3 text-xs font-mono-tabular">
           <div className="px-3 py-1.5 rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/70 dark:bg-sky-950/35 text-slate-800 dark:text-slate-200 flex items-center gap-2">
-            <span className="font-sans font-semibold text-sky-800 dark:text-sky-300">
+            <span className="font-['SolaimanLipi','Noto_Sans_Bengali',sans-serif] font-semibold text-sky-800 dark:text-sky-300">
               বাংলা যোগ্যতা:
             </span>
             <span className="font-bold">
@@ -174,7 +174,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
           </div>
 
           <div className="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/35 text-slate-800 dark:text-slate-200 flex items-center gap-2">
-            <span className="font-sans font-semibold text-rose-800 dark:text-rose-300">
+            <span className="font-['SolaimanLipi','Noto_Sans_Bengali',sans-serif] font-semibold text-rose-800 dark:text-rose-300">
               English যোগ্যতা:
             </span>
             <span className="font-bold">
@@ -467,16 +467,6 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
       {/* Detailed Result & Word-by-Word Analysis Modal */}
       {selectedResult && modalAnalysis && (() => {
         const safeMinutes = Math.max(1, selectedResult.elapsedSeconds) / 60;
-        const netWordsWithout = selectedResult.correctCharsWithoutSpaces / 5;
-        const grossWordsWithout = selectedResult.charsWithoutSpaces / 5;
-        const grossWpmWithout =
-          selectedResult.grossWpmWithoutSpaces ??
-          Number((grossWordsWithout / safeMinutes).toFixed(2));
-        const netWordsWith = selectedResult.correctCharsWithSpaces / 5;
-        const grossWordsWith = selectedResult.charsWithSpaces / 5;
-        const grossWpmWith =
-          selectedResult.grossWpmWithSpaces ??
-          Number((grossWordsWith / safeMinutes).toFixed(2));
 
         return (
         <div
@@ -609,129 +599,67 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                 {/* Card 3: বিশ্লেষণ / যাচাই */}
                 <div className="rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/45 dark:bg-rose-950/20 p-5 space-y-3">
                   <h3 className="text-sm font-bold text-rose-700 dark:text-rose-400">
-                    বিশ্লেষণ / যাচাই [{spaceMode === 'without' ? 'Space ছাড়া' : 'Space সহ'}]
+                    বিশ্লেষণ / যাচাই
                   </h3>
                   <div className="space-y-2.5 text-[13px] sm:text-sm text-slate-700 dark:text-slate-300">
                     <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-blue-600 shrink-0" />
+                      <Gauge className="w-4 h-4 text-blue-600 shrink-0" />
                       <div>
-                        <span className="font-semibold">
-                          {spaceMode === 'without'
-                            ? 'Character (Space ছাড়া):'
-                            : 'Character (Space সহ):'}
+                        <span className="font-semibold">WPM:</span>{' '}
+                        <span className="font-mono-tabular font-bold text-blue-700 dark:text-blue-400">
+                          {selectedResult.wpmWithoutSpaces.toFixed(2)}
                         </span>{' '}
-                        <span className="font-mono-tabular text-base font-bold text-rose-600 dark:text-rose-400">
-                          {spaceMode === 'without'
-                            ? selectedResult.charsWithoutSpaces
-                            : selectedResult.charsWithSpaces}
+                        <span className="text-xs text-slate-500">
+                          (With Space:{' '}
+                          <span className="font-mono-tabular font-semibold text-emerald-700 dark:text-emerald-400">
+                            {selectedResult.wpmWithSpaces.toFixed(2)}
+                          </span>
+                          )
                         </span>
                       </div>
                     </div>
+
+                    <div className="flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-rose-600 shrink-0" />
+                      <div>
+                        <span className="font-semibold">Without Space :</span>{' '}
+                        <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
+                          {selectedResult.correctCharsWithoutSpaces}/{selectedResult.charsWithoutSpaces}
+                        </span>{' '}
+                        <span className="text-xs text-slate-500 font-mono-tabular">
+                          ({selectedResult.wpmWithoutSpaces.toFixed(2)} WPM)
+                        </span>
+                      </div>
+                    </div>
+
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                       <div>
-                        <span className="font-semibold">
-                          {spaceMode === 'without'
-                            ? 'সঠিক Character (Space ছাড়া):'
-                            : 'সঠিক Character (Space সহ):'}
+                        <span className="font-semibold">With Space :</span>{' '}
+                        <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
+                          {selectedResult.correctCharsWithSpaces}/{selectedResult.charsWithSpaces}
                         </span>{' '}
-                        <span className="font-mono-tabular text-base font-bold text-emerald-700 dark:text-emerald-400">
-                          {spaceMode === 'without'
-                            ? selectedResult.correctCharsWithoutSpaces
-                            : selectedResult.correctCharsWithSpaces}
+                        <span className="text-xs text-slate-500 font-mono-tabular">
+                          ({selectedResult.wpmWithSpaces.toFixed(2)} WPM)
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <XCircle className="w-4 h-4 text-red-600 shrink-0" />
-                      <div>
-                        <span className="font-semibold">ভুল শব্দ:</span>{' '}
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <div className="flex items-center gap-1.5">
+                        <XCircle className="w-4 h-4 text-red-600 shrink-0" />
+                        <span className="font-semibold">ভুল শব্দ:</span>
                         <span className="font-mono-tabular font-bold text-red-600 dark:text-red-400">
                           {selectedResult.wrongWordCount}
                         </span>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Percent className="w-4 h-4 text-red-600 shrink-0" />
-                      <div>
-                        <span className="font-semibold">ভুলের হার:</span>{' '}
+                      <div className="flex items-center gap-1.5">
+                        <Percent className="w-4 h-4 text-red-600 shrink-0" />
+                        <span className="font-semibold">ভুলের হার:</span>
                         <span className="font-mono-tabular font-bold text-red-600 dark:text-red-400">
                           {selectedResult.errorPct.toFixed(2)}%
                         </span>
                       </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Dual Stroke Result Comparison: Character Without Space vs Character With Space (5 Char = 1 Word ÷ Time) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Without Space Breakdown */}
-                <div
-                  className={`rounded-xl border p-4 sm:p-5 space-y-2.5 transition-colors ${
-                    spaceMode === 'without'
-                      ? 'border-blue-400 dark:border-blue-600 bg-blue-50/60 dark:bg-blue-950/30 ring-1 ring-blue-400/30'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs sm:text-sm font-bold text-blue-800 dark:text-blue-300">
-                      ১. Character Without Space (Space ছাড়া হিসাব)
-                    </span>
-                    <span className="font-mono-tabular text-lg sm:text-xl font-extrabold text-blue-700 dark:text-blue-400">
-                      {selectedResult.wpmWithoutSpaces.toFixed(2)} WPM
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs sm:text-[13px] text-slate-700 dark:text-slate-300">
-                    <div>
-                      মোট স্ট্রোক: <span className="font-mono-tabular font-bold">{selectedResult.charsWithoutSpaces}</span>
-                    </div>
-                    <div>
-                      সঠিক স্ট্রোক: <span className="font-mono-tabular font-bold text-emerald-700 dark:text-emerald-400">{selectedResult.correctCharsWithoutSpaces}</span>
-                    </div>
-                  </div>
-                  <div className="pt-1.5 border-t border-blue-200/70 dark:border-blue-800/50 text-xs text-slate-600 dark:text-slate-300 font-mono-tabular space-y-1">
-                    <div>
-                      সঠিক হিসাব: ({selectedResult.correctCharsWithoutSpaces} ÷ 5 = {netWordsWithout.toFixed(2)} Word) ÷ {safeMinutes.toFixed(2)} মিনিট ={' '}
-                      <span className="font-bold text-blue-700 dark:text-blue-300">{selectedResult.wpmWithoutSpaces.toFixed(2)} WPM</span>
-                    </div>
-                    <div className="text-slate-500 dark:text-slate-400">
-                      মোট স্ট্রোক গতি: ({selectedResult.charsWithoutSpaces} ÷ 5 = {grossWordsWithout.toFixed(2)} Word) ÷ {safeMinutes.toFixed(2)} মিনিট = {grossWpmWithout.toFixed(2)} WPM
-                    </div>
-                  </div>
-                </div>
-
-                {/* With Space Breakdown */}
-                <div
-                  className={`rounded-xl border p-4 sm:p-5 space-y-2.5 transition-colors ${
-                    spaceMode === 'with'
-                      ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50/60 dark:bg-emerald-950/30 ring-1 ring-emerald-400/30'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300">
-                      ২. Character With Space (Space সহ হিসাব)
-                    </span>
-                    <span className="font-mono-tabular text-lg sm:text-xl font-extrabold text-emerald-700 dark:text-emerald-400">
-                      {selectedResult.wpmWithSpaces.toFixed(2)} WPM
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs sm:text-[13px] text-slate-700 dark:text-slate-300">
-                    <div>
-                      মোট স্ট্রোক: <span className="font-mono-tabular font-bold">{selectedResult.charsWithSpaces}</span>
-                    </div>
-                    <div>
-                      সঠিক স্ট্রোক: <span className="font-mono-tabular font-bold text-emerald-700 dark:text-emerald-400">{selectedResult.correctCharsWithSpaces}</span>
-                    </div>
-                  </div>
-                  <div className="pt-1.5 border-t border-emerald-200/70 dark:border-emerald-800/50 text-xs text-slate-600 dark:text-slate-300 font-mono-tabular space-y-1">
-                    <div>
-                      সঠিক হিসাব: ({selectedResult.correctCharsWithSpaces} ÷ 5 = {netWordsWith.toFixed(2)} Word) ÷ {safeMinutes.toFixed(2)} মিনিট ={' '}
-                      <span className="font-bold text-emerald-700 dark:text-emerald-300">{selectedResult.wpmWithSpaces.toFixed(2)} WPM</span>
-                    </div>
-                    <div className="text-slate-500 dark:text-slate-400">
-                      মোট স্ট্রোক গতি: ({selectedResult.charsWithSpaces} ÷ 5 = {grossWordsWith.toFixed(2)} Word) ÷ {safeMinutes.toFixed(2)} মিনিট = {grossWpmWith.toFixed(2)} WPM
                     </div>
                   </div>
                 </div>
