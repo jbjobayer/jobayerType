@@ -4,6 +4,8 @@ import {
   normalizeSpaces,
 } from './typingMetrics';
 
+export type ExamSpaceMode = 'without' | 'with';
+
 export interface ExamResultEntry {
   id: string;
   createdAtMs: number;
@@ -114,6 +116,14 @@ export function formatExamElapsed(seconds: number): string {
   return `${mins} Min ${secs} Sec`;
 }
 
+export function getExamPassStatus(
+  entry: Pick<ExamResultEntry, 'wpmWithoutSpaces' | 'wpmWithSpaces' | 'errorPct'>,
+  spaceMode: ExamSpaceMode = 'without'
+): boolean {
+  const activeWpm = spaceMode === 'with' ? entry.wpmWithSpaces : entry.wpmWithoutSpaces;
+  return activeWpm >= 20 && entry.errorPct <= 5;
+}
+
 export function buildExamResultEntry(params: {
   language: SessionLanguage;
   passageId: string;
@@ -122,6 +132,7 @@ export function buildExamResultEntry(params: {
   typedText: string;
   elapsedSeconds: number;
   targetDurationSeconds: number;
+  spaceMode?: ExamSpaceMode;
 }): ExamResultEntry {
   const targetNormalized = normalizeSpaces(params.targetText).normalize('NFC');
   const typedNormalized = params.typedText.normalize('NFC');
@@ -193,9 +204,15 @@ export function buildExamResultEntry(params: {
       ? Number(((charsWithSpaces / 5) / safeElapsedMin).toFixed(2))
       : 0;
 
-  // Govt typing exam benchmark: minimum 20 WPM & error rate <= 5% (error > 5% is FAIL)
-  const netWpm = Math.round(wpmWithoutSpaces);
-  const passed = wpmWithoutSpaces >= 20 && errorPct <= 5;
+  // Govt typing exam benchmark: minimum 20 WPM (for chosen space mode) & error rate <= 5% (error > 5% is FAIL)
+  const activeSpaceMode = params.spaceMode ?? 'without';
+  const netWpm = Math.round(
+    activeSpaceMode === 'with' ? wpmWithSpaces : wpmWithoutSpaces
+  );
+  const passed = getExamPassStatus(
+    { wpmWithoutSpaces, wpmWithSpaces, errorPct },
+    activeSpaceMode
+  );
 
   return {
     id: `exam-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,

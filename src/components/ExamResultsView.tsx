@@ -21,12 +21,16 @@ import {
 import {
   buildExamWordAnalysis,
   ExamResultEntry,
+  ExamSpaceMode,
   formatExamElapsed,
+  getExamPassStatus,
 } from '../utils/examResultsStorage';
 
 interface ExamResultsViewProps {
   results: ExamResultEntry[];
   selectedResult: ExamResultEntry | null;
+  spaceMode: ExamSpaceMode;
+  onChangeSpaceMode: (mode: ExamSpaceMode) => void;
   onSelectResult: (entry: ExamResultEntry | null) => void;
   onDeleteResult: (id: string) => void;
   onDeleteAllResults: () => void;
@@ -73,6 +77,8 @@ function getLanguageLabel(lang: ExamResultEntry['language']): string {
 export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
   results,
   selectedResult,
+  spaceMode,
+  onChangeSpaceMode,
   onSelectResult,
   onDeleteResult,
   onDeleteAllResults,
@@ -87,17 +93,17 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
 
   const summaryStats = useMemo(() => {
     const total = results.length;
-    const passed = results.filter((r) => r.passed).length;
+    const passed = results.filter((r) => getExamPassStatus(r, spaceMode)).length;
     const failed = total - passed;
     const passPct = total > 0 ? Math.round((passed / total) * 100) : 0;
     const failPct = total > 0 ? 100 - passPct : 0;
 
     const bnList = results.filter((r) => r.language === 'bn');
-    const bnPass = bnList.filter((r) => r.passed).length;
+    const bnPass = bnList.filter((r) => getExamPassStatus(r, spaceMode)).length;
     const bnPct = bnList.length > 0 ? Math.round((bnPass / bnList.length) * 100) : 0;
 
     const enList = results.filter((r) => r.language === 'en');
-    const enPass = enList.filter((r) => r.passed).length;
+    const enPass = enList.filter((r) => getExamPassStatus(r, spaceMode)).length;
     const enPct = enList.length > 0 ? Math.round((enPass / enList.length) * 100) : 0;
 
     return {
@@ -113,7 +119,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
       enPass,
       enPct,
     };
-  }, [results]);
+  }, [results, spaceMode]);
 
   const filteredResults = useMemo(() => {
     const q = appliedSearch.trim().toLowerCase();
@@ -206,6 +212,38 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
             <span>FAIL:</span>
             <span>{summaryStats.failed}</span>
             <span className="opacity-90">({summaryStats.failPct}%)</span>
+          </div>
+
+          {/* Space Mode Selector for PASS / FAIL Evaluation */}
+          <div
+            role="group"
+            aria-label="রেজাল্ট হিসাবের ধরন"
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeSpaceMode('without')}
+              aria-pressed={spaceMode === 'without'}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                spaceMode === 'without'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700'
+              }`}
+            >
+              Without Space
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeSpaceMode('with')}
+              aria-pressed={spaceMode === 'with'}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                spaceMode === 'with'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700'
+              }`}
+            >
+              With Space
+            </button>
           </div>
 
           {results.length > 0 &&
@@ -315,8 +353,11 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
                 {filteredResults.map((entry, idx) => {
                   const dt = formatTableDateParts(entry.createdAtMs);
-                  const speedPass = entry.wpmWithoutSpaces >= 20;
+                  const activeWpm =
+                    spaceMode === 'with' ? entry.wpmWithSpaces : entry.wpmWithoutSpaces;
+                  const speedPass = activeWpm >= 20;
                   const accPass = entry.errorPct <= 5;
+                  const entryPassed = getExamPassStatus(entry, spaceMode);
 
                   return (
                     <tr
@@ -354,21 +395,47 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                       </td>
 
                       <td className="py-3 px-3 text-center whitespace-nowrap font-mono-tabular">
-                        <div className="flex items-center justify-center gap-1 font-semibold text-slate-900 dark:text-white">
-                          <span>{entry.wpmWithoutSpaces.toFixed(2)}</span>
-                          <span
-                            aria-hidden="true"
-                            className={`text-[10px] ${
-                              speedPass
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-red-500 dark:text-red-400'
-                            }`}
-                          >
-                            {speedPass ? '▲' : '▼'}
-                          </span>
+                        <div
+                          className={`flex items-center justify-center gap-1 ${
+                            spaceMode === 'without'
+                              ? 'font-bold text-blue-700 dark:text-blue-400'
+                              : 'text-xs text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          <span>W/O: {entry.wpmWithoutSpaces.toFixed(2)}</span>
+                          {spaceMode === 'without' && (
+                            <span
+                              aria-hidden="true"
+                              className={`text-[10px] ${
+                                speedPass
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-red-500 dark:text-red-400'
+                              }`}
+                            >
+                              {speedPass ? '▲' : '▼'}
+                            </span>
+                          )}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          With: <span className="font-semibold text-emerald-700 dark:text-emerald-400">{entry.wpmWithSpaces.toFixed(2)}</span>
+                        <div
+                          className={`flex items-center justify-center gap-1 ${
+                            spaceMode === 'with'
+                              ? 'font-bold text-emerald-700 dark:text-emerald-400'
+                              : 'text-[11px] text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          <span>With: {entry.wpmWithSpaces.toFixed(2)}</span>
+                          {spaceMode === 'with' && (
+                            <span
+                              aria-hidden="true"
+                              className={`text-[10px] ${
+                                speedPass
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-red-500 dark:text-red-400'
+                              }`}
+                            >
+                              {speedPass ? '▲' : '▼'}
+                            </span>
+                          )}
                         </div>
                       </td>
 
@@ -425,10 +492,10 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                         <div className="inline-flex flex-col items-center gap-1.5">
                           <span
                             className={`px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide text-white ${
-                              entry.passed ? 'bg-emerald-600' : 'bg-red-600'
+                              entryPassed ? 'bg-emerald-600' : 'bg-red-600'
                             }`}
                           >
-                            {entry.passed ? 'PASS' : 'FAIL'}
+                            {entryPassed ? 'PASS' : 'FAIL'}
                           </span>
                           <div className="inline-flex items-center gap-1.5">
                             <button
@@ -464,6 +531,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
       {/* Detailed Result & Word-by-Word Analysis Modal */}
       {selectedResult && modalAnalysis && (() => {
         const safeMinutes = Math.max(1, selectedResult.elapsedSeconds) / 60;
+        const selectedPassed = getExamPassStatus(selectedResult, spaceMode);
 
         return (
         <div
@@ -505,7 +573,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
 
             {/* Modal Scrollable Body */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-              {/* Prominent Top ফাইনাল রেজাল্ট Heading */}
+              {/* Prominent Top ফাইনাল রেজাল্ট Heading + Space Mode Toggle */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex flex-wrap items-center gap-3">
                   <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -513,11 +581,45 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                   </h3>
                   <span
                     className={`px-5 py-1 rounded-full text-sm sm:text-base font-extrabold tracking-wide text-white ${
-                      selectedResult.passed ? 'bg-emerald-600' : 'bg-red-600'
+                      selectedPassed ? 'bg-emerald-600' : 'bg-red-600'
                     }`}
                   >
-                    {selectedResult.passed ? 'PASS' : 'FAIL'}
+                    {selectedPassed ? 'PASS' : 'FAIL'}
                   </span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                    ({spaceMode === 'with' ? 'With Space অনুযায়ী' : 'Without Space অনুযায়ী'})
+                  </span>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="পাস বা ফেইল হিসাবের মাধ্যম"
+                  className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onChangeSpaceMode('without')}
+                    aria-pressed={spaceMode === 'without'}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                      spaceMode === 'without'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    Without Space
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeSpaceMode('with')}
+                    aria-pressed={spaceMode === 'with'}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                      spaceMode === 'with'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    With Space
+                  </button>
                 </div>
               </div>
 

@@ -57,6 +57,8 @@ import {
   clearAllExamResults,
   deleteExamResult,
   ExamResultEntry,
+  ExamSpaceMode,
+  getExamPassStatus,
   loadExamResults,
   saveExamResult,
 } from '../utils/examResultsStorage';
@@ -256,6 +258,22 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   );
   const [examViewMode, setExamViewMode] = useState<'typing' | 'results'>('typing');
   const [selectedExamResult, setSelectedExamResult] = useState<ExamResultEntry | null>(null);
+  const [examSpaceMode, setExamSpaceMode] = useState<ExamSpaceMode>(() => {
+    try {
+      return localStorage.getItem('besttype_exam_space_mode') === 'with' ? 'with' : 'without';
+    } catch {
+      return 'without';
+    }
+  });
+
+  const handleChangeExamSpaceMode = (mode: ExamSpaceMode) => {
+    setExamSpaceMode(mode);
+    try {
+      localStorage.setItem('besttype_exam_space_mode', mode);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const [showAdvancedMenu, setShowAdvancedMenu] = useState(false);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
@@ -574,6 +592,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           typedText: finalTyped,
           elapsedSeconds: elapsed,
           targetDurationSeconds: duration,
+          spaceMode: examSpaceMode,
         });
         const updated = saveExamResult(userId, entry);
         setExamResults(updated);
@@ -1658,6 +1677,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         <ExamResultsView
           results={examResults}
           selectedResult={selectedExamResult}
+          spaceMode={examSpaceMode}
+          onChangeSpaceMode={handleChangeExamSpaceMode}
           onSelectResult={setSelectedExamResult}
           onDeleteResult={(id) => {
             const next = deleteExamResult(userId, id);
@@ -1680,20 +1701,35 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             const bnList = examResults.filter((r) => r.language === 'bn');
             const enList = examResults.filter((r) => r.language === 'en');
             const bestBn = bnList.reduce(
-              (best, cur) => (cur.wpmWithoutSpaces > best.wpm ? { wpm: cur.netWpm, accuracy: cur.accuracyPct } : best),
+              (best, cur) => {
+                const curWpm =
+                  examSpaceMode === 'with' ? cur.wpmWithSpaces : cur.wpmWithoutSpaces;
+                return curWpm > best.wpm
+                  ? { wpm: Math.round(curWpm), accuracy: cur.accuracyPct }
+                  : best;
+              },
               { wpm: 0, accuracy: 0 }
             );
             const bestEn = enList.reduce(
-              (best, cur) => (cur.wpmWithoutSpaces > best.wpm ? { wpm: cur.netWpm, accuracy: cur.accuracyPct } : best),
+              (best, cur) => {
+                const curWpm =
+                  examSpaceMode === 'with' ? cur.wpmWithSpaces : cur.wpmWithoutSpaces;
+                return curWpm > best.wpm
+                  ? { wpm: Math.round(curWpm), accuracy: cur.accuracyPct }
+                  : best;
+              },
               { wpm: 0, accuracy: 0 }
+            );
+            const entryActiveWpm = Math.round(
+              examSpaceMode === 'with' ? entry.wpmWithSpaces : entry.wpmWithoutSpaces
             );
             downloadExamCertificatePng({
               candidateName: learnerDisplayName,
-              bnWpm: entry.language === 'bn' ? entry.netWpm : bestBn.wpm,
+              bnWpm: entry.language === 'bn' ? entryActiveWpm : bestBn.wpm,
               bnAccuracy: entry.language === 'bn' ? entry.accuracyPct : bestBn.accuracy,
-              enWpm: entry.language === 'en' ? entry.netWpm : bestEn.wpm,
+              enWpm: entry.language === 'en' ? entryActiveWpm : bestEn.wpm,
               enAccuracy: entry.language === 'en' ? entry.accuracyPct : bestEn.accuracy,
-              passed: entry.passed,
+              passed: getExamPassStatus(entry, examSpaceMode),
               dateLabel: new Date(entry.createdAtMs).toLocaleDateString('bn-BD'),
               strokeBreakdown: {
                 languageLabel:
@@ -2300,6 +2336,37 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               >
                 {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
               </button>
+
+              <div
+                role="group"
+                aria-label="রেজাল্ট হিসাবের মাধ্যম"
+                className="inline-flex items-center gap-0.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleChangeExamSpaceMode('without')}
+                  aria-pressed={examSpaceMode === 'without'}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    examSpaceMode === 'without'
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Without Space
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleChangeExamSpaceMode('with')}
+                  aria-pressed={examSpaceMode === 'with'}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    examSpaceMode === 'with'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  With Space
+                </button>
+              </div>
 
               <button
                 type="button"
