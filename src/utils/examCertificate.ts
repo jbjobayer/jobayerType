@@ -146,7 +146,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
 
   ctx.fillStyle = '#64748b';
   ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও ৮০% সঠিকতা', 130, cardY + 82);
+  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও সর্বোচ্চ ৫% ভুল', 130, cardY + 82);
 
   ctx.fillStyle = '#0f172a';
   ctx.font = '700 58px "JetBrains Mono", "Inter", monospace';
@@ -155,7 +155,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.font = '600 20px "SolaimanLipi", "Inter", sans-serif';
   ctx.fillText('WPM (নিট গতি)', 130, cardY + 192);
 
-  ctx.fillStyle = params.bnAccuracy >= 80 ? '#047857' : '#b45309';
+  ctx.fillStyle = params.bnAccuracy >= 95 ? '#047857' : '#b45309';
   ctx.font = '700 48px "JetBrains Mono", "Inter", monospace';
   ctx.fillText(`${params.bnAccuracy.toFixed(1)}%`, 380, cardY + 156);
   ctx.fillStyle = '#475569';
@@ -168,7 +168,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.fillStyle = '#f8fafc';
   ctx.fill();
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = params.enWpm >= 20 && params.enAccuracy >= 80 ? '#10b981' : '#cbd5e1';
+  ctx.strokeStyle = params.enWpm >= 20 && params.enAccuracy >= 95 ? '#10b981' : '#cbd5e1';
   ctx.stroke();
 
   ctx.fillStyle = '#1e3a8a';
@@ -177,7 +177,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
 
   ctx.fillStyle = '#64748b';
   ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও ৮০% সঠিকতা', enX + 34, cardY + 82);
+  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও সর্বোচ্চ ৫% ভুল', enX + 34, cardY + 82);
 
   ctx.fillStyle = '#0f172a';
   ctx.font = '700 58px "JetBrains Mono", "Inter", monospace';
@@ -186,7 +186,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.font = '600 20px "Inter", sans-serif';
   ctx.fillText('WPM (Net Speed)', enX + 34, cardY + 192);
 
-  ctx.fillStyle = params.enAccuracy >= 80 ? '#047857' : '#b45309';
+  ctx.fillStyle = params.enAccuracy >= 95 ? '#047857' : '#b45309';
   ctx.font = '700 48px "JetBrains Mono", "Inter", monospace';
   ctx.fillText(`${params.enAccuracy.toFixed(1)}%`, enX + 284, cardY + 156);
   ctx.fillStyle = '#475569';
@@ -276,7 +276,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.fillStyle = '#1e3a8a';
   ctx.font = '700 19px "SolaimanLipi", "Inter", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('সর্বনিম্ন যোগ্যতা: ২০+ WPM ও ৮০%+ সঠিকতা', width - 96, height - 92);
+  ctx.fillText('সর্বনিম্ন যোগ্যতা: ২০+ WPM ও সর্বোচ্চ ৫% ভুল', width - 96, height - 92);
 
   const dataUrl = canvas.toDataURL('image/png');
   const link = document.createElement('a');

@@ -17,6 +17,7 @@ export interface ExamResultEntry {
   typedWordCount: number;
   correctWordCount: number;
   wrongWordCount: number;
+  extraSpaceErrorCount?: number;
   accuracyPct: number;
   errorPct: number;
   charsWithoutSpaces: number;
@@ -149,14 +150,18 @@ export function buildExamResultEntry(params: {
     wrongWordCount += typedTokens.length - tokensToAlign.length;
   }
 
+  // Multiple consecutive spaces (2 or more spaces in a row) count as 1 mistake each
+  const extraSpaceErrorCount = (typedNormalized.match(/ {2,}/g) || []).length;
+  wrongWordCount += extraSpaceErrorCount;
+
   const typedWordCount = typedTokens.length;
-  const accuracyPct =
-    typedWordCount > 0
-      ? Number(((correctWordCount / typedWordCount) * 100).toFixed(2))
-      : 0;
   const errorPct =
     typedWordCount > 0
       ? Number(((wrongWordCount / typedWordCount) * 100).toFixed(2))
+      : 0;
+  const accuracyPct =
+    typedWordCount > 0
+      ? Number(Math.max(0, 100 - errorPct).toFixed(2))
       : 0;
 
   const charsWithSpaces = Array.from(typedNormalized.replace(/[\r\n]+/g, '')).length;
@@ -188,9 +193,9 @@ export function buildExamResultEntry(params: {
       ? Number(((charsWithSpaces / 5) / safeElapsedMin).toFixed(2))
       : 0;
 
-  // 20/20 Govt typing exam benchmark (minimum 20 WPM net speed & 80%+ word accuracy)
+  // Govt typing exam benchmark: minimum 20 WPM & error rate <= 5% (error > 5% is FAIL)
   const netWpm = Math.round(wpmWithoutSpaces);
-  const passed = wpmWithoutSpaces >= 20 && accuracyPct >= 80;
+  const passed = wpmWithoutSpaces >= 20 && errorPct <= 5;
 
   return {
     id: `exam-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -205,6 +210,7 @@ export function buildExamResultEntry(params: {
     typedWordCount,
     correctWordCount,
     wrongWordCount,
+    extraSpaceErrorCount,
     accuracyPct,
     errorPct,
     charsWithoutSpaces,
@@ -225,7 +231,8 @@ export function buildExamWordAnalysis(
   rawTypedText: string
 ): ExamWordAnalysis {
   const targetWords = normalizeSpaces(rawTargetText).normalize('NFC').split(' ').filter(Boolean);
-  const typedTokens = rawTypedText.normalize('NFC').trim().split(/\s+/).filter(Boolean);
+  const normalizedTypedRaw = rawTypedText.normalize('NFC');
+  const typedTokens = normalizedTypedRaw.trim().split(/\s+/).filter(Boolean);
 
   if (typedTokens.length === 0) {
     return { typedWordAnnotations: [], issueHints: [] };
@@ -279,6 +286,22 @@ export function buildExamWordAnalysis(
         message: `"${op.typed}" অতিরিক্ত বা যুক্ত হয়ে গেছে`,
       });
     }
+  }
+
+  // Flag every consecutive multi-space gap (2+ spaces) as an explicit mistake hint
+  const multiSpaceRegex = / {2,}/g;
+  let match: RegExpExecArray | null;
+  while ((match = multiSpaceRegex.exec(normalizedTypedRaw)) !== null) {
+    const before = normalizedTypedRaw.slice(0, match.index).trim();
+    const prevWord = before.split(/\s+/).filter(Boolean).pop() ?? '';
+    const spaceCount = match[0].length;
+    issueHints.push({
+      anchorWord: prevWord || 'শুরুতে',
+      kind: 'extra',
+      message: prevWord
+        ? `"${prevWord}" এর পর একের অধিক (${spaceCount}টি) স্পেস দিয়েছেন — ১টি ভুল হিসেবে গণনা হয়েছে`
+        : `লেখার শুরুতে একের অধিক (${spaceCount}টি) স্পেস দিয়েছেন — ১টি ভুল হিসেবে গণনা হয়েছে`,
+    });
   }
 
   return { typedWordAnnotations, issueHints };

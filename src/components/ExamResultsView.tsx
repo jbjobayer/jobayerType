@@ -82,7 +82,6 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
   const [searchDraft, setSearchDraft] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
-  const [spaceMode, setSpaceMode] = useState<'without' | 'with'>('without');
   const [showAnalysis, setShowAnalysis] = useState(true);
   const analysisRef = useRef<HTMLDivElement | null>(null);
 
@@ -133,7 +132,6 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
   }, [selectedResult]);
 
   const handleOpenDetails = (entry: ExamResultEntry) => {
-    setSpaceMode('without');
     setShowAnalysis(true);
     onSelectResult(entry);
   };
@@ -154,7 +152,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
             <span className="text-blue-600 dark:text-blue-400">রেজাল্ট ২০/২০ গতি</span>
           </h1>
           <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-1">
-            ১–১০ মিনিট · Exam মোড · সরকারি ও বিগত প্রশ্নপত্র · Custom (উত্তীর্ণ মানদণ্ড: ২০+ WPM ও ৮০%+ সঠিকতা)
+            ১–১০ মিনিট · Exam মোড · সরকারি ও বিগত প্রশ্নপত্র · Custom (উত্তীর্ণ মানদণ্ড: ২০+ WPM ও ৫% এর বেশি ভুল নয়)
           </p>
         </div>
 
@@ -318,7 +316,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                 {filteredResults.map((entry, idx) => {
                   const dt = formatTableDateParts(entry.createdAtMs);
                   const speedPass = entry.wpmWithoutSpaces >= 20;
-                  const accPass = entry.accuracyPct >= 80;
+                  const accPass = entry.errorPct <= 5;
 
                   return (
                     <tr
@@ -415,7 +413,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
 
                       <td
                         className={`py-3 px-3 text-center whitespace-nowrap font-mono-tabular font-semibold ${
-                          entry.errorPct <= 20
+                          entry.errorPct <= 5
                             ? 'text-slate-700 dark:text-slate-300'
                             : 'text-red-600 dark:text-red-400'
                         }`}
@@ -564,23 +562,22 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                   </div>
                 </div>
 
-                {/* Card 2: দক্ষতা, গতি, গণনা [Without Space / With Space] */}
+                {/* Card 2: দক্ষতা, গতি, গণনা */}
                 <div className="rounded-xl border border-cyan-200/80 dark:border-cyan-900/60 bg-cyan-50/45 dark:bg-cyan-950/20 p-5 space-y-3">
                   <h3 className="text-sm font-bold text-cyan-800 dark:text-cyan-300">
-                    দক্ষতা, গতি, গণনা [{spaceMode === 'without' ? 'Without Space' : 'With Space'}]
+                    দক্ষতা, গতি, গণনা
                   </h3>
                   <div className="space-y-2.5 text-[13px] sm:text-sm text-slate-700 dark:text-slate-300">
                     <div className="flex items-center gap-2">
                       <Gauge className="w-4 h-4 text-blue-600 shrink-0" />
                       <div>
-                        <span className="font-semibold">মিনিটে (গতি):</span>{' '}
+                        <span className="font-semibold">WPM :</span>{' '}
                         <span className="font-mono-tabular text-base sm:text-lg font-bold text-blue-700 dark:text-blue-400">
-                          {(spaceMode === 'without'
-                            ? selectedResult.wpmWithoutSpaces
-                            : selectedResult.wpmWithSpaces
-                          ).toFixed(2)}
+                          {(selectedResult.typedWordCount / safeMinutes).toFixed(2)}
                         </span>{' '}
-                        <span className="text-slate-500 text-xs">(WPM)</span>
+                        <span className="text-xs text-slate-500">
+                          ({selectedResult.typedWordCount} শব্দ)
+                        </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -601,13 +598,6 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Calculator className="w-4 h-4 text-purple-600 shrink-0" />
-                      <div>
-                        <span className="font-semibold">গণনা:</span>{' '}
-                        <span>5 Stroke = 1 Word হিসেবে</span>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
@@ -617,9 +607,14 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                     বিশ্লেষণ / যাচাই
                   </h3>
                   <div className="space-y-2 text-[13px] sm:text-sm text-slate-700 dark:text-slate-300">
-                    <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
+                    <div className="flex items-center gap-2">
                       <Gauge className="w-4 h-4 text-blue-600 shrink-0" />
-                      <span>WPM:</span>
+                      <div>
+                        <span className="font-semibold">WPM :</span>{' '}
+                        <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
+                          {Number((selectedResult.charsWithoutSpaces / 5).toFixed(2))} শব্দ
+                        </span>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-2 pl-6">
@@ -650,6 +645,14 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                         <span className="font-mono-tabular font-bold text-red-600 dark:text-red-400">
                           {selectedResult.errorPct.toFixed(2)}%
                         </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1.5 border-t border-rose-200/70 dark:border-rose-900/50 text-xs sm:text-[13px]">
+                      <Calculator className="w-4 h-4 text-purple-600 shrink-0" />
+                      <div>
+                        <span className="font-semibold">গণনা:</span>{' '}
+                        <span>5 Stroke = 1 Word</span>
                       </div>
                     </div>
                   </div>
@@ -765,15 +768,6 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                   className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors"
                 >
                   সব রেজাল্ট তালিকা দেখুন
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSpaceMode((m) => (m === 'without' ? 'with' : 'without'))
-                  }
-                  className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-                >
-                  {spaceMode === 'without' ? 'With Space দেখুন' : 'Without Space দেখুন'}
                 </button>
                 <button
                   type="button"
