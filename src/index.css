@@ -77,6 +77,29 @@
   animation: countdown-pop 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes exam-emoji-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14vh, 0) scale(0.7) rotate(-12deg);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(10px, 8vh, 0) scale(1.1) rotate(8deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(-12px, 55vh, 0) scale(1) rotate(-8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(8px, 102vh, 0) scale(0.92) rotate(12deg);
+  }
+}
+
+.animate-exam-emoji-fall {
+  animation: exam-emoji-fall 2.9s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .typing-caret {
     animation: none;
@@ -84,6 +107,10 @@
   }
   .animate-countdown-pop {
     animation: none;
+  }
+  .animate-exam-emoji-fall {
+    animation: none;
+    opacity: 0;
   }
 }
 

@@ -307,6 +307,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [isRecentlyTyping, setIsRecentlyTyping] = useState(false);
   const [showExamCompleteSplash, setShowExamCompleteSplash] = useState(false);
+  const [examEmojiBurst, setExamEmojiBurst] = useState<{
+    key: number;
+    passed: boolean;
+  } | null>(null);
 
   const quickStats = useMemo(() => {
     const todayKey = getTodayDateKey();
@@ -521,6 +525,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         examFinishTimerRef.current = null;
       }
       setShowExamCompleteSplash(false);
+      setExamEmojiBurst(null);
       if (hiddenInputRef.current) {
         hiddenInputRef.current.value = '';
       }
@@ -612,6 +617,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         setExamResults(updated);
         setSelectedExamResult(entry);
         setExamViewMode('results');
+        setExamEmojiBurst({
+          key: Date.now(),
+          passed: getExamPassStatus(entry, examSpaceMode),
+        });
       }
 
       if (evaluation.totalTypedChars >= 5) {
@@ -642,11 +651,18 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       currentPassage.id,
       currentPassage.title,
       customTitle,
+      examSpaceMode,
       userId,
       onSessionComplete,
       activeLesson,
     ]
   );
+
+  useEffect(() => {
+    if (!examEmojiBurst) return;
+    const id = window.setTimeout(() => setExamEmojiBurst(null), 3500);
+    return () => window.clearTimeout(id);
+  }, [examEmojiBurst]);
 
   useEffect(() => {
     if (status !== 'running') return;
@@ -1737,6 +1753,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           }}
           onBackToExam={() => {
             setSelectedExamResult(null);
+            setExamEmojiBurst(null);
             setExamViewMode('typing');
             resetSession(duration, status === 'finished' || typedText.trim().length > 0);
           }}
@@ -3172,6 +3189,36 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           onPickRandomPassage={handleNextPassage}
           onApplyCustomText={(txt) => handleApplyCustomText(txt)}
         />
+      )}
+      {/* Pass / Fail Falling Emoji Celebration Overlay in Exam Mode (4 emojis) */}
+      {isExamView && examEmojiBurst && (
+        <div
+          key={examEmojiBurst.key}
+          aria-hidden="true"
+          className="fixed inset-0 z-[70] pointer-events-none overflow-hidden select-none"
+        >
+          {(examEmojiBurst.passed
+            ? [
+                { emoji: '❤️', posClass: 'left-[14%] [animation-delay:0ms] [animation-duration:2600ms]' },
+                { emoji: '🥳', posClass: 'left-[37%] [animation-delay:200ms] [animation-duration:2950ms]' },
+                { emoji: '💖', posClass: 'left-[62%] [animation-delay:110ms] [animation-duration:2750ms]' },
+                { emoji: '🎉', posClass: 'left-[82%] [animation-delay:310ms] [animation-duration:3050ms]' },
+              ]
+            : [
+                { emoji: '😢', posClass: 'left-[14%] [animation-delay:0ms] [animation-duration:2700ms]' },
+                { emoji: '😭', posClass: 'left-[37%] [animation-delay:220ms] [animation-duration:3000ms]' },
+                { emoji: '💔', posClass: 'left-[62%] [animation-delay:120ms] [animation-duration:2800ms]' },
+                { emoji: '😔', posClass: 'left-[82%] [animation-delay:320ms] [animation-duration:3100ms]' },
+              ]
+          ).map((item, idx) => (
+            <span
+              key={idx}
+              className={`absolute -top-14 text-5xl sm:text-6xl drop-shadow-md animate-exam-emoji-fall ${item.posClass}`}
+            >
+              {item.emoji}
+            </span>
+          ))}
+        </div>
       )}
     </section>
   );
