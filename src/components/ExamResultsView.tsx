@@ -362,7 +362,11 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                   return (
                     <tr
                       key={entry.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                      className={`border-l-4 transition-colors ${
+                        entryPassed
+                          ? 'border-l-emerald-500 bg-emerald-50/85 hover:bg-emerald-100/80 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/55'
+                          : 'border-l-red-500 bg-red-50/85 hover:bg-red-100/80 dark:bg-red-950/30 dark:hover:bg-red-950/50'
+                      }`}
                     >
                       <td className="py-3 px-4 whitespace-nowrap font-mono-tabular text-xs text-slate-600 dark:text-slate-300">
                         <div>{dt.date} |</div>
