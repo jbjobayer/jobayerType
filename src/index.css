@@ -58,10 +58,32 @@
   opacity: 1;
 }
 
+@keyframes countdown-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.68);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-countdown-pop {
+  animation: countdown-pop 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .typing-caret {
     animation: none;
     opacity: 1;
+  }
+  .animate-countdown-pop {
+    animation: none;
   }
 }
 

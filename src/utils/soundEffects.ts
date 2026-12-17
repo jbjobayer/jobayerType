@@ -14,7 +14,7 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
-export function playKeySound(type: 'click' | 'error' | 'complete'): void {
+export function playKeySound(type: 'click' | 'error' | 'complete' | 'countdown'): void {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
@@ -43,6 +43,16 @@ export function playKeySound(type: 'click' | 'error' | 'complete'): void {
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.08);
+    } else if (type === 'countdown') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.09);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
     } else {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(523.25, now);

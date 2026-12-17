@@ -297,10 +297,12 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const activeWordRef = useRef<HTMLSpanElement | null>(null);
   const promptBoxRef = useRef<HTMLDivElement | null>(null);
   const finishingRef = useRef(false);
+  const examFinishTimerRef = useRef<number | null>(null);
   const typingPulseTimerRef = useRef<number | null>(null);
   const advancedMenuRef = useRef<HTMLDivElement | null>(null);
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [isRecentlyTyping, setIsRecentlyTyping] = useState(false);
+  const [showExamCompleteSplash, setShowExamCompleteSplash] = useState(false);
 
   const quickStats = useMemo(() => {
     const todayKey = getTodayDateKey();
@@ -500,6 +502,9 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       if (typingPulseTimerRef.current) {
         window.clearTimeout(typingPulseTimerRef.current);
       }
+      if (examFinishTimerRef.current) {
+        window.clearTimeout(examFinishTimerRef.current);
+      }
     };
   }, []);
 
@@ -507,6 +512,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     (newTime?: number, advancePassage = false) => {
       finishingRef.current = false;
       isComposingRef.current = false;
+      if (examFinishTimerRef.current) {
+        window.clearTimeout(examFinishTimerRef.current);
+        examFinishTimerRef.current = null;
+      }
+      setShowExamCompleteSplash(false);
       if (hiddenInputRef.current) {
         hiddenInputRef.current.value = '';
       }
@@ -649,10 +659,47 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   }, [status]);
 
   useEffect(() => {
-    if (status === 'running' && timeLeft === 0) {
-      finishTest();
+    if (
+      isExamView &&
+      examViewMode === 'typing' &&
+      status === 'running' &&
+      timeLeft >= 1 &&
+      timeLeft <= 3 &&
+      soundEnabled
+    ) {
+      playKeySound('countdown');
     }
-  }, [status, timeLeft, finishTest]);
+  }, [isExamView, examViewMode, status, timeLeft, soundEnabled]);
+
+  useEffect(() => {
+    if (status !== 'running' || timeLeft !== 0) return;
+
+    if (isExamView && examViewMode === 'typing') {
+      if (showExamCompleteSplash || finishingRef.current) return;
+      const finalSnapshot = hiddenInputRef.current?.value ?? typedText;
+      if (soundEnabled) {
+        playKeySound('complete');
+      }
+      setShowExamCompleteSplash(true);
+      examFinishTimerRef.current = window.setTimeout(() => {
+        examFinishTimerRef.current = null;
+        setShowExamCompleteSplash(false);
+        finishTest(finalSnapshot);
+      }, 1250);
+      return;
+    }
+
+    finishTest();
+  }, [
+    status,
+    timeLeft,
+    isExamView,
+    examViewMode,
+    showExamCompleteSplash,
+    typedText,
+    soundEnabled,
+    finishTest,
+  ]);
 
   useEffect(() => {
     if (effectiveBlindExam) return;
@@ -697,7 +744,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const commitTypedValue = useCallback(
     (nextVal: string, addedChars: boolean, inputEl?: HTMLTextAreaElement | null) => {
-      if (status === 'finished' || status === 'paused') return;
+      if (status === 'finished' || status === 'paused' || showExamCompleteSplash) return;
 
       if (activeLockBackspace && nextVal.length < typedText.length) {
         setStrictHint('ব্যাকস্পেস লক (Exam) চালু আছে — ভুল সংশোধন করা যাবে না');
@@ -763,6 +810,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     },
     [
       status,
+      showExamCompleteSplash,
       activeLockBackspace,
       typedText,
       activeStrictMode,
@@ -789,7 +837,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   };
 
   const handleHiddenInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    if (status === 'finished' || status === 'paused') return;
+    if (status === 'finished' || status === 'paused' || showExamCompleteSplash) return;
     const el = e.currentTarget;
     const rawVal = el.value;
 
@@ -810,6 +858,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   };
 
   const handleHiddenKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (showExamCompleteSplash) {
+      e.preventDefault();
+      return;
+    }
     const nativeKeyEvent = e.nativeEvent as KeyboardEvent;
     if (nativeKeyEvent.isComposing || e.key === 'Process' || e.keyCode === 229) {
       return;
@@ -2382,35 +2434,187 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             </div>
           </div>
 
-          {/* Exam Header Row: Left Timer ("সময়: 03:00 মিনিট") & Right Blue "Content" Button */}
-          <div className="flex items-center justify-between gap-4 pt-1">
-            <div className="flex items-center gap-2 text-base sm:text-lg text-slate-900 dark:text-slate-100">
-              <span className="font-medium">সময়:</span>
-              <span
-                className={`font-mono-tabular font-bold ${
-                  timeLeft <= 15 && status === 'running'
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-slate-900 dark:text-white'
-                }`}
-              >
-                {formatClock(timeLeft)}
-              </span>
-              <span className="font-medium">মিনিট</span>
-            </div>
+          {/* Exam Header Row: Upgraded Countdown Timer Card & Right Content Button */}
+          {(() => {
+            const remainingRatio = duration > 0 ? Math.max(0, Math.min(1, timeLeft / duration)) : 0;
+            const remainingPct = Math.round(remainingRatio * 100);
+            const elapsedSec = status === 'idle' ? 0 : Math.max(0, duration - timeLeft);
+            const isFinalTen = status === 'running' && timeLeft > 0 && timeLeft <= 10;
+            const isCaution = status === 'running' && timeLeft > 10 && timeLeft <= 30;
+            const ringRadius = 18;
+            const ringCirc = 2 * Math.PI * ringRadius;
+            const ringOffset = ringCirc * (1 - remainingRatio);
 
-            <button
-              type="button"
-              onClick={() => setShowExamContentModal(true)}
-              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap shrink-0"
-            >
-              <FileText className="w-4 h-4" />
-              <span>Content</span>
-            </button>
-          </div>
+            return (
+              <div className="space-y-2.5 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 shadow-xs">
+                  <div className="flex flex-wrap items-center gap-3.5">
+                    {/* Circular Radial Countdown Ring */}
+                    <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
+                      <svg className="w-12 h-12 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+                        <circle
+                          cx="22"
+                          cy="22"
+                          r={ringRadius}
+                          fill="none"
+                          strokeWidth="3.5"
+                          className="stroke-slate-200 dark:stroke-slate-800"
+                        />
+                        <circle
+                          cx="22"
+                          cy="22"
+                          r={ringRadius}
+                          fill="none"
+                          strokeWidth="3.5"
+                          strokeLinecap="round"
+                          strokeDasharray={ringCirc}
+                          strokeDashoffset={ringOffset}
+                          className={`transition-all duration-700 ease-linear ${
+                            isFinalTen
+                              ? 'stroke-red-600 dark:stroke-red-500'
+                              : isCaution
+                                ? 'stroke-amber-500 dark:stroke-amber-400'
+                                : status === 'paused'
+                                  ? 'stroke-amber-500'
+                                  : 'stroke-blue-600 dark:stroke-blue-500'
+                          }`}
+                        />
+                      </svg>
+                      <Timer
+                        className={`w-4 h-4 absolute ${
+                          isFinalTen
+                            ? 'text-red-600 dark:text-red-400 animate-pulse'
+                            : isCaution
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-blue-600 dark:text-blue-400'
+                        }`}
+                      />
+                    </div>
+
+                    {/* Digital Countdown Readout & Status */}
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          সময় বাকি:
+                        </span>
+                        <span
+                          className={`font-mono-tabular text-xl sm:text-2xl font-extrabold tracking-tight ${
+                            isFinalTen
+                              ? 'text-red-600 dark:text-red-400'
+                              : isCaution
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-slate-900 dark:text-white'
+                          }`}
+                        >
+                          {formatClock(timeLeft)}
+                        </span>
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          মিনিট
+                        </span>
+
+                        {isFinalTen ? (
+                          <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold animate-pulse">
+                            শেষ {toBanglaDigits(timeLeft)} সেকেন্ড!
+                          </span>
+                        ) : status === 'running' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            চলছে
+                          </span>
+                        ) : status === 'paused' ? (
+                          <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                            বিরতি চলছে
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                            লিখলেই সময় শুরু হবে
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
+                        <span>অতিবাহিত: {formatClock(elapsedSec)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>মোট: {formatClock(duration)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>বাকি: {toBanglaDigits(remainingPct)}%</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {(status === 'running' || status === 'paused') && !showExamCompleteSplash && (
+                      <button
+                        type="button"
+                        onClick={handleStartPrimaryAction}
+                        className={`px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                          status === 'paused'
+                            ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
+                            : 'border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100/80'
+                        }`}
+                      >
+                        {status === 'paused' ? (
+                          <>
+                            <Play className="w-3.5 h-3.5" />
+                            <span>চালু করুন</span>
+                          </>
+                        ) : (
+                          <>
+                            <Pause className="w-3.5 h-3.5" />
+                            <span>বিরতি</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setShowExamContentModal(true)}
+                      className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap"
+                    >
+                      <FileText className="w-4 h-4" />
+                      <span>Content</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Smooth Countdown Progress Track */}
+                <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-700 ease-linear ${
+                      isFinalTen
+                        ? 'bg-red-600'
+                        : isCaution
+                          ? 'bg-amber-500'
+                          : status === 'paused'
+                            ? 'bg-amber-400'
+                            : 'bg-blue-600'
+                    }`}
+                    style={{ width: `${remainingPct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
 
           {strictHint && (
             <div className="px-4 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs font-medium text-amber-800 dark:text-amber-300">
               {strictHint}
+            </div>
+          )}
+
+          {status === 'finished' && !showExamCompleteSplash && (
+            <div className="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs sm:text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+                নির্ধারিত সময় সমাপ্ত হয়েছে। ফলাফল সংরক্ষণের জন্য অন্তত কয়েকটি শব্দ টাইপ করা প্রয়োজন।
+              </span>
+              <button
+                type="button"
+                onClick={() => resetSession(duration, false)}
+                className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+              >
+                আবার শুরু করুন
+              </button>
             </div>
           )}
 
@@ -2444,6 +2648,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               dir={isRtl ? 'rtl' : 'ltr'}
               rows={7}
               defaultValue=""
+              readOnly={status === 'paused' || status === 'finished' || showExamCompleteSplash}
               onBeforeInput={handleBeforeInput}
               onChange={handleHiddenInputChange}
               onKeyDown={handleHiddenKeyDown}
@@ -2492,6 +2697,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             <div className="flex items-center gap-3">
               <button
                 type="button"
+                disabled={showExamCompleteSplash}
                 onClick={() => {
                   const currentVal = hiddenInputRef.current?.value ?? typedText;
                   if (currentVal.replace(/\s+/g, '').length < 5) {
@@ -2501,7 +2707,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   }
                   finishTest(currentVal);
                 }}
-                className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition-colors whitespace-nowrap"
+                className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition-colors whitespace-nowrap"
               >
                 <span>Go to Finish</span>
               </button>
@@ -2522,6 +2728,50 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Big Center-Screen 3, 2, 1 Final Countdown Overlay (Non-blocking so typing continues uninterrupted) */}
+          {status === 'running' && !showExamCompleteSplash && timeLeft >= 1 && timeLeft <= 3 && (
+            <div
+              aria-live="polite"
+              className="fixed inset-0 z-40 pointer-events-none flex items-center justify-center p-4"
+            >
+              <div
+                key={timeLeft}
+                className="w-44 h-44 sm:w-56 sm:h-56 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-4 border-red-500/85 shadow-[0_24px_70px_rgba(220,38,38,0.32)] flex flex-col items-center justify-center text-center animate-countdown-pop"
+              >
+                <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400 exam-bangla-font">
+                  সময় শেষ হচ্ছে
+                </span>
+                <span className="text-7xl sm:text-8xl font-extrabold text-red-600 dark:text-red-400 leading-none my-1 exam-bangla-font">
+                  {toBanglaDigits(timeLeft)}
+                </span>
+                <span className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 exam-bangla-font">
+                  সেকেন্ড
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Big Center-Screen "সমাপ্ত!" Overlay when Countdown Reaches Zero */}
+          {showExamCompleteSplash && (
+            <div
+              role="status"
+              aria-live="assertive"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-xs p-4"
+            >
+              <div className="rounded-3xl bg-white dark:bg-slate-900 border-2 border-emerald-500 dark:border-emerald-400 shadow-[0_25px_80px_rgba(16,185,129,0.38)] px-10 py-8 sm:px-16 sm:py-12 text-center space-y-3 animate-countdown-pop">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-8 h-8 sm:w-9 sm:h-9" />
+                </div>
+                <div className="text-5xl sm:text-7xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight exam-bangla-font leading-tight">
+                  সমাপ্ত!
+                </div>
+                <p className="text-sm sm:text-base font-semibold text-slate-600 dark:text-slate-300 exam-bangla-font">
+                  নির্ধারিত সময় শেষ হয়েছে — ফলাফল তৈরি হচ্ছে...
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         /* Large, Clean Typing Passage Workspace Card */
