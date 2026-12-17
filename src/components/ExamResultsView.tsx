@@ -350,7 +350,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                   <th className="py-3 px-4 text-center whitespace-nowrap">ফলাফল</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 text-xs sm:text-sm">
                 {filteredResults.map((entry, idx) => {
                   const dt = formatTableDateParts(entry.createdAtMs);
                   const activeWpm =
@@ -364,8 +364,8 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                       key={entry.id}
                       className={`border-l-4 transition-colors ${
                         entryPassed
-                          ? 'border-l-emerald-500 bg-emerald-50/85 hover:bg-emerald-100/80 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/55'
-                          : 'border-l-red-500 bg-red-50/85 hover:bg-red-100/80 dark:bg-red-950/30 dark:hover:bg-red-950/50'
+                          ? 'border-l-emerald-600 bg-emerald-100/95 hover:bg-emerald-200/80 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/65'
+                          : 'border-l-red-600 bg-red-100/95 hover:bg-red-200/80 dark:bg-red-950/55 dark:hover:bg-red-900/60'
                       }`}
                     >
                       <td className="py-3 px-4 whitespace-nowrap font-mono-tabular text-xs text-slate-600 dark:text-slate-300">
