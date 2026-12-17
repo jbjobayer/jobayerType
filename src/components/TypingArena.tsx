@@ -122,12 +122,13 @@ function getPassagesForPool(
       : language === 'ar'
         ? ARABIC_PASSAGES
         : ENGLISH_PASSAGES;
+  if (prioritizeExam) {
+    const examItems = allForLang.filter((p) => p.isExamSet);
+    const generalItems = allForLang.filter((p) => !p.isExamSet);
+    return [...examItems, ...generalItems];
+  }
   const filtered = allForLang.filter((p) => p.difficulty === difficulty);
-  const pool = filtered.length > 0 ? filtered : allForLang;
-  if (!prioritizeExam) return pool;
-  const examItems = pool.filter((p) => p.isExamSet);
-  const generalItems = pool.filter((p) => !p.isExamSet);
-  return [...examItems, ...generalItems];
+  return filtered.length > 0 ? filtered : allForLang;
 }
 
 function loadSeenPassageIds(): string[] {
@@ -155,21 +156,24 @@ function pickUnseenPassageIndex(
   preferExamOnly = false
 ): number {
   if (passages.length <= 1) return 0;
-  const hasExam = preferExamOnly && passages.some((p) => p.isExamSet);
-  const eligible = passages
-    .map((p, idx) => ({ id: p.id, idx, isExam: Boolean(p.isExamSet) }))
-    .filter((item) => (!hasExam || item.isExam));
-
+  const allItems = passages.map((p, idx) => ({ id: p.id, idx, isExam: Boolean(p.isExamSet) }));
   const seen = loadSeenPassageIds();
-  let candidates = eligible.filter((item) => item.idx !== excludeIndex && !seen.includes(item.id));
+
+  let candidates = allItems.filter((item) => item.idx !== excludeIndex && !seen.includes(item.id));
+  if (preferExamOnly) {
+    const unseenExam = candidates.filter((item) => item.isExam);
+    if (unseenExam.length > 0) {
+      candidates = unseenExam;
+    }
+  }
 
   let nextSeen = seen;
   if (candidates.length === 0) {
-    const poolIds = new Set(eligible.map((p) => p.id));
+    const poolIds = new Set(allItems.map((p) => p.id));
     nextSeen = seen.filter((id) => !poolIds.has(id));
-    candidates = eligible.filter((item) => item.idx !== excludeIndex);
+    candidates = allItems.filter((item) => item.idx !== excludeIndex);
     if (candidates.length === 0) {
-      candidates = eligible;
+      candidates = allItems;
     }
   }
 
@@ -657,19 +661,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
     }, 1000);
     return () => window.clearInterval(id);
   }, [status]);
-
-  useEffect(() => {
-    if (
-      isExamView &&
-      examViewMode === 'typing' &&
-      status === 'running' &&
-      timeLeft >= 1 &&
-      timeLeft <= 3 &&
-      soundEnabled
-    ) {
-      playKeySound('countdown');
-    }
-  }, [isExamView, examViewMode, status, timeLeft, soundEnabled]);
 
   useEffect(() => {
     if (status !== 'running' || timeLeft !== 0) return;
@@ -1747,7 +1738,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           onBackToExam={() => {
             setSelectedExamResult(null);
             setExamViewMode('typing');
-            resetSession(duration, false);
+            resetSession(duration, status === 'finished' || typedText.trim().length > 0);
           }}
           onDownloadResultCard={(entry) => {
             const bnList = examResults.filter((r) => r.language === 'bn');
@@ -2610,7 +2601,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => resetSession(duration, false)}
+                onClick={() => resetSession(duration, true)}
                 className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
               >
                 আবার শুরু করুন
@@ -2728,29 +2719,6 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               </button>
             </div>
           </div>
-
-          {/* Big Center-Screen 3, 2, 1 Final Countdown Overlay (Non-blocking so typing continues uninterrupted) */}
-          {status === 'running' && !showExamCompleteSplash && timeLeft >= 1 && timeLeft <= 3 && (
-            <div
-              aria-live="polite"
-              className="fixed inset-0 z-40 pointer-events-none flex items-center justify-center p-4"
-            >
-              <div
-                key={timeLeft}
-                className="w-44 h-44 sm:w-56 sm:h-56 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-4 border-red-500/85 shadow-[0_24px_70px_rgba(220,38,38,0.32)] flex flex-col items-center justify-center text-center animate-countdown-pop"
-              >
-                <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400 exam-bangla-font">
-                  সময় শেষ হচ্ছে
-                </span>
-                <span className="text-7xl sm:text-8xl font-extrabold text-red-600 dark:text-red-400 leading-none my-1 exam-bangla-font">
-                  {toBanglaDigits(timeLeft)}
-                </span>
-                <span className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 exam-bangla-font">
-                  সেকেন্ড
-                </span>
-              </div>
-            </div>
-          )}
 
           {/* Big Center-Screen "সমাপ্ত!" Overlay when Countdown Reaches Zero */}
           {showExamCompleteSplash && (
