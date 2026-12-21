@@ -23,6 +23,7 @@ import {
   ExamResultEntry,
   ExamSpaceMode,
   formatExamElapsed,
+  getExamCharErrorSummary,
   getExamPassStatus,
 } from '../utils/examResultsStorage';
 
@@ -137,6 +138,11 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
     return buildExamWordAnalysis(selectedResult.targetText, selectedResult.typedText);
   }, [selectedResult]);
 
+  const modalCharError = useMemo(() => {
+    if (!selectedResult) return null;
+    return getExamCharErrorSummary(selectedResult.targetText, selectedResult.typedText);
+  }, [selectedResult]);
+
   const handleOpenDetails = (entry: ExamResultEntry) => {
     setShowAnalysis(true);
     onSelectResult(entry);
@@ -158,7 +164,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
             <span className="text-blue-600 dark:text-blue-400">রেজাল্ট ২০/২০ গতি</span>
           </h1>
           <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-1">
-            ১–১০ মিনিট · Exam মোড · সরকারি ও বিগত প্রশ্নপত্র · Custom (উত্তীর্ণ মানদণ্ড: ২০+ WPM ও ৫% এর বেশি ভুল নয়)
+            ১–১০ মিনিট · Exam মোড · সরকারি ও বিগত প্রশ্নপত্র · Custom (উত্তীর্ণ মানদণ্ড: ২০+ WPM ও ৫% এর কম ভুল; ৫%+ হলে FAIL)
           </p>
         </div>
 
@@ -356,7 +362,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                   const activeWpm =
                     spaceMode === 'with' ? entry.wpmWithSpaces : entry.wpmWithoutSpaces;
                   const speedPass = activeWpm >= 20;
-                  const accPass = entry.errorPct <= 5;
+                  const accPass = entry.errorPct < 5;
                   const entryPassed = getExamPassStatus(entry, spaceMode);
 
                   return (
@@ -484,12 +490,15 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
 
                       <td
                         className={`py-3 px-3 text-center whitespace-nowrap font-mono-tabular font-semibold ${
-                          entry.errorPct <= 5
+                          entry.errorPct < 5
                             ? 'text-slate-700 dark:text-slate-300'
                             : 'text-red-600 dark:text-red-400'
                         }`}
                       >
-                        {entry.errorPct.toFixed(2)}%
+                        <div>{entry.errorPct.toFixed(2)}%</div>
+                        <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                          {entry.wrongWordCount}/{entry.typedWordCount} শব্দ
+                        </div>
                       </td>
 
                       <td className="py-3 px-4 text-center whitespace-nowrap">
@@ -746,22 +755,59 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-                      <div className="flex items-center gap-1.5">
-                        <XCircle className="w-4 h-4 text-red-600 shrink-0" />
-                        <span className="font-semibold">ভুল শব্দ:</span>
-                        <span className="font-mono-tabular font-bold text-red-600 dark:text-red-400">
-                          {selectedResult.wrongWordCount}
-                        </span>
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-[13px]">
+                        <div>
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">সঠিক শব্দ:</span>{' '}
+                          <span className="font-mono-tabular font-bold text-emerald-700 dark:text-emerald-400">
+                            {selectedResult.correctWordCount}
+                          </span>{' '}
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
+                            ({(selectedResult.correctWordCount / safeMinutes).toFixed(2)}/মি.)
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <XCircle className="w-4 h-4 text-red-600 shrink-0" />
+                          <span className="font-semibold">ভুল শব্দ:</span>
+                          <span className="font-mono-tabular font-bold text-red-600 dark:text-red-400">
+                            {selectedResult.wrongWordCount}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
+                            ({(selectedResult.wrongWordCount / safeMinutes).toFixed(2)}/মি.)
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <Percent className="w-4 h-4 text-red-600 shrink-0" />
                         <span className="font-semibold">ভুলের হার:</span>
-                        <span className="font-mono-tabular font-bold text-red-600 dark:text-red-400">
+                        <span
+                          className={`font-mono-tabular font-bold ${
+                            selectedResult.errorPct < 5
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-red-600 dark:text-red-400'
+                          }`}
+                        >
                           {selectedResult.errorPct.toFixed(2)}%
+                        </span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
+                          ({selectedResult.wrongWordCount} ÷ {selectedResult.typedWordCount} শব্দ)
                         </span>
                       </div>
                     </div>
+
+                    {modalCharError && modalCharError.totalChars > 0 && (
+                      <div className="pl-6 text-xs text-slate-600 dark:text-slate-400 font-mono-tabular">
+                        <span className="font-['SolaimanLipi','Noto_Sans_Bengali',sans-serif] font-semibold">
+                          অক্ষর/স্ট্রোক ভুল:
+                        </span>{' '}
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          {modalCharError.errorPct.toFixed(2)}%
+                        </span>{' '}
+                        <span>
+                          ({modalCharError.wrongChars}/{modalCharError.totalChars} অক্ষর)
+                        </span>
+                      </div>
+                    )}
 
                     <div className="flex items-center gap-2 pt-1.5 border-t border-rose-200/70 dark:border-rose-900/50 text-xs sm:text-[13px]">
                       <Calculator className="w-4 h-4 text-purple-600 shrink-0" />

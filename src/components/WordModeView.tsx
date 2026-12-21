@@ -1577,7 +1577,7 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
                 <span className="text-[#185abd] dark:text-blue-400">শীট দেখে টাইপিং ফলাফল</span>
               </h1>
               <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-1">
-                ৫ Character = ১ Word ÷ সময় · উত্তীর্ণ মানদণ্ড: ২০+ WPM (এবং মূল লেখা মিলিয়ে যাচাই করলে সর্বোচ্চ ৫% ভুল)
+                ৫ Character = ১ Word ÷ সময় · উত্তীর্ণ মানদণ্ড: ২০+ WPM (এবং মূল লেখা মিলিয়ে যাচাই করলে ৫% এর কম ভুল; ৫%+ হলে FAIL)
               </p>
             </div>
 
@@ -2208,11 +2208,20 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
                               {selectedResult.wrongWordCount ?? 0}
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <Percent className="w-4 h-4 text-red-600 shrink-0" />
                             <span className="font-semibold">ভুলের হার:</span>
-                            <span className="font-mono-tabular font-bold text-red-600 dark:text-red-400">
+                            <span
+                              className={`font-mono-tabular font-bold ${
+                                (selectedResult.errorPct ?? 0) < 5
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-red-600 dark:text-red-400'
+                              }`}
+                            >
                               {(selectedResult.errorPct ?? 0).toFixed(2)}%
+                            </span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
+                              ({selectedResult.wrongWordCount ?? 0} ÷ {selectedResult.typedWordCount} শব্দ)
                             </span>
                           </div>
                         </div>

@@ -141,7 +141,7 @@ export function getWordPassStatus(
 ): boolean {
   const activeWpm = getWordActiveWpm(entry, spaceMode);
   if (entry.hasComparison && typeof entry.errorPct === 'number') {
-    return activeWpm >= 20 && entry.errorPct <= 5;
+    return activeWpm >= 20 && entry.errorPct < 5;
   }
   return activeWpm >= 20;
 }

@@ -146,7 +146,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
 
   ctx.fillStyle = '#64748b';
   ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও সর্বোচ্চ ৫% ভুল', 130, cardY + 82);
+  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও ৫% এর কম ভুল', 130, cardY + 82);
 
   ctx.fillStyle = '#0f172a';
   ctx.font = '700 58px "JetBrains Mono", "Inter", monospace';
@@ -177,7 +177,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
 
   ctx.fillStyle = '#64748b';
   ctx.font = '500 18px "SolaimanLipi", "Inter", sans-serif';
-  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও সর্বোচ্চ ৫% ভুল', enX + 34, cardY + 82);
+  ctx.fillText('মানদণ্ড: ন্যূনতম ২০ WPM ও ৫% এর কম ভুল', enX + 34, cardY + 82);
 
   ctx.fillStyle = '#0f172a';
   ctx.font = '700 58px "JetBrains Mono", "Inter", monospace';
@@ -276,7 +276,7 @@ export function downloadExamCertificatePng(params: ExamCertificateParams): void 
   ctx.fillStyle = '#1e3a8a';
   ctx.font = '700 19px "SolaimanLipi", "Inter", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('সর্বনিম্ন যোগ্যতা: ২০+ WPM ও সর্বোচ্চ ৫% ভুল', width - 96, height - 92);
+  ctx.fillText('সর্বনিম্ন যোগ্যতা: ২০+ WPM ও ৫% এর কম ভুল', width - 96, height - 92);
 
   const dataUrl = canvas.toDataURL('image/png');
   const link = document.createElement('a');

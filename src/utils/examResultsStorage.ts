@@ -121,7 +121,7 @@ export function getExamPassStatus(
   spaceMode: ExamSpaceMode = 'without'
 ): boolean {
   const activeWpm = spaceMode === 'with' ? entry.wpmWithSpaces : entry.wpmWithoutSpaces;
-  return activeWpm >= 20 && entry.errorPct <= 5;
+  return activeWpm >= 20 && entry.errorPct < 5;
 }
 
 export function buildExamResultEntry(params: {
@@ -161,8 +161,9 @@ export function buildExamResultEntry(params: {
     wrongWordCount += typedTokens.length - tokensToAlign.length;
   }
 
-  // Multiple consecutive spaces (2 or more spaces in a row) count as 1 mistake each
-  const extraSpaceErrorCount = (typedNormalized.match(/ {2,}/g) || []).length;
+  // Multiple consecutive spaces (2 or more spaces in a row inside typed content) count as 1 mistake each
+  const typedTrimmed = typedNormalized.trim();
+  const extraSpaceErrorCount = (typedTrimmed.match(/ {2,}/g) || []).length;
   wrongWordCount += extraSpaceErrorCount;
 
   const typedWordCount = typedTokens.length;
@@ -204,7 +205,7 @@ export function buildExamResultEntry(params: {
       ? Number(((charsWithSpaces / 5) / safeElapsedMin).toFixed(2))
       : 0;
 
-  // Govt typing exam benchmark: minimum 20 WPM (for chosen space mode) & error rate <= 5% (error > 5% is FAIL)
+  // Govt typing exam benchmark: minimum 20 WPM (for chosen space mode) & error rate < 5% (error >= 5% is FAIL)
   const activeSpaceMode = params.spaceMode ?? 'without';
   const netWpm = Math.round(
     activeSpaceMode === 'with' ? wpmWithSpaces : wpmWithoutSpaces
@@ -305,11 +306,12 @@ export function buildExamWordAnalysis(
     }
   }
 
-  // Flag every consecutive multi-space gap (2+ spaces) as an explicit mistake hint
+  // Flag every consecutive multi-space gap (2+ spaces inside typed content) as an explicit mistake hint
+  const trimmedForSpaces = normalizedTypedRaw.trim();
   const multiSpaceRegex = / {2,}/g;
   let match: RegExpExecArray | null;
-  while ((match = multiSpaceRegex.exec(normalizedTypedRaw)) !== null) {
-    const before = normalizedTypedRaw.slice(0, match.index).trim();
+  while ((match = multiSpaceRegex.exec(trimmedForSpaces)) !== null) {
+    const before = trimmedForSpaces.slice(0, match.index).trim();
     const prevWord = before.split(/\s+/).filter(Boolean).pop() ?? '';
     const spaceCount = match[0].length;
     issueHints.push({
@@ -323,3 +325,84 @@ export function buildExamWordAnalysis(
 
   return { typedWordAnnotations, issueHints };
 }
+
+export interface ExamCharErrorSummary {
+  wrongChars: number;
+  totalChars: number;
+  errorPct: number;
+}
+
+function codepointEditDistance(aStr: string, bStr: string): number {
+  const a = Array.from(aStr);
+  const b = Array.from(bStr);
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  let prev = new Array<number>(n + 1);
+  let curr = new Array<number>(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[n];
+}
+
+export function getExamCharErrorSummary(
+  rawTargetText: string,
+  rawTypedText: string
+): ExamCharErrorSummary {
+  const targetWords = normalizeSpaces(rawTargetText).normalize('NFC').split(' ').filter(Boolean);
+  const typedTrimmed = rawTypedText.normalize('NFC').trim();
+  const typedTokens = typedTrimmed.split(/\s+/).filter(Boolean);
+
+  if (typedTokens.length === 0) {
+    return { wrongChars: 0, totalChars: 0, errorPct: 0 };
+  }
+
+  const tokensToAlign = typedTokens.slice(0, Math.min(typedTokens.length, targetWords.length + 80));
+  const ops = alignWordSequences(targetWords, tokensToAlign);
+
+  let wrongChars = 0;
+  let totalChars = 0;
+
+  for (const op of ops) {
+    if (op.kind === 'match') {
+      totalChars += Array.from(op.typed).length;
+    } else if (op.kind === 'sub') {
+      totalChars += Math.max(Array.from(op.expected).length, Array.from(op.typed).length);
+      wrongChars += codepointEditDistance(op.expected, op.typed);
+    } else if (op.kind === 'extra') {
+      const len = Array.from(op.typed).length;
+      totalChars += len;
+      wrongChars += len;
+    }
+  }
+
+  if (typedTokens.length > tokensToAlign.length) {
+    for (let i = tokensToAlign.length; i < typedTokens.length; i++) {
+      const len = Array.from(typedTokens[i]).length;
+      totalChars += len;
+      wrongChars += len;
+    }
+  }
+
+  const extraSpaceErrors = (typedTrimmed.match(/ {2,}/g) || []).length;
+  wrongChars += extraSpaceErrors;
+  totalChars += extraSpaceErrors;
+
+  const errorPct =
+    totalChars > 0 ? Number(Math.min(100, (wrongChars / totalChars) * 100).toFixed(2)) : 0;
+
+  return { wrongChars, totalChars, errorPct };
+}
+
