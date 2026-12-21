@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   FileCheck2,
+  FileText,
   Gamepad2,
   GraduationCap,
   History,
@@ -98,6 +99,11 @@ export const Header: React.FC<HeaderProps> = ({
       icon: <FileCheck2 className="w-4 h-4 shrink-0" />,
     },
     {
+      id: 'word',
+      label: 'MS Word',
+      icon: <FileText className="w-4 h-4 shrink-0" />,
+    },
+    {
       id: 'smart-learn',
       label: 'Smart Learn',
       icon: <Sparkles className="w-4 h-4 shrink-0" />,
@@ -124,7 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div
         ref={containerRef}
         className={`mx-auto ${
-          user && activeTab === 'exam'
+          user && (activeTab === 'exam' || activeTab === 'word')
             ? 'max-w-none px-3 sm:px-6 lg:px-8'
             : 'max-w-[1160px] px-4 sm:px-6'
         }`}
@@ -149,7 +155,7 @@ export const Header: React.FC<HeaderProps> = ({
           {user && (
             <nav
               aria-label="প্রধান মেনু"
-              className="hidden md:flex items-center gap-1.5"
+              className="hidden md:flex items-center gap-1 lg:gap-1.5"
             >
               {primaryTabs.map((item) => {
                 const isActive = activeTab === item.id;
@@ -158,7 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleNavClick(item.id)}
-                    className={`h-9 px-3.5 rounded-lg inline-flex items-center gap-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    className={`h-9 px-2.5 lg:px-3.5 rounded-lg inline-flex items-center gap-1.5 text-[13px] lg:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                       isActive
                         ? 'bg-blue-600 text-white shadow-xs'
                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-950 dark:hover:text-white'
@@ -300,6 +306,20 @@ export const Header: React.FC<HeaderProps> = ({
                           }`}
                         >
                           পরিক্ষা দিন
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleNavClick('word')}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between ${
+                            activeTab === 'word'
+                              ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-semibold'
+                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <span>MS Word (শীট দেখে টাইপ)</span>
+                          <FileText className="w-3.5 h-3.5 text-[#185abd] dark:text-blue-400" />
                         </button>
 
                         <button

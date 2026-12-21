@@ -7,6 +7,7 @@ export type PracticeMode = 'test' | 'lesson' | 'custom';
 export type NavTab =
   | 'practice'
   | 'exam'
+  | 'word'
   | 'smart-learn'
   | 'game'
   | 'lessons'

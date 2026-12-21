@@ -17,6 +17,7 @@ import { ProgressDashboard } from './components/ProgressDashboard';
 import { SmartLearnView } from './components/SmartLearnView';
 import { SpaceTypingGame } from './components/SpaceTypingGame';
 import { TypingArena } from './components/TypingArena';
+import { WordModeView } from './components/WordModeView';
 import {
   deleteCloudTypingSession,
   ensureUserProfile,
@@ -549,9 +550,11 @@ export default function App() {
 
         <main
           className={`flex-1 w-full mx-auto ${
-            user && activeTab === 'exam'
-              ? 'max-w-none px-3 sm:px-6 lg:px-8 py-4 sm:py-5'
-              : 'max-w-[1160px] px-4 sm:px-6 py-5 sm:py-7'
+            user && activeTab === 'word'
+              ? 'max-w-none p-0'
+              : user && activeTab === 'exam'
+                ? 'max-w-none px-3 sm:px-6 lg:px-8 py-4 sm:py-5'
+                : 'max-w-[1160px] px-4 sm:px-6 py-5 sm:py-7'
           }`}
         >
           {(!user || activeTab === 'practice' || activeTab === 'exam') && (
@@ -576,6 +579,16 @@ export default function App() {
               sessions={user ? sessions : []}
               dailyGoalMinutes={dailyGoalMinutes}
               onSessionComplete={handleSessionComplete}
+            />
+          )}
+
+          {user && activeTab === 'word' && (
+            <WordModeView
+              userId={user.uid}
+              learnerDisplayName={
+                user.displayName || user.email?.split('@')[0] || user.phoneNumber || 'শিক্ষার্থী'
+              }
+              soundEnabled={soundEnabled}
             />
           )}
 
@@ -666,6 +679,13 @@ export default function App() {
                     className="hover:text-slate-900 dark:hover:text-slate-200"
                   >
                     পরিক্ষা দিন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('word')}
+                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                  >
+                    MS Word
                   </button>
                   <button
                     type="button"
