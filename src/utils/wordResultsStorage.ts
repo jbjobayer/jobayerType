@@ -5,6 +5,12 @@ import {
 } from './examResultsStorage';
 import { normalizeSpaces } from './typingMetrics';
 
+export interface WordSpellingMistake {
+  word: string;
+  suggestion: string;
+  reason: string;
+}
+
 export interface WordTypingResultEntry {
   id: string;
   createdAtMs: number;
@@ -25,6 +31,9 @@ export interface WordTypingResultEntry {
   cpm: number;
   extraSpaceErrorCount: number;
   hasComparison: boolean;
+  autoChecked?: boolean;
+  spellingMistakes?: WordSpellingMistake[];
+  autoCheckError?: string;
   correctWordCount?: number;
   wrongWordCount?: number;
   correctCharsWithoutSpaces?: number;
@@ -107,6 +116,38 @@ export function cleanWordEditorText(rawText: string): string {
   return rawText.replace(/\u00A0/g, ' ').replace(/\r\n?/g, '\n').normalize('NFC');
 }
 
+export function countWordExtraSpaces(rawText: string): number {
+  const cleaned = cleanWordEditorText(rawText).trim();
+  if (!cleaned) return 0;
+  return (cleaned.match(/ {2,}/g) || []).length;
+}
+
+export function getWordMultiSpaceHints(rawText: string): string[] {
+  const trimmed = cleanWordEditorText(rawText).trim();
+  if (!trimmed) return [];
+  const hints: string[] = [];
+  const multiSpaceRegex = / {2,}/g;
+  let match: RegExpExecArray | null;
+  while ((match = multiSpaceRegex.exec(trimmed)) !== null) {
+    const before = trimmed.slice(0, match.index).trim();
+    const prevWord = before.split(/\s+/).filter(Boolean).pop() ?? '';
+    const spaceCount = match[0].length;
+    hints.push(
+      prevWord
+        ? `"${prevWord}" এর পর একের অধিক (${spaceCount}টি) স্পেস দিয়েছেন — ১টি ভুল হিসেবে গণনা হয়েছে`
+        : `একের অধিক (${spaceCount}টি) স্পেস দিয়েছেন — ১টি ভুল হিসেবে গণনা হয়েছে`
+    );
+  }
+  return hints;
+}
+
+export function normalizeWordTokenForMatch(raw: string): string {
+  return raw
+    .normalize('NFC')
+    .replace(/^[("'“”‘’\[{।,.;:!?—–-]+|[)"'“”‘’\]}।,.;:!?—–-]+$/g, '')
+    .trim();
+}
+
 export function getWordActiveWpm(
   entry: Pick<
     WordTypingResultEntry,
@@ -131,6 +172,8 @@ export function getWordPassStatus(
   entry: Pick<
     WordTypingResultEntry,
     | 'hasComparison'
+    | 'autoChecked'
+    | 'extraSpaceErrorCount'
     | 'wpmWithoutSpaces'
     | 'wpmWithSpaces'
     | 'netWpmWithoutSpaces'
@@ -140,7 +183,10 @@ export function getWordPassStatus(
   spaceMode: ExamSpaceMode = 'without'
 ): boolean {
   const activeWpm = getWordActiveWpm(entry, spaceMode);
-  if (entry.hasComparison && typeof entry.errorPct === 'number') {
+  if (
+    (entry.hasComparison || entry.autoChecked || entry.extraSpaceErrorCount > 0) &&
+    typeof entry.errorPct === 'number'
+  ) {
     return activeWpm >= 20 && entry.errorPct < 5;
   }
   return activeWpm >= 20;
@@ -167,7 +213,18 @@ export function buildWordResultEntry(params: {
 
   const charsWithSpaces = Array.from(cleaned.replace(/\n+/g, '')).length;
   const charsWithoutSpaces = Array.from(cleaned.replace(/\s+/g, '')).length;
-  const extraSpaceErrorCount = (cleaned.match(/ {2,}/g) || []).length;
+  const extraSpaceErrorCount = countWordExtraSpaces(trimmed);
+
+  const initialWrongCount = extraSpaceErrorCount;
+  const initialCorrectCount = Math.max(0, typedWordCount - initialWrongCount);
+  const initialErrorPct =
+    typedWordCount > 0
+      ? Number(((initialWrongCount / typedWordCount) * 100).toFixed(2))
+      : 0;
+  const initialAccuracyPct =
+    typedWordCount > 0
+      ? Number(Math.max(0, 100 - initialErrorPct).toFixed(2))
+      : 0;
 
   const safeElapsedSeconds = Math.max(1, Math.round(params.elapsedSeconds));
   const safeMinutes = safeElapsedSeconds / 60;
@@ -202,6 +259,15 @@ export function buildWordResultEntry(params: {
     cpm,
     extraSpaceErrorCount,
     hasComparison: false,
+    autoChecked: false,
+    ...(extraSpaceErrorCount > 0
+      ? {
+          correctWordCount: initialCorrectCount,
+          wrongWordCount: initialWrongCount,
+          accuracyPct: initialAccuracyPct,
+          errorPct: initialErrorPct,
+        }
+      : {}),
   };
 
   if (params.referenceText && normalizeSpaces(params.referenceText).length > 0) {
@@ -209,6 +275,78 @@ export function buildWordResultEntry(params: {
   }
 
   return base;
+}
+
+export function applyAutoProofreadToWordResult(
+  entry: WordTypingResultEntry,
+  mistakes: WordSpellingMistake[]
+): WordTypingResultEntry {
+  const extraSpaceErrorCount = countWordExtraSpaces(entry.typedText);
+  const wrongWordCount = mistakes.length + extraSpaceErrorCount;
+  const correctWordCount = Math.max(0, entry.typedWordCount - wrongWordCount);
+  const errorPct =
+    entry.typedWordCount > 0
+      ? Number(((wrongWordCount / entry.typedWordCount) * 100).toFixed(2))
+      : 0;
+  const accuracyPct =
+    entry.typedWordCount > 0
+      ? Number(Math.max(0, 100 - errorPct).toFixed(2))
+      : 0;
+
+  return {
+    ...entry,
+    referenceText: undefined,
+    hasComparison: false,
+    autoChecked: true,
+    spellingMistakes: mistakes,
+    autoCheckError: undefined,
+    extraSpaceErrorCount,
+    correctWordCount,
+    wrongWordCount,
+    correctCharsWithoutSpaces: undefined,
+    correctCharsWithSpaces: undefined,
+    netWpmWithoutSpaces: undefined,
+    netWpmWithSpaces: undefined,
+    accuracyPct,
+    errorPct,
+  };
+}
+
+export function setWordAutoCheckError(
+  entry: WordTypingResultEntry,
+  errorMessage: string
+): WordTypingResultEntry {
+  const extraSpaceErrorCount = countWordExtraSpaces(entry.typedText);
+  const wrongWordCount = extraSpaceErrorCount;
+  const correctWordCount = Math.max(0, entry.typedWordCount - wrongWordCount);
+  const errorPct =
+    entry.typedWordCount > 0
+      ? Number(((wrongWordCount / entry.typedWordCount) * 100).toFixed(2))
+      : 0;
+  const accuracyPct =
+    entry.typedWordCount > 0
+      ? Number(Math.max(0, 100 - errorPct).toFixed(2))
+      : 0;
+
+  return {
+    ...entry,
+    autoChecked: false,
+    autoCheckError: errorMessage,
+    extraSpaceErrorCount,
+    ...(extraSpaceErrorCount > 0
+      ? {
+          correctWordCount,
+          wrongWordCount,
+          accuracyPct,
+          errorPct,
+        }
+      : {
+          correctWordCount: undefined,
+          wrongWordCount: undefined,
+          accuracyPct: undefined,
+          errorPct: undefined,
+        }),
+  };
 }
 
 export function applyReferenceComparisonToWordResult(
@@ -232,6 +370,7 @@ export function applyReferenceComparisonToWordResult(
     };
   }
 
+  const extraSpaceErrorCount = countWordExtraSpaces(entry.typedText);
   const compared = buildExamResultEntry({
     language: entry.language,
     passageId: entry.id,
@@ -247,6 +386,10 @@ export function applyReferenceComparisonToWordResult(
     ...entry,
     referenceText: refNormalized,
     hasComparison: true,
+    autoChecked: false,
+    spellingMistakes: undefined,
+    autoCheckError: undefined,
+    extraSpaceErrorCount,
     correctWordCount: compared.correctWordCount,
     wrongWordCount: compared.wrongWordCount,
     correctCharsWithoutSpaces: compared.correctCharsWithoutSpaces,

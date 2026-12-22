@@ -26,6 +26,7 @@ import {
   Italic,
   List,
   ListOrdered,
+  Loader2,
   Minus,
   Pause,
   Percent,
@@ -37,6 +38,7 @@ import {
   Save,
   Scissors,
   Search,
+  Sparkles,
   Strikethrough,
   Table2,
   Target,
@@ -59,16 +61,22 @@ import {
 import { playKeySound } from '../utils/soundEffects';
 import { formatClock, toBanglaDigits } from '../utils/typingMetrics';
 import {
+  applyAutoProofreadToWordResult,
   applyReferenceComparisonToWordResult,
   buildWordResultEntry,
   cleanWordEditorText,
   clearAllWordResults,
+  countWordExtraSpaces,
   deleteWordResult,
   detectWordLanguage,
   getWordActiveWpm,
+  getWordMultiSpaceHints,
   getWordPassStatus,
   loadWordResults,
+  normalizeWordTokenForMatch,
   saveWordResult,
+  setWordAutoCheckError,
+  WordSpellingMistake,
   WordTypingResultEntry,
 } from '../utils/wordResultsStorage';
 
@@ -238,6 +246,7 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
     charsWithSpaces: 0,
     charsWithoutSpaces: 0,
     lines: 0,
+    extraSpaces: 0,
     language: 'bn' as 'bn' | 'en' | 'ar',
   });
 
@@ -250,6 +259,7 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
   const [showCompareBox, setShowCompareBox] = useState(false);
   const [referenceDraft, setReferenceDraft] = useState('');
   const [emojiBurst, setEmojiBurst] = useState<{ key: number; passed: boolean } | null>(null);
+  const [proofreadingId, setProofreadingId] = useState<string | null>(null);
 
   const editorRef = useRef<HTMLDivElement | null>(null);
   const isComposingRef = useRef(false);
@@ -306,6 +316,7 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
         charsWithSpaces: 0,
         charsWithoutSpaces: 0,
         lines: 0,
+        extraSpaces: 0,
         language: 'bn',
       });
       return text;
@@ -314,8 +325,9 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
     const charsWithSpaces = Array.from(text.replace(/\n+/g, '')).length;
     const charsWithoutSpaces = Array.from(text.replace(/\s+/g, '')).length;
     const lines = Math.max(1, text.split('\n').filter((l) => l.trim().length > 0).length);
+    const extraSpaces = countWordExtraSpaces(trimmed);
     const language = detectWordLanguage(trimmed);
-    setLiveStats({ words, charsWithSpaces, charsWithoutSpaces, lines, language });
+    setLiveStats({ words, charsWithSpaces, charsWithoutSpaces, lines, extraSpaces, language });
     return text;
   }, [readEditorPlainText]);
 
@@ -339,6 +351,7 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
           charsWithSpaces: 0,
           charsWithoutSpaces: 0,
           lines: 0,
+          extraSpaces: 0,
           language: 'bn',
         });
       }
@@ -347,6 +360,58 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
       });
     },
     [duration]
+  );
+
+  const runAutoProofread = useCallback(
+    async (entry: WordTypingResultEntry, triggerBurst = false) => {
+      if (entry.hasComparison || !entry.typedText.trim()) return;
+      setProofreadingId(entry.id);
+      try {
+        const res = await fetch('/api/word/proofread', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: entry.typedText }),
+        });
+        const payload = (await res.json().catch(() => ({}))) as {
+          mistakes?: WordSpellingMistake[];
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(
+            payload.error || 'বানান যাচাই করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+          );
+        }
+        const mistakes = Array.isArray(payload.mistakes) ? payload.mistakes : [];
+        const updatedEntry = applyAutoProofreadToWordResult(entry, mistakes);
+        const nextList = saveWordResult(userId, updatedEntry);
+        setResults(nextList);
+        setSelectedResult((curr) => (curr && curr.id === updatedEntry.id ? updatedEntry : curr));
+        if (triggerBurst) {
+          setEmojiBurst({
+            key: Date.now(),
+            passed: getWordPassStatus(updatedEntry, spaceMode),
+          });
+        }
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'বানান যাচাই করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।';
+        const erroredEntry = setWordAutoCheckError(entry, message);
+        const nextList = saveWordResult(userId, erroredEntry);
+        setResults(nextList);
+        setSelectedResult((curr) => (curr && curr.id === erroredEntry.id ? erroredEntry : curr));
+        if (triggerBurst) {
+          setEmojiBurst({
+            key: Date.now(),
+            passed: getWordPassStatus(erroredEntry, spaceMode),
+          });
+        }
+      } finally {
+        setProofreadingId((curr) => (curr === entry.id ? null : curr));
+      }
+    },
+    [userId, spaceMode]
   );
 
   const handleFinishSession = useCallback(() => {
@@ -375,11 +440,8 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
     if (soundEnabled) {
       playKeySound('complete');
     }
-    setEmojiBurst({
-      key: Date.now(),
-      passed: getWordPassStatus(entry, spaceMode),
-    });
-  }, [readEditorPlainText, status, duration, timeLeft, documentTitle, userId, soundEnabled, spaceMode, showToast]);
+    void runAutoProofread(entry, true);
+  }, [readEditorPlainText, status, duration, timeLeft, documentTitle, userId, soundEnabled, showToast, runAutoProofread]);
 
   // Countdown tick
   useEffect(() => {
@@ -628,6 +690,51 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
     }
     return buildExamWordAnalysis(selectedResult.referenceText, selectedResult.typedText);
   }, [selectedResult]);
+
+  const modalMultiSpaceHints = useMemo(() => {
+    if (!selectedResult) return [];
+    return getWordMultiSpaceHints(selectedResult.typedText);
+  }, [selectedResult]);
+
+  const modalInlinePreviewParts = useMemo(() => {
+    if (!selectedResult || modalAnalysis) return null;
+    const mistakes = selectedResult.spellingMistakes ?? [];
+    const remainingMap = new Map<string, WordSpellingMistake[]>();
+    for (const m of mistakes) {
+      const key = normalizeWordTokenForMatch(m.word);
+      if (!key) continue;
+      const list = remainingMap.get(key) ?? [];
+      list.push(m);
+      remainingMap.set(key, list);
+    }
+
+    const parts = selectedResult.typedText.split(/([ \t]+|\n)/);
+    return parts.map((part, idx) => {
+      if (part === '\n') {
+        return { kind: 'newline' as const, key: idx };
+      }
+      if (/^[ \t]+$/.test(part)) {
+        if (/ {2,}/.test(part)) {
+          return { kind: 'multispace' as const, key: idx, count: part.length, raw: part };
+        }
+        return { kind: 'space' as const, key: idx, raw: part };
+      }
+      if (!part) return null;
+      const norm = normalizeWordTokenForMatch(part);
+      const list = norm ? remainingMap.get(norm) : undefined;
+      if (list && list.length > 0) {
+        const mistake = list.shift()!;
+        return {
+          kind: 'mistake' as const,
+          key: idx,
+          raw: part,
+          suggestion: mistake.suggestion,
+          reason: mistake.reason,
+        };
+      }
+      return { kind: 'ok' as const, key: idx, raw: part };
+    });
+  }, [selectedResult, modalAnalysis]);
 
   // Derived timer metrics
   const remainingRatio = duration > 0 ? Math.max(0, Math.min(1, timeLeft / duration)) : 0;
@@ -1513,6 +1620,15 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
               <span className="hidden sm:inline">{liveStats.lines} lines</span>
               <span aria-hidden="true" className="hidden md:inline">·</span>
               <span className="hidden md:inline">{getLanguageLabel(liveStats.language)}</span>
+              {liveStats.extraSpaces > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-red-600 dark:text-red-400">
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>একাধিক স্পেস: {liveStats.extraSpaces}টি</span>
+                  </span>
+                </>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -1900,18 +2016,24 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
                           </td>
 
                           <td className="py-3 px-3 text-center whitespace-nowrap text-xs font-mono-tabular">
-                            {entry.hasComparison ? (
+                            {entry.hasComparison || entry.autoChecked || entry.extraSpaceErrorCount > 0 ? (
                               <div>
                                 <div className="font-semibold text-slate-900 dark:text-white">
                                   {(entry.accuracyPct ?? 0).toFixed(1)}%
                                 </div>
-                                <div className="text-[11px] text-red-600 dark:text-red-400">
+                                <div
+                                  className={`text-[11px] ${
+                                    (entry.wrongWordCount ?? 0) === 0
+                                      ? 'text-emerald-700 dark:text-emerald-400'
+                                      : 'text-red-600 dark:text-red-400'
+                                  }`}
+                                >
                                   ভুল: {entry.wrongWordCount ?? 0}
                                 </div>
                               </div>
                             ) : (
                               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                ফ্রি টাইপিং
+                                যাচাই হয়নি
                               </span>
                             )}
                           </td>
@@ -2199,31 +2321,52 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
                         </span>
                       </div>
 
-                      {selectedResult.hasComparison ? (
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-                          <div className="flex items-center gap-1.5">
-                            <XCircle className="w-4 h-4 text-red-600 shrink-0" />
-                            <span className="font-semibold">ভুল শব্দ:</span>
-                            <span className="font-mono-tabular font-bold text-red-600 dark:text-red-400">
-                              {selectedResult.wrongWordCount ?? 0}
-                            </span>
+                      {selectedResult.hasComparison ||
+                      selectedResult.autoChecked ||
+                      selectedResult.extraSpaceErrorCount > 0 ? (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <div className="flex items-center gap-1.5">
+                              <XCircle className="w-4 h-4 text-red-600 shrink-0" />
+                              <span className="font-semibold">ভুল শব্দ:</span>
+                              <span className="font-mono-tabular font-bold text-red-600 dark:text-red-400">
+                                {selectedResult.wrongWordCount ?? 0}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <Percent className="w-4 h-4 text-red-600 shrink-0" />
+                              <span className="font-semibold">ভুলের হার:</span>
+                              <span
+                                className={`font-mono-tabular font-bold ${
+                                  (selectedResult.errorPct ?? 0) < 5
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-red-600 dark:text-red-400'
+                                }`}
+                              >
+                                {(selectedResult.errorPct ?? 0).toFixed(2)}%
+                              </span>
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
+                                ({selectedResult.wrongWordCount ?? 0} ÷ {selectedResult.typedWordCount} শব্দ)
+                              </span>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <Percent className="w-4 h-4 text-red-600 shrink-0" />
-                            <span className="font-semibold">ভুলের হার:</span>
-                            <span
-                              className={`font-mono-tabular font-bold ${
-                                (selectedResult.errorPct ?? 0) < 5
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-red-600 dark:text-red-400'
-                              }`}
-                            >
-                              {(selectedResult.errorPct ?? 0).toFixed(2)}%
-                            </span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
-                              ({selectedResult.wrongWordCount ?? 0} ÷ {selectedResult.typedWordCount} শব্দ)
-                            </span>
-                          </div>
+
+                          {!selectedResult.hasComparison && (
+                            <div className="pl-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                              <span>
+                                বানান ভুল:{' '}
+                                <strong className="font-mono-tabular text-red-600 dark:text-red-400">
+                                  {selectedResult.spellingMistakes?.length ?? 0}
+                                </strong>
+                              </span>
+                              <span>
+                                একাধিক স্পেস:{' '}
+                                <strong className="font-mono-tabular text-red-600 dark:text-red-400">
+                                  {selectedResult.extraSpaceErrorCount}
+                                </strong>
+                              </span>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs">
@@ -2236,6 +2379,34 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
                             <strong className="font-mono-tabular">{selectedResult.charsWithSpaces}</strong>
                           </span>
                         </div>
+                      )}
+
+                      {!selectedResult.hasComparison && (
+                        <div className="pt-1 flex flex-wrap items-center gap-2">
+                          {proofreadingId === selectedResult.id ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 dark:text-blue-400">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                              <span>বাংলা ও ইংরেজি বানান যাচাই হচ্ছে...</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void runAutoProofread(selectedResult, false)}
+                              className="px-2.5 py-1 rounded-md border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-[11px] font-semibold text-blue-700 dark:text-blue-300 inline-flex items-center gap-1 transition-colors"
+                            >
+                              <Sparkles className="w-3 h-3 shrink-0" />
+                              <span>
+                                {selectedResult.autoChecked ? 'বানান পুনরায় যাচাই করুন' : 'বানান ও স্পেস যাচাই করুন'}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {!selectedResult.hasComparison && selectedResult.autoCheckError && (
+                        <p className="text-[11px] leading-snug text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-lg px-2.5 py-1.5">
+                          {selectedResult.autoCheckError}
+                        </p>
                       )}
 
                       <div className="flex items-center gap-2 pt-1.5 border-t border-rose-200/70 dark:border-rose-900/50 text-xs sm:text-[13px]">
@@ -2296,8 +2467,8 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
                   )}
                 </div>
 
-                {/* Comparison Hints when checked */}
-                {modalAnalysis && (
+                {/* Comparison or Auto-Proofread + Multi-Space Hints */}
+                {modalAnalysis ? (
                   <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/20 p-3.5 space-y-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-400">
                       <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -2320,7 +2491,51 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
                       </ol>
                     )}
                   </div>
-                )}
+                ) : (selectedResult.autoChecked || modalMultiSpaceHints.length > 0) ? (
+                  <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/20 p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-400">
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                        <span>স্বয়ংক্রিয় বানান ও স্পেস যাচাই:</span>
+                      </div>
+                      <span className="text-[11px] font-mono-tabular text-slate-600 dark:text-slate-400">
+                        মোট ভুল: {(selectedResult.spellingMistakes?.length ?? 0) + modalMultiSpaceHints.length}
+                      </span>
+                    </div>
+                    {(selectedResult.spellingMistakes?.length ?? 0) === 0 &&
+                    modalMultiSpaceHints.length === 0 ? (
+                      <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        কোনো বাংলা/ইংরেজি বানান ভুল বা একাধিক স্পেস পাওয়া যায়নি!
+                      </p>
+                    ) : (
+                      <ol className="space-y-1 text-xs text-slate-700 dark:text-slate-300 max-h-40 overflow-y-auto pr-1">
+                        {(selectedResult.spellingMistakes ?? []).map((m, idx) => (
+                          <li key={`sp-${idx}`} className="leading-relaxed">
+                            <span className="font-mono-tabular font-semibold text-red-600 dark:text-red-400 mr-1.5">
+                              {idx + 1}.
+                            </span>
+                            <span className="font-semibold text-red-700 dark:text-red-400">
+                              &ldquo;{m.word}&rdquo;
+                            </span>{' '}
+                            → সঠিক:{' '}
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                              &ldquo;{m.suggestion}&rdquo;
+                            </span>{' '}
+                            <span className="text-slate-500 dark:text-slate-400">({m.reason})</span>
+                          </li>
+                        ))}
+                        {modalMultiSpaceHints.map((msg, idx) => (
+                          <li key={`ms-${idx}`} className="leading-relaxed">
+                            <span className="font-mono-tabular font-semibold text-red-600 dark:text-red-400 mr-1.5">
+                              {(selectedResult.spellingMistakes?.length ?? 0) + idx + 1}.
+                            </span>
+                            <span>{msg}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                ) : null}
 
                 {/* Typed Text Preview */}
                 <div className="space-y-1.5">
@@ -2351,6 +2566,37 @@ export const WordModeView: React.FC<WordModeViewProps> = ({
                             {tok.word}
                           </span>
                         ))}
+                      </div>
+                    ) : modalInlinePreviewParts ? (
+                      <div className="whitespace-pre-wrap text-slate-900 dark:text-slate-100">
+                        {modalInlinePreviewParts.map((part) => {
+                          if (!part) return null;
+                          if (part.kind === 'newline') return <br key={part.key} />;
+                          if (part.kind === 'space') return <span key={part.key}>{part.raw}</span>;
+                          if (part.kind === 'multispace') {
+                            return (
+                              <span
+                                key={part.key}
+                                title={`${part.count}টি একটানা স্পেস — ১টি ভুল`}
+                                className="inline-flex items-center px-1 mx-0.5 rounded bg-red-100 dark:bg-red-950/70 border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 font-mono text-[11px] leading-none align-middle"
+                              >
+                                {'␣'.repeat(Math.min(part.count, 5))}
+                              </span>
+                            );
+                          }
+                          if (part.kind === 'mistake') {
+                            return (
+                              <span
+                                key={part.key}
+                                title={`সঠিক বানান: ${part.suggestion} (${part.reason})`}
+                                className="text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/50 underline decoration-wavy decoration-red-500 rounded-xs px-0.5 font-medium"
+                              >
+                                {part.raw}
+                              </span>
+                            );
+                          }
+                          return <span key={part.key}>{part.raw}</span>;
+                        })}
                       </div>
                     ) : (
                       <div className="whitespace-pre-wrap text-slate-900 dark:text-slate-100">
