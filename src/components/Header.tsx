@@ -129,160 +129,165 @@ export const Header: React.FC<HeaderProps> = ({
 
   if (isHomePage) {
     return (
-      <header className="sticky top-0 z-30 bg-[#0f1b33]/95 backdrop-blur-sm border-b border-white/[0.08] home-anek-font">
-        <div ref={containerRef} className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="h-16 flex items-center justify-between gap-6">
+      <header className="w-full bg-[#0f1b33] home-anek-font">
+        <div ref={containerRef} className="max-w-[1180px] mx-auto px-5 sm:px-6 lg:px-8">
+          <div className="h-[76px] flex items-center justify-between gap-4 sm:gap-8">
             {/* Left: Single-line BestType wordmark */}
             <button
               type="button"
               onClick={() => handleNavClick('practice')}
-              className="text-2xl font-bold tracking-tight whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded"
+              className="text-[26px] sm:text-[30px] font-bold tracking-tight text-[#e8eefc] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded"
             >
-              <span className="text-[#e8eefc]">Best</span>
-              <span className="text-[#8fd3ff]">Type</span>
+              BestType
             </button>
 
-            {/* Right: Clean Menu + "আরও" dropdown */}
-            <nav aria-label="প্রধান মেনু" className="flex items-center gap-4 sm:gap-6 shrink-0">
+            {/* Right: পরীক্ষা দিন, টাইপ শিখুন, লিডারবোর্ড, লগ ইন (other items under আরও) */}
+            <nav aria-label="প্রধান মেনু" className="flex items-center gap-4 sm:gap-7 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleNavClick('exam')}
+                className="hidden sm:inline-block text-[15px] sm:text-base font-medium text-[#e8eefc]/90 hover:text-[#8fd3ff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded"
+              >
+                পরীক্ষা দিন
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavClick('lessons')}
+                className="hidden sm:inline-block text-[15px] sm:text-base font-medium text-[#e8eefc]/90 hover:text-[#8fd3ff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded"
+              >
+                টাইপ শিখুন
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavClick('leaderboard')}
+                className="hidden sm:inline-block text-[15px] sm:text-base font-medium text-[#e8eefc]/90 hover:text-[#8fd3ff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded"
+              >
+                লিডারবোর্ড
+              </button>
+
               {authLoading ? (
-                <div className="h-8 w-20 rounded bg-white/10 animate-pulse" />
+                <div className="h-6 w-14 rounded bg-white/10 animate-pulse" />
               ) : !user ? (
                 <button
                   type="button"
                   onClick={onOpenAuthModal}
-                  className="text-sm sm:text-base font-medium text-[#e8eefc] hover:text-[#8fd3ff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded px-1 py-0.5"
+                  className="text-[15px] sm:text-base font-medium text-[#e8eefc] hover:text-[#8fd3ff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded"
                 >
-                  লগইন
+                  লগ ইন
                 </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick('exam')}
-                    className="hidden md:inline-block text-[15px] font-medium text-[#e8eefc]/85 hover:text-[#8fd3ff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded"
-                  >
-                    পরিক্ষা দিন
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick('word')}
-                    className="hidden md:inline-block text-[15px] font-medium text-[#e8eefc]/85 hover:text-[#8fd3ff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded"
-                  >
-                    MS Word
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleNavClick('lessons')}
-                    className="hidden md:inline-block text-[15px] font-medium text-[#e8eefc]/85 hover:text-[#8fd3ff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded"
-                  >
-                    টাইপ শিখুন
-                  </button>
+              ) : null}
 
-                  {/* "আরও" Dropdown containing all remaining menu items & account actions */}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setProfileOpen((v) => !v)}
-                      aria-expanded={profileOpen}
-                      aria-haspopup="menu"
-                      className="inline-flex items-center gap-1 text-[15px] font-medium text-[#8fd3ff] hover:text-[#b8e4ff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded py-1"
-                    >
-                      <span>আরও</span>
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-150 ${
-                          profileOpen ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
+              {/* "আরও" Dropdown containing all other menu items */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((v) => !v)}
+                  aria-expanded={profileOpen}
+                  aria-haspopup="menu"
+                  className={`inline-flex items-center gap-1 text-[15px] sm:text-base font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] rounded ${
+                    !user ? 'sm:hidden text-[#e8eefc]/90 hover:text-[#8fd3ff]' : 'text-[#8fd3ff] hover:text-[#b8e4ff]'
+                  }`}
+                >
+                  <span>আরও</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-150 ${
+                      profileOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
-                    {profileOpen && (
-                      <div
-                        role="menu"
-                        className="absolute right-0 mt-2.5 w-64 rounded-xl bg-[#142342] border border-white/12 shadow-2xl overflow-hidden z-50 text-[#e8eefc]"
+                {profileOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2.5 w-64 rounded-xl bg-[#142342] border border-white/12 shadow-2xl overflow-hidden z-50 text-[#e8eefc]"
+                  >
+                    {user && (
+                      <div className="px-4 py-3 border-b border-white/10">
+                        <p className="text-sm font-semibold text-[#e8eefc] truncate">
+                          {displayName}
+                        </p>
+                        <p className="text-xs text-[#aab8d6] truncate mt-0.5">
+                          {user.email || user.phoneNumber || 'ক্লাউড সিঙ্ক সক্রিয়'}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="p-1.5 space-y-0.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick('exam')}
+                        className="sm:hidden w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc] hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
                       >
-                        <div className="px-4 py-3 border-b border-white/10">
-                          <p className="text-sm font-semibold text-[#e8eefc] truncate">
-                            {displayName}
-                          </p>
-                          <p className="text-xs text-[#e8eefc]/55 truncate mt-0.5">
-                            {user.email || user.phoneNumber || 'ক্লাউড সিঙ্ক সক্রিয়'}
-                          </p>
-                        </div>
+                        পরীক্ষা দিন
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick('lessons')}
+                        className="sm:hidden w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc] hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
+                      >
+                        টাইপ শিখুন
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick('leaderboard')}
+                        className="sm:hidden w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc] hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
+                      >
+                        লিডারবোর্ড
+                      </button>
 
-                        <div className="p-1.5 space-y-0.5">
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleNavClick('exam')}
-                            className="md:hidden w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc] hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
-                          >
-                            পরিক্ষা দিন
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleNavClick('word')}
-                            className="md:hidden w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc] hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
-                          >
-                            MS Word (শীট দেখে টাইপ)
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleNavClick('lessons')}
-                            className="md:hidden w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc] hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
-                          >
-                            টাইপ শিখুন
-                          </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick('word')}
+                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
+                      >
+                        MS Word (শীট দেখে টাইপ)
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick('smart-learn')}
+                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
+                      >
+                        Smart Learn
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick('game')}
+                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
+                      >
+                        Game (Space Shooter)
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick('progress')}
+                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
+                      >
+                        আমার প্রগ্রেস ও ইতিহাস
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick('keyboard')}
+                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
+                      >
+                        কীবোর্ড গাইড
+                      </button>
+                    </div>
 
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleNavClick('smart-learn')}
-                            className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
-                          >
-                            Smart Learn
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleNavClick('game')}
-                            className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
-                          >
-                            Game (Space Shooter)
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleNavClick('leaderboard')}
-                            className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
-                          >
-                            লিডারবোর্ড
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleNavClick('progress')}
-                            className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
-                          >
-                            আমার প্রগ্রেস ও ইতিহাস
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleNavClick('keyboard')}
-                            className="w-full text-left px-3 py-2 rounded-lg text-sm text-[#e8eefc]/90 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
-                          >
-                            কীবোর্ড গাইড
-                          </button>
-                        </div>
-
+                    {user && (
+                      <>
                         <div className="p-1.5 border-t border-white/10 space-y-0.5">
                           <button
                             type="button"
                             role="menuitem"
                             onClick={() => handleChooseLearn('bn')}
-                            className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-[#e8eefc]/75 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
+                            className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-[#aab8d6] hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
                           >
                             বাংলা টাইপিং কোর্স (৩০ লেসন)
                           </button>
@@ -290,7 +295,7 @@ export const Header: React.FC<HeaderProps> = ({
                             type="button"
                             role="menuitem"
                             onClick={() => handleChooseLearn('en')}
-                            className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-[#e8eefc]/75 hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
+                            className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-[#aab8d6] hover:bg-white/10 hover:text-[#8fd3ff] transition-colors"
                           >
                             English Course (30 Lessons)
                           </button>
@@ -300,7 +305,7 @@ export const Header: React.FC<HeaderProps> = ({
                           <button
                             type="button"
                             onClick={onToggleSound}
-                            className="text-xs font-medium text-[#e8eefc]/80 hover:text-[#8fd3ff] transition-colors"
+                            className="text-xs font-medium text-[#e8eefc]/85 hover:text-[#8fd3ff] transition-colors"
                           >
                             শব্দ: {soundEnabled ? 'চালু' : 'বন্ধ'}
                           </button>
@@ -308,7 +313,7 @@ export const Header: React.FC<HeaderProps> = ({
                           <button
                             type="button"
                             onClick={onToggleDarkMode}
-                            className="text-xs font-medium text-[#e8eefc]/80 hover:text-[#8fd3ff] transition-colors"
+                            className="text-xs font-medium text-[#e8eefc]/85 hover:text-[#8fd3ff] transition-colors"
                           >
                             অন্য ট্যাব: {darkMode ? 'ডার্ক' : 'লাইট'}
                           </button>
@@ -326,16 +331,16 @@ export const Header: React.FC<HeaderProps> = ({
                               setProfileOpen(false);
                               onSignOut();
                             }}
-                            className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-rose-300 hover:bg-rose-500/15 transition-colors"
+                            className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-[#ff6b6b] hover:bg-[#ff6b6b]/12 transition-colors"
                           >
                             লগ-আউট
                           </button>
                         </div>
-                      </div>
+                      </>
                     )}
                   </div>
-                </>
-              )}
+                )}
+              </div>
             </nav>
           </div>
         </div>

@@ -30,13 +30,18 @@ export function getTodayDateKey(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+const BN_GRAPHEME_SEGMENTER =
+  typeof Intl !== 'undefined' && 'Segmenter' in Intl
+    ? new Intl.Segmenter('bn', { granularity: 'grapheme' })
+    : null;
+
 export function splitGraphemes(text: string): string[] {
   if (!text) return [];
-  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
-    const segmenter = new Intl.Segmenter('bn', { granularity: 'grapheme' });
-    return Array.from(segmenter.segment(text), (s) => s.segment);
+  const normalized = text.normalize('NFC');
+  if (BN_GRAPHEME_SEGMENTER) {
+    return Array.from(BN_GRAPHEME_SEGMENTER.segment(normalized), (s) => s.segment);
   }
-  return Array.from(text);
+  return Array.from(normalized);
 }
 
 export function normalizeSpaces(text: string): string {

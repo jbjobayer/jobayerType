@@ -87,6 +87,7 @@ interface TypingArenaProps {
   onGoToProgress: () => void;
   sessions: TypingSessionRecord[];
   dailyGoalMinutes: number;
+  onTypingActiveChange?: (active: boolean) => void;
   onSessionComplete: (payload: {
     language: SessionLanguage;
     mode: PracticeMode;
@@ -242,6 +243,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   onGoToProgress,
   sessions,
   dailyGoalMinutes,
+  onTypingActiveChange,
   onSessionComplete,
 }) => {
   const initialPrefs = useMemo(() => loadArenaPrefs(), []);
@@ -719,21 +721,45 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   ]);
 
   useEffect(() => {
+    const active = !isExamView && status === 'running';
+    onTypingActiveChange?.(active);
+  }, [isExamView, status, onTypingActiveChange]);
+
+  useEffect(() => {
+    return () => {
+      onTypingActiveChange?.(false);
+    };
+  }, [onTypingActiveChange]);
+
+  useEffect(() => {
     if (effectiveBlindExam) return;
-    const targetEl = cursorRef.current || activeWordRef.current;
     const boxEl = promptBoxRef.current;
-    if (targetEl && boxEl && boxEl.scrollHeight > boxEl.clientHeight + 4) {
+    if (!boxEl) return;
+    if (!typedText) {
+      boxEl.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+    const targetEl = cursorRef.current || activeWordRef.current;
+    if (targetEl && boxEl.scrollHeight > boxEl.clientHeight + 2) {
       const boxRect = boxEl.getBoundingClientRect();
       const elRect = targetEl.getBoundingClientRect();
       const relativeTop = elRect.top - boxRect.top + boxEl.scrollTop;
-      if (elRect.bottom > boxRect.bottom - 28 || elRect.top < boxRect.top + 18) {
+      const lineHeight = elRect.height || boxEl.clientHeight / 3;
+      const targetScroll = !isExamView
+        ? Math.max(0, relativeTop - lineHeight)
+        : Math.max(0, relativeTop - boxEl.clientHeight * 0.35);
+      if (
+        (!isExamView && Math.abs(boxEl.scrollTop - targetScroll) > lineHeight * 0.45) ||
+        elRect.bottom > boxRect.bottom - 12 ||
+        elRect.top < boxRect.top + 8
+      ) {
         boxEl.scrollTo({
-          top: Math.max(0, relativeTop - boxEl.clientHeight * 0.35),
+          top: targetScroll,
           behavior: 'smooth',
         });
       }
     }
-  }, [typedText, effectiveBlindExam]);
+  }, [typedText, effectiveBlindExam, isExamView]);
 
   const { completedCount, typedTokens, activeToken } = useMemo(() => {
     const displayTyped = typedText.normalize('NFC');
@@ -884,6 +910,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
       return;
     }
     if (e.key === 'Escape') {
+      e.preventDefault();
+      resetSession(duration, true);
+      return;
+    }
+    if (!isExamView && e.key === 'Tab') {
       e.preventDefault();
       resetSession(duration, true);
       return;
@@ -1043,6 +1074,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         : 'gap-x-3 gap-y-2.5';
 
   const isZenActive = activeZenMode && status !== 'finished';
+  const isHomeTypingActive = !isExamView && status === 'running';
+  const hideHomeChrome = isZenActive || isHomeTypingActive;
 
   const durationSummaryLabel =
     DURATION_OPTIONS.find((d) => d.seconds === duration)?.label ?? '১ মিনিট';
@@ -1100,28 +1133,25 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const homeFontTextClass =
     activeFontSize === 'sm'
-      ? 'text-[20px] sm:text-[26px] lg:text-[32px] leading-[1.6]'
+      ? 'text-[22px] sm:text-[28px] lg:text-[34px] leading-[1.68]'
       : activeFontSize === 'lg'
-        ? 'text-[28px] sm:text-[36px] lg:text-[48px] leading-[1.52]'
-        : 'text-[24px] sm:text-[32px] lg:text-[42px] leading-[1.58]';
+        ? 'text-[28px] sm:text-[36px] lg:text-[46px] leading-[1.64]'
+        : 'text-[24px] sm:text-[32px] lg:text-[42px] leading-[1.68]';
 
-  const homePassageTextClass =
-    !activeLesson && !isCustomMode && duration >= 600
-      ? 'text-[19px] sm:text-[22px] lg:text-[26px] leading-[1.65]'
-      : !activeLesson && !isCustomMode && duration >= 300
-        ? 'text-[20px] sm:text-[24px] lg:text-[30px] leading-[1.62]'
-        : homeFontTextClass;
+  const homePassageTextClass = homeFontTextClass;
 
   return (
     <section
       className={
         isExamView
           ? 'space-y-4'
-          : 'home-anek-font max-w-[1180px] mx-auto flex flex-col gap-7 sm:gap-8 pt-2 sm:pt-6 pb-8'
+          : `home-anek-font max-w-[1180px] mx-auto flex flex-col ${
+              isHomeTypingActive ? 'justify-center min-h-[72vh] gap-8' : 'gap-7 sm:gap-9 pt-4 sm:pt-10 pb-10'
+            }`
       }
     >
       {/* Lesson Target Speed Bar when practicing a guided lesson */}
-      {activeLesson && !isZenActive && (
+      {activeLesson && !hideHomeChrome && (
         <TargetSpeedBar
           lessonTargetWpm={lessonTargetWpm}
           onUpdateLessonTargetWpm={onUpdateLessonTargetWpm}
@@ -1131,15 +1161,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         />
       )}
 
-      {/* Centered Home Heading */}
-      {!isZenActive && !isExamView && (
-        <div className="text-center max-w-3xl mx-auto space-y-2.5">
-          <h1 className="text-[28px] sm:text-[38px] lg:text-[44px] font-bold tracking-tight text-[#e8eefc] leading-[1.22] text-balance">
+      {/* Centered Home Heading (46px desktop, hidden while typing) */}
+      {!hideHomeChrome && !isExamView && (
+        <div className="text-center max-w-4xl mx-auto space-y-2.5">
+          <h1 className="text-[28px] sm:text-[38px] lg:text-[46px] font-bold tracking-tight text-[#e8eefc] leading-[1.2] text-balance">
             সরকারি চাকরির টাইপিং পরীক্ষার প্রস্তুতি
           </h1>
 
           {(activeLesson || isCustomMode) && (
-            <div className="pt-1 flex flex-wrap items-center justify-center gap-2 text-sm text-[#e8eefc]/70">
+            <div className="pt-1 flex flex-wrap items-center justify-center gap-2 text-sm text-[#aab8d6]">
               <span>
                 {activeLesson
                   ? `${activeLesson.language === 'bn' ? 'বাংলা কোর্স' : 'English Course'} · লেসন ${String(activeLesson.order).padStart(2, '0')}: ${activeLesson.title}`
@@ -1162,296 +1192,47 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
         </div>
       )}
 
-      {/* One Simple Row for Time, Speed, Accuracy, Mistakes (no cards, no icons) */}
+      {/* One Inline Row: সময়, গতি, নির্ভুলতা, ভুল (no cards, no icons) */}
       {!isExamView && status !== 'finished' && (
         <div
           aria-label="লাইভ টাইপিং পরিসংখ্যান"
-          className="flex items-center justify-center gap-6 sm:gap-12 md:gap-16 flex-wrap"
+          className="flex flex-wrap items-baseline justify-center gap-x-7 sm:gap-x-10 gap-y-2 text-[17px] sm:text-[21px] tabular-nums"
         >
-          <div className="text-center min-w-[64px]">
-            <div className="text-xs sm:text-sm font-medium text-[#e8eefc]/55">সময়</div>
-            <div
-              className={`text-2xl sm:text-[32px] font-semibold tabular-nums leading-tight mt-0.5 ${
-                timeLeft <= 10 && status === 'running' ? 'text-[#ff5c6c]' : 'text-[#8fd3ff]'
+          <span className="whitespace-nowrap">
+            <span className="text-[#8fd3ff]">সময়</span>{' '}
+            <strong
+              className={`font-bold ${
+                timeLeft <= 10 && status === 'running' ? 'text-[#ff6b6b]' : 'text-[#e8eefc]'
               }`}
             >
-              {formatClock(timeLeft)}
-            </div>
-          </div>
+              {toBanglaDigits(formatClock(timeLeft))}
+            </strong>
+          </span>
 
-          <div className="text-center min-w-[64px]">
-            <div className="text-xs sm:text-sm font-medium text-[#e8eefc]/55">গতি</div>
-            <div className="text-2xl sm:text-[32px] font-semibold tabular-nums leading-tight mt-0.5 text-[#e8eefc]">
-              {hideLiveStats ? '—' : displayedEval.netWpm}
-              <span className="text-xs sm:text-sm font-normal text-[#e8eefc]/50 ml-1">WPM</span>
-            </div>
-          </div>
+          <span className="whitespace-nowrap">
+            <span className="text-[#8fd3ff]">গতি</span>{' '}
+            <strong className="font-bold text-[#e8eefc]">
+              {hideLiveStats ? '—' : `${toBanglaDigits(displayedEval.netWpm)} WPM`}
+            </strong>
+          </span>
 
-          <div className="text-center min-w-[64px]">
-            <div className="text-xs sm:text-sm font-medium text-[#e8eefc]/55">সঠিকতা</div>
-            <div className="text-2xl sm:text-[32px] font-semibold tabular-nums leading-tight mt-0.5 text-[#e8eefc]">
-              {hideLiveStats ? '—' : `${formatTrimmedNumber(displayedEval.accuracy, 1)}%`}
-            </div>
-          </div>
+          <span className="whitespace-nowrap">
+            <span className="text-[#8fd3ff]">নির্ভুলতা</span>{' '}
+            <strong className="font-bold text-[#e8eefc]">
+              {hideLiveStats ? '—' : `${toBanglaDigits(formatTrimmedNumber(displayedEval.accuracy, 1))}%`}
+            </strong>
+          </span>
 
-          <div className="text-center min-w-[64px]">
-            <div className="text-xs sm:text-sm font-medium text-[#e8eefc]/55">ভুল</div>
-            <div
-              className={`text-2xl sm:text-[32px] font-semibold tabular-nums leading-tight mt-0.5 ${
-                !hideLiveStats && displayedEval.errorCount > 0 ? 'text-[#ff5c6c]' : 'text-[#e8eefc]'
+          <span className="whitespace-nowrap">
+            <span className="text-[#8fd3ff]">ভুল</span>{' '}
+            <strong
+              className={`font-bold ${
+                !hideLiveStats && displayedEval.errorCount > 0 ? 'text-[#ff6b6b]' : 'text-[#e8eefc]'
               }`}
             >
-              {hideLiveStats ? '—' : displayedEval.errorCount}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* One Small Row for Language, Difficulty, and Duration Options */}
-      {!isExamView && !isZenActive && (
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:text-sm text-[#e8eefc]/80">
-          <div className="relative inline-flex items-center">
-            <select
-              aria-label="ভাষা নির্বাচন"
-              value={activeLesson ? activeLesson.language : languageMode}
-              onChange={(e) => handleLanguageChange(e.target.value as LanguageMode)}
-              className="appearance-none bg-transparent hover:text-[#8fd3ff] pr-5 py-1.5 font-medium text-[#e8eefc] border-b border-white/15 hover:border-[#8fd3ff]/60 focus:outline-none focus:border-[#8fd3ff] cursor-pointer transition-colors"
-            >
-              <option value="en" className="bg-[#0f1b33] text-[#e8eefc]">
-                English
-              </option>
-              <option value="bn" className="bg-[#0f1b33] text-[#e8eefc]">
-                বাংলা
-              </option>
-              <option value="ar" className="bg-[#0f1b33] text-[#e8eefc]">
-                আরবি (العربية)
-              </option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-[#8fd3ff]/70 pointer-events-none absolute right-0" />
-          </div>
-
-          <span className="text-white/20 select-none" aria-hidden="true">·</span>
-
-          <div className="relative inline-flex items-center">
-            <select
-              aria-label="টাইপিং মোড"
-              value={difficultyMode}
-              onChange={(e) => handleDifficultyChange(e.target.value as DifficultyLevel)}
-              className="appearance-none bg-transparent hover:text-[#8fd3ff] pr-5 py-1.5 font-medium text-[#e8eefc] border-b border-white/15 hover:border-[#8fd3ff]/60 focus:outline-none focus:border-[#8fd3ff] cursor-pointer transition-colors"
-            >
-              {DIFFICULTY_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id} className="bg-[#0f1b33] text-[#e8eefc]">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-[#8fd3ff]/70 pointer-events-none absolute right-0" />
-          </div>
-
-          <span className="text-white/20 select-none" aria-hidden="true">·</span>
-
-          <div className="relative inline-flex items-center">
-            <select
-              aria-label="সময় নির্ধারণ"
-              value={duration}
-              onChange={(e) => handleDurationChange(Number(e.target.value) as DurationOption)}
-              className="appearance-none bg-transparent hover:text-[#8fd3ff] pr-5 py-1.5 font-medium text-[#e8eefc] border-b border-white/15 hover:border-[#8fd3ff]/60 focus:outline-none focus:border-[#8fd3ff] cursor-pointer transition-colors"
-            >
-              {DURATION_OPTIONS.map((opt) => (
-                <option key={opt.seconds} value={opt.seconds} className="bg-[#0f1b33] text-[#e8eefc]">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-[#8fd3ff]/70 pointer-events-none absolute right-0" />
-          </div>
-
-          {isSignedIn && !activeLesson && !isCustomMode && status !== 'finished' && (
-            <>
-              <span className="text-white/20 select-none" aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={handleNextPassage}
-                title="অনুচ্ছেদ পরিবর্তন করুন"
-                className="py-1.5 font-medium text-[#e8eefc]/75 hover:text-[#8fd3ff] transition-colors whitespace-nowrap"
-              >
-                নতুন লেখা
-              </button>
-            </>
-          )}
-
-          {isSignedIn && (
-            <>
-              <span className="text-white/20 select-none" aria-hidden="true">·</span>
-              <div className="relative" ref={advancedMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setShowAdvancedMenu((v) => !v)}
-                  aria-expanded={showAdvancedMenu}
-                  aria-haspopup="dialog"
-                  className={`py-1.5 inline-flex items-center gap-1 font-medium transition-colors whitespace-nowrap ${
-                    showAdvancedMenu || strictMode || lockBackspace || zenMode || blindExamMode || isCustomMode
-                      ? 'text-[#8fd3ff]'
-                      : 'text-[#e8eefc]/75 hover:text-[#8fd3ff]'
-                  }`}
-                >
-                  <span>সেটিংস</span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                      showAdvancedMenu ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-
-                {showAdvancedMenu && (
-                  <div
-                    role="dialog"
-                    aria-label="অ্যাডভান্সড সেটিংস"
-                    className="absolute right-0 sm:left-1/2 sm:-translate-x-1/2 sm:right-auto mt-2.5 w-80 bg-[#142342] border border-white/12 rounded-xl shadow-2xl p-4 z-40 space-y-4 text-left text-[#e8eefc]"
-                  >
-                    {/* Font Size */}
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold text-[#e8eefc]/60">
-                        লেখার সাইজ (Customization)
-                      </p>
-                      <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#0f1b33] rounded-lg">
-                        {(
-                          [
-                            { id: 'sm', label: 'ছোট' },
-                            { id: 'md', label: 'মাঝারি' },
-                            { id: 'lg', label: 'বড়' },
-                          ] as const
-                        ).map((sz) => (
-                          <button
-                            key={sz.id}
-                            type="button"
-                            onClick={() => setFontSize(sz.id)}
-                            className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                              fontSize === sz.id
-                                ? 'bg-[#8fd3ff] text-[#0f1b33]'
-                                : 'text-[#e8eefc]/75 hover:text-white'
-                            }`}
-                          >
-                            {sz.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Passage Selector */}
-                    {!activeLesson && !isCustomMode && (
-                      <div className="space-y-1.5 pt-2 border-t border-white/10">
-                        <label
-                          htmlFor="home-passage-select"
-                          className="text-xs font-semibold text-[#e8eefc]/60 block"
-                        >
-                          অনুশীলনের বিষয় বেছে নিন
-                        </label>
-                        <select
-                          id="home-passage-select"
-                          value={passageOffset % availablePassages.length}
-                          onChange={(e) => handleSelectPassage(Number(e.target.value))}
-                          className="w-full rounded-lg bg-[#0f1b33] border border-white/15 px-2.5 py-2 text-xs text-[#e8eefc] focus:outline-none focus:border-[#8fd3ff]"
-                        >
-                          {availablePassages.map((p, idx) => (
-                            <option key={p.id} value={idx} className="bg-[#0f1b33] text-[#e8eefc]">
-                              {p.category} · {p.title}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {/* Behavior Toggles */}
-                    <div className="space-y-2 pt-2 border-t border-white/10">
-                      <p className="text-xs font-semibold text-[#e8eefc]/60">
-                        অনুশীলন নিয়ন্ত্রণ
-                      </p>
-
-                      <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
-                        <span className="text-xs font-medium text-[#e8eefc]/90">
-                          হিন্টস ছাড়া পরীক্ষা মোড
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={blindExamMode}
-                          onChange={(e) => {
-                            setBlindExamMode(e.target.checked);
-                            resetSession(duration);
-                          }}
-                          className="w-4 h-4 accent-[#8fd3ff] rounded"
-                        />
-                      </label>
-
-                      <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
-                        <span className="text-xs font-medium text-[#e8eefc]/90">
-                          নিখুঁত মোড (সঠিক করে এগোন)
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={strictMode}
-                          onChange={(e) => setStrictMode(e.target.checked)}
-                          className="w-4 h-4 accent-[#8fd3ff] rounded"
-                        />
-                      </label>
-
-                      <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
-                        <span className="text-xs font-medium text-[#e8eefc]/90">
-                          ব্যাকস্পেস লক (Exam)
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={lockBackspace}
-                          onChange={(e) => setLockBackspace(e.target.checked)}
-                          className="w-4 h-4 accent-[#8fd3ff] rounded"
-                        />
-                      </label>
-
-                      <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
-                        <span className="text-xs font-medium text-[#e8eefc]/90">
-                          ফোকাস (Zen) মোড
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={zenMode}
-                          onChange={(e) => setZenMode(e.target.checked)}
-                          className="w-4 h-4 accent-[#8fd3ff] rounded"
-                        />
-                      </label>
-                    </div>
-
-                    {/* Sound & Custom Text */}
-                    <div className="space-y-2 pt-2 border-t border-white/10">
-                      <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
-                        <span className="text-xs font-medium text-[#e8eefc]/90">
-                          টাইপিং সাউন্ড চালু রাখুন
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={soundEnabled}
-                          onChange={onToggleSound}
-                          className="w-4 h-4 accent-[#8fd3ff] rounded"
-                        />
-                      </label>
-
-                      {!activeLesson && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowAdvancedMenu(false);
-                            setShowCustomModal(true);
-                          }}
-                          className="w-full py-2 px-3 rounded-lg bg-[#0f1b33] hover:bg-white/10 border border-white/15 text-xs font-semibold text-[#8fd3ff] transition-colors"
-                        >
-                          নিজের লেখা দিয়ে অনুশীলন
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
+              {hideLiveStats ? '—' : toBanglaDigits(displayedEval.errorCount)}
+            </strong>
+          </span>
         </div>
       )}
 
@@ -1696,73 +1477,64 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                 </div>
               )}
 
-              {/* 4 Clean Result Columns */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 py-4 border-b border-white/10">
+              {/* Primary 3 Result Metrics: WPM, নির্ভুলতা, ভুল */}
+              <div className="grid grid-cols-3 gap-5 sm:gap-10 py-6 border-b border-white/10">
                 <div>
-                  <p className="text-xs font-medium text-[#e8eefc]/55">গতি (WPM)</p>
-                  <p className="text-4xl font-bold tabular-nums text-[#8fd3ff] mt-1 leading-none">
-                    {finalEval.netWpm}
+                  <p className="text-xs sm:text-sm font-medium text-[#8fd3ff]">গতি (WPM)</p>
+                  <p className="text-4xl sm:text-5xl font-bold tabular-nums text-[#e8eefc] mt-1.5 leading-none">
+                    {toBanglaDigits(finalEval.netWpm)}
                   </p>
-                  <p className="text-xs text-[#e8eefc]/55 mt-2 tabular-nums">
+                  <p className="text-xs text-[#aab8d6] mt-2 tabular-nums">
                     {isNewPersonalBest
-                      ? `নতুন রেকর্ড (+${finalEval.netWpm - (prevBestWpm ?? 0)})`
+                      ? `নতুন রেকর্ড (+${toBanglaDigits(finalEval.netWpm - (prevBestWpm ?? 0))})`
                       : prevBestWpm !== null
-                        ? `সর্বোচ্চ: ${prevBestWpm} WPM`
-                        : `গ্রস: ${finalEval.grossWpm} WPM`}
+                        ? `সর্বোচ্চ: ${toBanglaDigits(prevBestWpm)} WPM`
+                        : `গ্রস: ${toBanglaDigits(finalEval.grossWpm)} WPM`}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-[#e8eefc]/55">Without Space</p>
-                  <p className="text-4xl font-bold tabular-nums text-[#e8eefc] mt-1 leading-none">
-                    {formatTrimmedNumber(finalEval.wpmWithoutSpaces, 1)}
+                  <p className="text-xs sm:text-sm font-medium text-[#8fd3ff]">নির্ভুলতা</p>
+                  <p className="text-4xl sm:text-5xl font-bold tabular-nums text-white mt-1.5 leading-none">
+                    {toBanglaDigits(formatTrimmedNumber(finalEval.accuracy, 1))}%
                   </p>
-                  <p className="text-xs text-[#e8eefc]/55 mt-2 tabular-nums">
-                    অক্ষর: {toBanglaDigits(finalEval.charsWithoutSpaces)} টি
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs font-medium text-[#e8eefc]/55">With Space</p>
-                  <p className="text-4xl font-bold tabular-nums text-[#e8eefc] mt-1 leading-none">
-                    {formatTrimmedNumber(finalEval.wpmWithSpaces, 1)}
-                  </p>
-                  <p className="text-xs text-[#e8eefc]/55 mt-2 tabular-nums">
-                    অক্ষর: {toBanglaDigits(finalEval.charsWithSpaces)} টি
+                  <p className="text-xs text-[#aab8d6] mt-2 tabular-nums">
+                    ভুলের হার: {toBanglaDigits(finalEval.errorRate.toFixed(1))}%
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-[#e8eefc]/55">সঠিকতা</p>
-                  <p className="text-4xl font-bold tabular-nums text-white mt-1 leading-none">
-                    {finalEval.accuracy.toFixed(1)}%
+                  <p className="text-xs sm:text-sm font-medium text-[#8fd3ff]">ভুল</p>
+                  <p
+                    className={`text-4xl sm:text-5xl font-bold tabular-nums mt-1.5 leading-none ${
+                      finalEval.errorCount > 0 ? 'text-[#ff6b6b]' : 'text-[#e8eefc]'
+                    }`}
+                  >
+                    {toBanglaDigits(finalEval.errorCount)}
                   </p>
-                  <p className="text-xs text-[#ff7b88] mt-2 tabular-nums">
-                    ভুল: {finalEval.errorRate.toFixed(1)}%
+                  <p className="text-xs text-[#aab8d6] mt-2 tabular-nums">
+                    ভুল শব্দ: {toBanglaDigits(finalEval.wrongWordsCount)} টি
                   </p>
                 </div>
               </div>
 
-              {/* Quiet Sub-Metrics */}
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs sm:text-sm text-[#e8eefc]/70 tabular-nums">
+              {/* Quiet Sub-Metrics including Without Space / With Space */}
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs sm:text-sm text-[#aab8d6] tabular-nums">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span>
+                    Without Space: <strong className="text-[#e8eefc]">{formatTrimmedNumber(finalEval.wpmWithoutSpaces, 1)} WPM</strong>
+                  </span>
+                  <span className="text-white/20" aria-hidden="true">·</span>
+                  <span>
+                    With Space: <strong className="text-[#e8eefc]">{formatTrimmedNumber(finalEval.wpmWithSpaces, 1)} WPM</strong>
+                  </span>
+                  <span className="text-white/20" aria-hidden="true">·</span>
                   <span>
                     সঠিক শব্দ: <strong className="text-white">{toBanglaDigits(finalEval.correctWordsCount)} টি</strong>
                   </span>
-                  <span className="text-white/20" aria-hidden="true">·</span>
-                  <span>
-                    ভুল শব্দ:{' '}
-                    <strong className={finalEval.wrongWordsCount === 0 ? 'text-[#8fd3ff]' : 'text-[#ff5c6c]'}>
-                      {toBanglaDigits(finalEval.wrongWordsCount)} টি
-                    </strong>
-                  </span>
-                  <span className="text-white/20" aria-hidden="true">·</span>
-                  <span>
-                    ভুল অক্ষর: <strong className="text-white">{toBanglaDigits(finalEval.errorCount)} টি</strong>
-                  </span>
                 </div>
                 <span>
-                  সময়: <strong className="text-white">{formatClock(lastElapsed)}</strong>
+                  সময়: <strong className="text-white">{toBanglaDigits(formatClock(lastElapsed))}</strong>
                 </span>
               </div>
 
@@ -2326,8 +2098,8 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           )}
         </div>
       ) : (
-        /* Open, Box-Free Home Typing Passage (42px desktop, up to 1180px wide) */
-        <div className="w-full max-w-[1180px] mx-auto space-y-6">
+        /* Open, Box-Free Home Typing Passage (left-aligned, 42px desktop, 3 lines auto-scroll) */
+        <div className="w-full max-w-[1180px] mx-auto space-y-8 sm:space-y-10">
           {strictHint && (
             <div className="max-w-xl mx-auto text-center text-xs sm:text-sm font-medium text-amber-200">
               {strictHint}
@@ -2335,7 +2107,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           )}
 
           {/* Open Passage Area */}
-          <div className="relative py-2 sm:py-4">
+          <div className="relative py-1 sm:py-2">
             {status === 'paused' && (
               <div className="absolute inset-0 z-20 bg-[#0f1b33]/92 backdrop-blur-[2px] flex flex-col items-center justify-center gap-4 p-6">
                 <p className="text-base font-medium text-[#e8eefc]">
@@ -2347,7 +2119,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     setStatus('running');
                     requestAnimationFrame(() => hiddenInputRef.current?.focus({ preventScroll: true }));
                   }}
-                  className="px-7 py-3 rounded-xl bg-[#8fd3ff] hover:bg-[#a8deff] text-[#0f1b33] text-base font-semibold transition-colors"
+                  className="px-7 py-2.5 rounded-md bg-[#8fd3ff] hover:bg-[#a8deff] text-[#0f1b33] text-base font-semibold transition-colors"
                 >
                   চালিয়ে যান
                 </button>
@@ -2358,7 +2130,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
               <div className="space-y-6">
                 <div ref={promptBoxRef} dir={isRtl ? 'rtl' : 'ltr'} className="select-none">
                   <p
-                    className={`home-anek-font ${homePassageTextClass} text-[#e8eefc]/85 text-center`}
+                    className={`home-anek-font ${homePassageTextClass} text-[#aab8d6] text-left`}
                   >
                     {targetWords.join(' ')}
                   </p>
@@ -2403,13 +2175,13 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                     }
                     spellCheck={false}
                     autoComplete="off"
-                    className="home-anek-font w-full rounded-xl border border-white/15 bg-[#142342]/60 px-5 py-4 text-xl sm:text-2xl leading-relaxed text-white placeholder:text-[#e8eefc]/35 focus:outline-none focus:border-[#8fd3ff] resize-none"
+                    className="home-anek-font w-full rounded-xl border border-white/15 bg-[#142342]/60 px-5 py-4 text-xl sm:text-2xl leading-relaxed text-white placeholder:text-[#aab8d6]/50 focus:outline-none focus:border-[#8fd3ff] resize-none"
                   />
                 </div>
               </div>
             ) : (
               <>
-                {/* Visually hidden uncontrolled Unicode + IME-compatible input capture */}
+                {/* Visually hidden uncontrolled Unicode + IME-compatible input capture (text-base prevents mobile auto-zoom) */}
                 <textarea
                   key="direct-input"
                   id="direct-typing-input"
@@ -2441,23 +2213,26 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                   disabled={status === 'paused'}
                   spellCheck={false}
                   autoComplete="off"
-                  className="absolute top-2 left-2 w-px h-6 opacity-0 pointer-events-none p-0 m-0 border-0 outline-none resize-none overflow-hidden"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  className="absolute top-2 left-2 w-px h-6 text-base opacity-0 pointer-events-none p-0 m-0 border-0 outline-none resize-none overflow-hidden"
                 />
 
                 <div
                   ref={promptBoxRef}
                   dir={isRtl ? 'rtl' : 'ltr'}
                   onClick={focusTypingInput}
-                  className="cursor-text select-none max-h-[54vh] overflow-y-auto px-1"
+                  className={`cursor-text select-none overflow-hidden ${homePassageTextClass} max-h-[calc(3*1.68em)]`}
                 >
                   <label htmlFor="direct-typing-input" className="block cursor-text">
                     <p
                       className={`${
-                        isRtl ? 'typing-passage' : 'home-anek-font'
-                      } ${homePassageTextClass} flex flex-wrap justify-center gap-x-[0.3em] gap-y-[0.18em]`}
+                        isRtl ? 'typing-passage text-right' : 'home-anek-font text-left'
+                      } tracking-[0.005em]`}
                     >
                       {targetWords.map((word, wIdx) => {
                         const expG = splitGraphemes(word);
+                        const isLastWord = wIdx === targetWords.length - 1;
 
                         if (wIdx < completedCount) {
                           const typedWord = typedTokens[wIdx] ?? '';
@@ -2468,11 +2243,11 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                           return (
                             <span
                               key={wIdx}
-                              className={
+                              className={`inline-block align-baseline ${isLastWord ? '' : 'me-[0.28em]'} ${
                                 hasWordError
-                                  ? 'underline decoration-[#ff5c6c]/80 decoration-2 underline-offset-[6px]'
-                                  : undefined
-                              }
+                                  ? 'underline decoration-[#ff6b6b]/85 decoration-2 underline-offset-[6px]'
+                                  : ''
+                              }`}
                             >
                               {expG.map((g, gIdx) => {
                                 if (gIdx < typG.length) {
@@ -2480,7 +2255,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                                   return (
                                     <span
                                       key={gIdx}
-                                      className={ok ? 'text-white' : 'text-[#ff5c6c]'}
+                                      className={ok ? 'text-white' : 'text-[#ff6b6b]'}
                                     >
                                       {g}
                                     </span>
@@ -2489,7 +2264,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                                 return (
                                   <span
                                     key={gIdx}
-                                    className="text-[#ff5c6c] underline decoration-[#ff5c6c]/80 decoration-2 underline-offset-4"
+                                    className="text-[#ff6b6b] underline decoration-[#ff6b6b]/85 decoration-2 underline-offset-4"
                                   >
                                     {g}
                                   </span>
@@ -2498,7 +2273,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                               {extraG.map((eg, eIdx) => (
                                 <span
                                   key={`ex-${eIdx}`}
-                                  className="text-[#ff5c6c] underline decoration-[#ff5c6c]/80"
+                                  className="text-[#ff6b6b] underline decoration-[#ff6b6b]/85"
                                 >
                                   {eg}
                                 </span>
@@ -2511,20 +2286,39 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                           const actG = splitGraphemes(activeToken);
                           const extraActG = actG.slice(expG.length);
                           const cursorAtEndOfWord = actG.length >= expG.length;
-                          const caretClass = `pointer-events-none absolute start-0 top-[0.12em] bottom-[0.12em] w-[3px] rounded-full bg-[#8fd3ff] ${
+                          const showIdleWordUnderline =
+                            status === 'idle' &&
+                            actG.length === 0 &&
+                            activeSessionLanguage === 'bn';
+                          const caretClass = `pointer-events-none absolute start-0 top-[0.14em] bottom-[0.14em] w-[3px] rounded-full bg-[#8fd3ff] ${
                             !isInputFocused
-                              ? 'opacity-45'
+                              ? 'opacity-0'
                               : isRecentlyTyping
                                 ? 'typing-caret-solid'
                                 : 'typing-caret'
                           }`;
 
                           return (
-                            <span key={wIdx} ref={activeWordRef} className="relative">
+                            <span
+                              key={wIdx}
+                              ref={activeWordRef}
+                              className={`relative inline-block align-baseline ${
+                                isLastWord ? '' : 'me-[0.28em]'
+                              } ${
+                                showIdleWordUnderline
+                                  ? 'underline decoration-[#aab8d6] decoration-[2.5px] underline-offset-[6px]'
+                                  : ''
+                              }`}
+                            >
                               {expG.map((g, gIdx) => {
                                 const isCaretHere = gIdx === actG.length;
                                 const isTyped = gIdx < actG.length;
                                 const ok = isTyped && actG[gIdx] === g;
+                                const showIdleGraphemeUnderline =
+                                  status === 'idle' &&
+                                  !showIdleWordUnderline &&
+                                  isCaretHere &&
+                                  !isInputFocused;
 
                                 return (
                                   <span key={gIdx} className="relative inline">
@@ -2532,13 +2326,17 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                                       <span ref={cursorRef} aria-hidden="true" className={caretClass} />
                                     )}
                                     <span
-                                      className={
+                                      className={`${
                                         !isTyped
-                                          ? 'text-[#e8eefc]/42'
+                                          ? 'text-[#aab8d6]'
                                           : ok
                                             ? 'text-white'
-                                            : 'text-[#ff5c6c]'
-                                      }
+                                            : 'text-[#ff6b6b]'
+                                      } ${
+                                        showIdleGraphemeUnderline
+                                          ? 'underline decoration-[#aab8d6] decoration-[2.5px] underline-offset-[6px]'
+                                          : ''
+                                      }`}
                                     >
                                       {g}
                                     </span>
@@ -2548,7 +2346,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                               {extraActG.map((eg, eIdx) => (
                                 <span
                                   key={`act-ex-${eIdx}`}
-                                  className="text-[#ff5c6c] underline decoration-[#ff5c6c]/80"
+                                  className="text-[#ff6b6b] underline decoration-[#ff6b6b]/85"
                                 >
                                   {eg}
                                 </span>
@@ -2573,7 +2371,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
                         }
 
                         return (
-                          <span key={wIdx} className="text-[#e8eefc]/38">
+                          <span
+                            key={wIdx}
+                            className={`inline-block align-baseline ${isLastWord ? '' : 'me-[0.28em]'} text-[#aab8d6]`}
+                          >
                             {word}
                           </span>
                         );
@@ -2585,49 +2386,295 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             )}
           </div>
 
-          {/* Single Primary "শুরু করুন" Button Below the Passage */}
-          <div className="flex flex-col items-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleStartPrimaryAction}
-              className="min-h-[50px] px-10 py-3 rounded-xl bg-[#8fd3ff] hover:bg-[#a8deff] text-[#0f1b33] text-lg font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1b33]"
-            >
-              {status === 'running'
-                ? 'বিরতি'
-                : status === 'paused'
-                  ? 'চালিয়ে যান'
-                  : 'শুরু করুন'}
-            </button>
+          {/* Primary "শুরু করুন" Button + Quiet Options Row Below It (hidden while typing) */}
+          {!isHomeTypingActive ? (
+            <div className="flex flex-col items-center gap-5 pt-1">
+              <button
+                type="button"
+                onClick={handleStartPrimaryAction}
+                className="min-h-[48px] px-8 py-2.5 rounded-md bg-[#8fd3ff] hover:bg-[#a8deff] text-[#0f1b33] text-base sm:text-[17px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8fd3ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f1b33]"
+              >
+                {status === 'paused' ? 'চালিয়ে যান' : 'শুরু করুন'}
+              </button>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[#e8eefc]/50">
+              {!isZenActive && (
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:text-sm text-[#aab8d6]">
+                  <div className="relative inline-flex items-center">
+                    <select
+                      aria-label="ভাষা নির্বাচন"
+                      value={activeLesson ? activeLesson.language : languageMode}
+                      onChange={(e) => handleLanguageChange(e.target.value as LanguageMode)}
+                      className="appearance-none bg-transparent hover:text-[#8fd3ff] pr-4 py-1 font-medium text-[#e8eefc]/90 border-b border-white/15 hover:border-[#8fd3ff]/60 focus:outline-none focus:border-[#8fd3ff] cursor-pointer transition-colors"
+                    >
+                      <option value="en" className="bg-[#0f1b33] text-[#e8eefc]">
+                        English
+                      </option>
+                      <option value="bn" className="bg-[#0f1b33] text-[#e8eefc]">
+                        বাংলা
+                      </option>
+                      <option value="ar" className="bg-[#0f1b33] text-[#e8eefc]">
+                        আরবি (العربية)
+                      </option>
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-[#8fd3ff]/70 pointer-events-none absolute right-0" />
+                  </div>
+
+                  <span className="text-white/20 select-none" aria-hidden="true">·</span>
+
+                  <div className="relative inline-flex items-center">
+                    <select
+                      aria-label="টাইপিং মোড"
+                      value={difficultyMode}
+                      onChange={(e) => handleDifficultyChange(e.target.value as DifficultyLevel)}
+                      className="appearance-none bg-transparent hover:text-[#8fd3ff] pr-4 py-1 font-medium text-[#e8eefc]/90 border-b border-white/15 hover:border-[#8fd3ff]/60 focus:outline-none focus:border-[#8fd3ff] cursor-pointer transition-colors"
+                    >
+                      {DIFFICULTY_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id} className="bg-[#0f1b33] text-[#e8eefc]">
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-[#8fd3ff]/70 pointer-events-none absolute right-0" />
+                  </div>
+
+                  <span className="text-white/20 select-none" aria-hidden="true">·</span>
+
+                  <div className="relative inline-flex items-center">
+                    <select
+                      aria-label="সময় নির্ধারণ"
+                      value={duration}
+                      onChange={(e) => handleDurationChange(Number(e.target.value) as DurationOption)}
+                      className="appearance-none bg-transparent hover:text-[#8fd3ff] pr-4 py-1 font-medium text-[#e8eefc]/90 border-b border-white/15 hover:border-[#8fd3ff]/60 focus:outline-none focus:border-[#8fd3ff] cursor-pointer transition-colors"
+                    >
+                      {DURATION_OPTIONS.map((opt) => (
+                        <option key={opt.seconds} value={opt.seconds} className="bg-[#0f1b33] text-[#e8eefc]">
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-[#8fd3ff]/70 pointer-events-none absolute right-0" />
+                  </div>
+
+                  {isSignedIn && !activeLesson && !isCustomMode && status !== 'finished' && (
+                    <>
+                      <span className="text-white/20 select-none" aria-hidden="true">·</span>
+                      <button
+                        type="button"
+                        onClick={handleNextPassage}
+                        title="অনুচ্ছেদ পরিবর্তন করুন"
+                        className="py-1 font-medium text-[#aab8d6] hover:text-[#8fd3ff] transition-colors whitespace-nowrap"
+                      >
+                        নতুন লেখা
+                      </button>
+                    </>
+                  )}
+
+                  {isSignedIn && (
+                    <>
+                      <span className="text-white/20 select-none" aria-hidden="true">·</span>
+                      <div className="relative" ref={advancedMenuRef}>
+                        <button
+                          type="button"
+                          onClick={() => setShowAdvancedMenu((v) => !v)}
+                          aria-expanded={showAdvancedMenu}
+                          aria-haspopup="dialog"
+                          className={`py-1 inline-flex items-center gap-1 font-medium transition-colors whitespace-nowrap ${
+                            showAdvancedMenu || strictMode || lockBackspace || zenMode || blindExamMode || isCustomMode
+                              ? 'text-[#8fd3ff]'
+                              : 'text-[#aab8d6] hover:text-[#8fd3ff]'
+                          }`}
+                        >
+                          <span>সেটিংস</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                              showAdvancedMenu ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+
+                        {showAdvancedMenu && (
+                          <div
+                            role="dialog"
+                            aria-label="অ্যাডভান্সড সেটিংস"
+                            className="absolute right-0 sm:left-1/2 sm:-translate-x-1/2 sm:right-auto bottom-full mb-2.5 w-80 bg-[#142342] border border-white/12 rounded-xl shadow-2xl p-4 z-40 space-y-4 text-left text-[#e8eefc]"
+                          >
+                            {/* Font Size */}
+                            <div className="space-y-2">
+                              <p className="text-xs font-semibold text-[#aab8d6]">
+                                লেখার সাইজ (Customization)
+                              </p>
+                              <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#0f1b33] rounded-lg">
+                                {(
+                                  [
+                                    { id: 'sm', label: 'ছোট' },
+                                    { id: 'md', label: 'মাঝারি' },
+                                    { id: 'lg', label: 'বড়' },
+                                  ] as const
+                                ).map((sz) => (
+                                  <button
+                                    key={sz.id}
+                                    type="button"
+                                    onClick={() => setFontSize(sz.id)}
+                                    className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                                      fontSize === sz.id
+                                        ? 'bg-[#8fd3ff] text-[#0f1b33]'
+                                        : 'text-[#e8eefc]/75 hover:text-white'
+                                    }`}
+                                  >
+                                    {sz.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Passage Selector */}
+                            {!activeLesson && !isCustomMode && (
+                              <div className="space-y-1.5 pt-2 border-t border-white/10">
+                                <label
+                                  htmlFor="home-passage-select"
+                                  className="text-xs font-semibold text-[#aab8d6] block"
+                                >
+                                  অনুশীলনের বিষয় বেছে নিন
+                                </label>
+                                <select
+                                  id="home-passage-select"
+                                  value={passageOffset % availablePassages.length}
+                                  onChange={(e) => handleSelectPassage(Number(e.target.value))}
+                                  className="w-full rounded-lg bg-[#0f1b33] border border-white/15 px-2.5 py-2 text-xs text-[#e8eefc] focus:outline-none focus:border-[#8fd3ff]"
+                                >
+                                  {availablePassages.map((p, idx) => (
+                                    <option key={p.id} value={idx} className="bg-[#0f1b33] text-[#e8eefc]">
+                                      {p.category} · {p.title}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+
+                            {/* Behavior Toggles */}
+                            <div className="space-y-2 pt-2 border-t border-white/10">
+                              <p className="text-xs font-semibold text-[#aab8d6]">
+                                অনুশীলন নিয়ন্ত্রণ
+                              </p>
+
+                              <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                                <span className="text-xs font-medium text-[#e8eefc]/90">
+                                  হিন্টস ছাড়া পরীক্ষা মোড
+                                </span>
+                                <input
+                                  type="checkbox"
+                                  checked={blindExamMode}
+                                  onChange={(e) => {
+                                    setBlindExamMode(e.target.checked);
+                                    resetSession(duration);
+                                  }}
+                                  className="w-4 h-4 accent-[#8fd3ff] rounded"
+                                />
+                              </label>
+
+                              <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                                <span className="text-xs font-medium text-[#e8eefc]/90">
+                                  নিখুঁত মোড (সঠিক করে এগোন)
+                                </span>
+                                <input
+                                  type="checkbox"
+                                  checked={strictMode}
+                                  onChange={(e) => setStrictMode(e.target.checked)}
+                                  className="w-4 h-4 accent-[#8fd3ff] rounded"
+                                />
+                              </label>
+
+                              <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                                <span className="text-xs font-medium text-[#e8eefc]/90">
+                                  ব্যাকস্পেস লক (Exam)
+                                </span>
+                                <input
+                                  type="checkbox"
+                                  checked={lockBackspace}
+                                  onChange={(e) => setLockBackspace(e.target.checked)}
+                                  className="w-4 h-4 accent-[#8fd3ff] rounded"
+                                />
+                              </label>
+
+                              <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                                <span className="text-xs font-medium text-[#e8eefc]/90">
+                                  ফোকাস (Zen) মোড
+                                </span>
+                                <input
+                                  type="checkbox"
+                                  checked={zenMode}
+                                  onChange={(e) => setZenMode(e.target.checked)}
+                                  className="w-4 h-4 accent-[#8fd3ff] rounded"
+                                />
+                              </label>
+                            </div>
+
+                            {/* Sound & Custom Text */}
+                            <div className="space-y-2 pt-2 border-t border-white/10">
+                              <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                                <span className="text-xs font-medium text-[#e8eefc]/90">
+                                  টাইপিং সাউন্ড চালু রাখুন
+                                </span>
+                                <input
+                                  type="checkbox"
+                                  checked={soundEnabled}
+                                  onChange={onToggleSound}
+                                  className="w-4 h-4 accent-[#8fd3ff] rounded"
+                                />
+                              </label>
+
+                              {!activeLesson && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowAdvancedMenu(false);
+                                    setShowCustomModal(true);
+                                  }}
+                                  className="w-full py-2 px-3 rounded-lg bg-[#0f1b33] hover:bg-white/10 border border-white/15 text-xs font-semibold text-[#8fd3ff] transition-colors"
+                                >
+                                  নিজের লেখা দিয়ে অনুশীলন
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[#aab8d6]/70">
               <button
                 type="button"
                 onClick={() => resetSession(duration, true)}
                 className="hover:text-[#8fd3ff] transition-colors"
               >
-                রিসেট (Esc)
+                Tab রিসেট
               </button>
-              {(status === 'running' || status === 'paused') &&
-                liveEvaluation.charsWithSpaces >= 5 && (
-                  <>
-                    <span className="text-white/20" aria-hidden="true">·</span>
-                    <button
-                      type="button"
-                      onClick={() => finishTest()}
-                      className="text-[#8fd3ff] hover:underline font-medium"
-                    >
-                      ফলাফল দেখুন
-                    </button>
-                  </>
-                )}
-              {status === 'idle' && !isInputFocused && (
+              <span className="text-white/20" aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => setStatus('paused')}
+                className="hover:text-[#8fd3ff] transition-colors"
+              >
+                বিরতি
+              </button>
+              {liveEvaluation.charsWithSpaces >= 5 && (
                 <>
-                  <span className="text-white/20 hidden sm:inline" aria-hidden="true">·</span>
-                  <span className="hidden sm:inline">টাইপ শুরু করতে লেখার ওপর ক্লিক করুন</span>
+                  <span className="text-white/20" aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={() => finishTest()}
+                    className="text-[#8fd3ff] hover:underline font-medium"
+                  >
+                    ফলাফল দেখুন
+                  </button>
                 </>
               )}
             </div>
-          </div>
+          )}
         </div>
       )}
 

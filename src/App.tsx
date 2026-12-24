@@ -121,6 +121,7 @@ export default function App() {
     }
   });
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [isHomeTyping, setIsHomeTyping] = useState(false);
 
   useEffect(() => {
     try {
@@ -468,7 +469,7 @@ export default function App() {
   };
 
   const handleSelectTab = (tab: NavTab) => {
-    if (tab === 'game' && !user) {
+    if (tab !== 'practice' && !user) {
       setAuthModalOpen(true);
       return;
     }
@@ -476,6 +477,9 @@ export default function App() {
       setActiveLesson(null);
     }
     setActiveTab(tab);
+    if (tab !== 'practice') {
+      setIsHomeTyping(false);
+    }
     if (typeof window !== 'undefined') {
       if (tab === 'game') {
         if (window.location.hash !== '#/game') {
@@ -489,6 +493,7 @@ export default function App() {
 
   const needsEmailVerification = Boolean(user && !isCloudSyncEligible(user));
   const isHomePage = !user || activeTab === 'practice';
+  const hideHomeChrome = isHomePage && isHomeTyping;
 
   return (
     <ErrorBoundary>
@@ -499,21 +504,23 @@ export default function App() {
             : 'bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100'
         }`}
       >
-        <Header
-          isHomePage={isHomePage}
-          activeTab={activeTab}
-          onSelectTab={handleSelectTab}
-          learnLanguage={learnLanguage}
-          onSelectLearnLanguage={(lang) => setLearnLanguage(lang)}
-          darkMode={darkMode}
-          onToggleDarkMode={() => setDarkMode((d) => !d)}
-          soundEnabled={soundEnabled}
-          onToggleSound={() => setSoundEnabled((s) => !s)}
-          user={user}
-          authLoading={authLoading}
-          onOpenAuthModal={() => setAuthModalOpen(true)}
-          onSignOut={handleSignOut}
-        />
+        {!hideHomeChrome && (
+          <Header
+            isHomePage={isHomePage}
+            activeTab={activeTab}
+            onSelectTab={handleSelectTab}
+            learnLanguage={learnLanguage}
+            onSelectLearnLanguage={(lang) => setLearnLanguage(lang)}
+            darkMode={darkMode}
+            onToggleDarkMode={() => setDarkMode((d) => !d)}
+            soundEnabled={soundEnabled}
+            onToggleSound={() => setSoundEnabled((s) => !s)}
+            user={user}
+            authLoading={authLoading}
+            onOpenAuthModal={() => setAuthModalOpen(true)}
+            onSignOut={handleSignOut}
+          />
+        )}
 
         {needsEmailVerification && (
           <div className={`${isHomePage ? 'max-w-[1180px]' : 'max-w-[1160px]'} mx-auto w-full px-4 sm:px-6 pt-3`}>
@@ -605,6 +612,7 @@ export default function App() {
               sessions={user ? sessions : []}
               dailyGoalMinutes={dailyGoalMinutes}
               onSessionComplete={handleSessionComplete}
+              onTypingActiveChange={setIsHomeTyping}
             />
           )}
 
@@ -686,10 +694,11 @@ export default function App() {
           {user && activeTab === 'keyboard' && <KeyboardGuide />}
         </main>
 
+        {!hideHomeChrome && (
         <footer
           className={
             isHomePage
-              ? 'border-t border-white/[0.08] bg-[#0f1b33]'
+              ? 'bg-[#0f1b33]'
               : 'border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40'
           }
         >
@@ -768,6 +777,7 @@ export default function App() {
             </div>
           </div>
         </footer>
+        )}
 
         <AuthModal
           isOpen={authModalOpen}
