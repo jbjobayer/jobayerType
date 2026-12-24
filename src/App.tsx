@@ -488,11 +488,19 @@ export default function App() {
   };
 
   const needsEmailVerification = Boolean(user && !isCloudSyncEligible(user));
+  const isHomePage = !user || activeTab === 'practice';
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <div
+        className={`min-h-screen flex flex-col ${
+          isHomePage
+            ? 'bg-[#0f1b33] text-[#e8eefc] home-anek-font selection:bg-[#8fd3ff]/30 selection:text-white'
+            : 'bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100'
+        }`}
+      >
         <Header
+          isHomePage={isHomePage}
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
           learnLanguage={learnLanguage}
@@ -508,8 +516,14 @@ export default function App() {
         />
 
         {needsEmailVerification && (
-          <div className="max-w-[1160px] mx-auto w-full px-4 sm:px-6 pt-3">
-            <div className="px-4 py-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <div className={`${isHomePage ? 'max-w-[1180px]' : 'max-w-[1160px]'} mx-auto w-full px-4 sm:px-6 pt-3`}>
+            <div
+              className={`px-4 py-2.5 rounded-lg text-xs flex flex-wrap items-center justify-between gap-2 ${
+                isHomePage
+                  ? 'bg-amber-400/10 border border-amber-300/25 text-amber-100'
+                  : 'bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+              }`}
+            >
               <span>
                 ক্লাউড সিঙ্ক চালু করতে আপনার ইমেইলে পাঠানো ভেরিফিকেশন লিংকে ক্লিক করুন।
               </span>
@@ -524,7 +538,11 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleRefreshVerification}
-                  className="px-2.5 py-1 rounded bg-amber-200/70 dark:bg-amber-900 font-semibold"
+                  className={`px-2.5 py-1 rounded font-semibold ${
+                    isHomePage
+                      ? 'bg-amber-300/20 hover:bg-amber-300/30 text-amber-100'
+                      : 'bg-amber-200/70 dark:bg-amber-900'
+                  }`}
                 >
                   যাচাই সম্পন্ন? রিফ্রেশ করুন
                 </button>
@@ -534,13 +552,19 @@ export default function App() {
         )}
 
         {statusNotice && (
-          <div className="max-w-[1160px] mx-auto w-full px-4 sm:px-6 pt-3">
-            <div className="px-4 py-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-xs font-medium text-blue-900 dark:text-blue-200 flex items-center justify-between gap-2">
+          <div className={`${isHomePage ? 'max-w-[1180px]' : 'max-w-[1160px]'} mx-auto w-full px-4 sm:px-6 pt-3`}>
+            <div
+              className={`px-4 py-2.5 rounded-lg text-xs font-medium flex items-center justify-between gap-2 ${
+                isHomePage
+                  ? 'bg-[#8fd3ff]/12 border border-[#8fd3ff]/30 text-[#e8eefc]'
+                  : 'bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200'
+              }`}
+            >
               <span>{statusNotice}</span>
               <button
                 type="button"
                 onClick={() => setStatusNotice(null)}
-                className="text-blue-700 dark:text-blue-300 font-semibold"
+                className={isHomePage ? 'text-[#8fd3ff] font-semibold' : 'text-blue-700 dark:text-blue-300 font-semibold'}
               >
                 ঠিক আছে
               </button>
@@ -554,7 +578,9 @@ export default function App() {
               ? 'max-w-none p-0'
               : user && activeTab === 'exam'
                 ? 'max-w-none px-3 sm:px-6 lg:px-8 py-4 sm:py-5'
-                : 'max-w-[1160px] px-4 sm:px-6 py-5 sm:py-7'
+                : isHomePage
+                  ? 'max-w-[1180px] px-4 sm:px-6 lg:px-8 py-7 sm:py-10'
+                  : 'max-w-[1160px] px-4 sm:px-6 py-5 sm:py-7'
           }`}
         >
           {(!user || activeTab === 'practice' || activeTab === 'exam') && (
@@ -660,58 +686,68 @@ export default function App() {
           {user && activeTab === 'keyboard' && <KeyboardGuide />}
         </main>
 
-        <footer className="border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
-          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+        <footer
+          className={
+            isHomePage
+              ? 'border-t border-white/[0.08] bg-[#0f1b33]'
+              : 'border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40'
+          }
+        >
+          <div
+            className={`${isHomePage ? 'max-w-[1180px]' : 'max-w-[1160px]'} mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs ${
+              isHomePage ? 'text-[#e8eefc]/55' : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
             <span>BestType · ইংরেজি, বাংলা ও আরবি টাইপিং অনুশীলন স্টুডিও</span>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               {user ? (
                 <>
                   <button
                     type="button"
                     onClick={() => handleSelectTab('practice')}
-                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                    className={isHomePage ? 'hover:text-[#8fd3ff] transition-colors' : 'hover:text-slate-900 dark:hover:text-slate-200'}
                   >
                     ফ্রি টাইপিং
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSelectTab('exam')}
-                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                    className={isHomePage ? 'hover:text-[#8fd3ff] transition-colors' : 'hover:text-slate-900 dark:hover:text-slate-200'}
                   >
                     পরিক্ষা দিন
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSelectTab('word')}
-                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                    className={isHomePage ? 'hover:text-[#8fd3ff] transition-colors' : 'hover:text-slate-900 dark:hover:text-slate-200'}
                   >
                     MS Word
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSelectTab('smart-learn')}
-                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                    className={isHomePage ? 'hover:text-[#8fd3ff] transition-colors' : 'hover:text-slate-900 dark:hover:text-slate-200'}
                   >
                     Smart Learn
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSelectTab('game')}
-                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                    className={isHomePage ? 'hover:text-[#8fd3ff] transition-colors' : 'hover:text-slate-900 dark:hover:text-slate-200'}
                   >
                     Game
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab('lessons')}
-                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                    className={isHomePage ? 'hover:text-[#8fd3ff] transition-colors' : 'hover:text-slate-900 dark:hover:text-slate-200'}
                   >
                     টাইপ শিখুন
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab('leaderboard')}
-                    className="hover:text-slate-900 dark:hover:text-slate-200"
+                    className={isHomePage ? 'hover:text-[#8fd3ff] transition-colors' : 'hover:text-slate-900 dark:hover:text-slate-200'}
                   >
                     লিডারবোর্ড
                   </button>
@@ -720,7 +756,11 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
-                  className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                  className={
+                    isHomePage
+                      ? 'font-semibold text-[#8fd3ff] hover:underline'
+                      : 'font-semibold text-blue-600 dark:text-blue-400 hover:underline'
+                  }
                 >
                   সব সুবিধা পেতে লগইন করুন
                 </button>

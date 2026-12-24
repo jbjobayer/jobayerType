@@ -40,6 +40,11 @@
   line-height: 1.85;
 }
 
+/* Anek Bangla font for the calm navy Home page */
+.home-anek-font {
+  font-family: 'Anek Bangla', 'Noto Sans Bengali', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+}
+
 @keyframes typing-caret-blink {
   0%, 49% {
     opacity: 1;
