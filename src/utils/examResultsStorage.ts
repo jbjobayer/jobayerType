@@ -36,6 +36,9 @@ export interface ExamResultEntry {
   extraSpaceErrorCount?: number;
   skipWordCount?: number;
   paragraphErrorCount?: number;
+  wrongCharsWithSpace?: number;
+  allowedErrorChars?: number;
+  wordErrorPct?: number;
   bccErrorBreakdown?: BccErrorBreakdown;
   accuracyPct: number;
   errorPct: number;
@@ -201,6 +204,7 @@ interface InternalBccEvaluation {
   skipWordCount: number;
   extraSpaceErrorCount: number;
   paragraphErrorCount: number;
+  wrongCharsWithSpace: number;
   correctCharsWithoutSpaces: number;
   typedWordAnnotations: TypedWordAnnotation[];
   issueHints: ExamIssueHint[];
@@ -259,6 +263,7 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       skipWordCount: 0,
       extraSpaceErrorCount: 0,
       paragraphErrorCount: 0,
+      wrongCharsWithSpace: 0,
       correctCharsWithoutSpaces: 0,
       typedWordAnnotations: [],
       issueHints: [],
@@ -280,6 +285,7 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
   let correctWordCount = 0;
   let wrongWordCount = 0;
   let skipWordCount = 0;
+  let wrongCharsWithSpace = 0;
   let correctCharsWithoutSpaces = 0;
 
   let typedCursor = 0;
@@ -291,6 +297,10 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
     const count = pendingSkipped.length;
     skipWordCount += count;
     wrongWordCount += count;
+    // Each skipped word deducts all its characters + 1 space
+    for (const sk of pendingSkipped) {
+      wrongCharsWithSpace += Array.from(sk).length + 1;
+    }
     addBreakdown(breakdown, 'skip', count);
     issueHints.push({
       anchorWord,
@@ -323,6 +333,11 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       if (nextSkip.targetIndex > maxTargetReached) maxTargetReached = nextSkip.targetIndex;
 
       wrongWordCount += 1;
+      wrongCharsWithSpace +=
+        Math.max(
+          Array.from(op.typed).length,
+          Array.from(op.expected + ops[idx + 1].expected).length
+        ) + (typedCursor + 1 < typedTokens.length ? 1 : 0);
       addBreakdown(breakdown, 'missing_space_punct', 1);
       typedWordAnnotations.push({ word: op.typed, isCorrect: false, reason: 'missing_space_punct' });
       tokenErrorMap.set(typedCursor, 'missing_space_punct');
@@ -350,6 +365,11 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       if (nextSub.targetIndex > maxTargetReached) maxTargetReached = nextSub.targetIndex;
 
       wrongWordCount += 1;
+      wrongCharsWithSpace +=
+        Math.max(
+          Array.from(nextSub.typed).length,
+          Array.from(op.expected + nextSub.expected).length
+        ) + (typedCursor + 1 < typedTokens.length ? 1 : 0);
       addBreakdown(breakdown, 'missing_space_punct', 1);
       typedWordAnnotations.push({
         word: nextSub.typed,
@@ -408,7 +428,11 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
               ? 'hyphen_split'
               : 'word_split';
 
+          const joinedTyped = splitParts.join(' ');
           wrongWordCount += 1;
+          wrongCharsWithSpace +=
+            Array.from(joinedTyped).length +
+            (typedCursor + splitParts.length < typedTokens.length ? 1 : 0);
           addBreakdown(breakdown, category, 1);
 
           for (let k = 0; k < splitParts.length; k++) {
@@ -418,7 +442,6 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
             typedCursor += 1;
           }
 
-          const joinedTyped = splitParts.join(' ');
           if (category === 'space_before_punct') {
             issueHints.push({
               anchorWord: joinedTyped,
@@ -443,6 +466,8 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
             const nextTok = typedCursor + 1 < typedTokens.length ? typedTokens[typedCursor + 1] : '';
             const isDup = nextTok === subOp.typed || typedTokens[typedCursor - 1] === subOp.typed;
             wrongWordCount += 1;
+            wrongCharsWithSpace +=
+              Array.from(subOp.typed).length + (typedCursor + 1 < typedTokens.length ? 1 : 0);
             addBreakdown(breakdown, 'duplicate_extra', 1);
             typedWordAnnotations.push({
               word: subOp.typed,
@@ -493,7 +518,11 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
             ? 'hyphen_split'
             : 'word_split';
 
+        const joinedTyped = parts.join(' ');
         wrongWordCount += 1;
+        wrongCharsWithSpace +=
+          Array.from(joinedTyped).length +
+          (typedCursor + parts.length < typedTokens.length ? 1 : 0);
         addBreakdown(breakdown, category, 1);
 
         for (let k = 0; k < parts.length; k++) {
@@ -503,7 +532,6 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
           typedCursor += 1;
         }
 
-        const joinedTyped = parts.join(' ');
         if (category === 'space_before_punct') {
           issueHints.push({
             anchorWord: joinedTyped,
@@ -549,6 +577,10 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
     if (op.kind === 'sub') {
       flushSkipped(op.typed);
       wrongWordCount += 1;
+      // 1 wrong character in a word deducts ALL characters of that entire word (with space)
+      wrongCharsWithSpace +=
+        Math.max(Array.from(op.expected).length, Array.from(op.typed).length) +
+        (typedCursor + 1 < typedTokens.length ? 1 : 0);
       addBreakdown(breakdown, 'sub', 1);
       typedWordAnnotations.push({ word: op.typed, isCorrect: false, reason: 'sub' });
       tokenErrorMap.set(typedCursor, 'sub');
@@ -557,7 +589,10 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       issueHints.push({
         anchorWord: op.typed,
         kind: 'sub',
-        message: `"${op.typed}" ভুল লিখেছেন — মূল প্যাসেজে ছিল: "${op.expected}"`,
+        message: `"${op.typed}" ভুল লিখেছেন — মূল প্যাসেজে ছিল: "${op.expected}" (স্পেসসহ পুরো শব্দের ${
+          Math.max(Array.from(op.expected).length, Array.from(op.typed).length) +
+          (typedCursor < typedTokens.length ? 1 : 0)
+        }টি অক্ষর কাটা)`,
       });
       idx += 1;
       continue;
@@ -571,6 +606,8 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       (nextTyped.length > 0 && nextTyped === op.typed);
     flushSkipped(op.typed);
     wrongWordCount += 1;
+    wrongCharsWithSpace +=
+      Array.from(op.typed).length + (typedCursor + 1 < typedTokens.length ? 1 : 0);
     addBreakdown(breakdown, 'duplicate_extra', 1);
     typedWordAnnotations.push({ word: op.typed, isCorrect: false, reason: 'duplicate_extra' });
     tokenErrorMap.set(typedCursor, 'duplicate_extra');
@@ -590,6 +627,8 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
   if (typedTokens.length > tokensToAlign.length) {
     for (let i = tokensToAlign.length; i < typedTokens.length; i++) {
       wrongWordCount += 1;
+      wrongCharsWithSpace +=
+        Array.from(typedTokens[i]).length + (i + 1 < typedTokens.length ? 1 : 0);
       addBreakdown(breakdown, 'duplicate_extra', 1);
       typedWordAnnotations.push({
         word: typedTokens[i],
@@ -612,6 +651,8 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
   while ((msMatch = multiSpaceRegex.exec(typedTrimmed)) !== null) {
     extraSpaceErrorCount += 1;
     wrongWordCount += 1;
+    // Count every extra space character beyond 1
+    wrongCharsWithSpace += Math.max(1, msMatch[0].length - 1);
     addBreakdown(breakdown, 'double_space', 1);
     const before = typedTrimmed.slice(0, msMatch.index).trim();
     const after = typedTrimmed.slice(msMatch.index + msMatch[0].length).trim();
@@ -655,6 +696,7 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       if (prevPara === currPara) {
         paragraphErrorCount += 1;
         wrongWordCount += 1;
+        wrongCharsWithSpace += 1;
         addBreakdown(breakdown, 'para_merge', 1);
         mergedParaStartIndices.add(afterTokIdx);
         const boundaryWord = typedTokens[afterTokIdx] ?? targetWords[expBreakWordIdx] ?? '';
@@ -680,6 +722,7 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       if (!matchesExpectedBreak) {
         paragraphErrorCount += 1;
         wrongWordCount += 1;
+        wrongCharsWithSpace += 1;
         addBreakdown(breakdown, 'para_split', 1);
         splitParaStartIndices.add(t);
         const firstWord = typedTokens[t] ?? '';
@@ -757,6 +800,7 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
     skipWordCount,
     extraSpaceErrorCount,
     paragraphErrorCount,
+    wrongCharsWithSpace,
     correctCharsWithoutSpaces,
     typedWordAnnotations,
     issueHints,
@@ -781,17 +825,26 @@ export function buildExamResultEntry(params: {
   const evaluated = evaluateBccRules(targetParaNormalized, typedNormalized);
 
   const typedWordCount = evaluated.typedWordCount;
-  const errorPct =
-    typedWordCount > 0
-      ? Number(((evaluated.wrongWordCount / typedWordCount) * 100).toFixed(2))
-      : 0;
-  const accuracyPct =
-    typedWordCount > 0
-      ? Number(Math.max(0, 100 - errorPct).toFixed(2))
-      : 0;
-
   const charsWithSpaces = Array.from(typedNormalized.replace(/[\r\n]+/g, '')).length;
   const charsWithoutSpaces = Array.from(typedNormalized.replace(/\s+/g, '')).length;
+
+  // Strict Character-with-Space 5% rule:
+  // Total error characters (every wrong/skipped/extra/split word counts its FULL length + space)
+  // divided by total typed characters (with space).
+  const wrongCharsWithSpace = evaluated.wrongCharsWithSpace;
+  const allowedErrorChars = Number((charsWithSpaces * 0.05).toFixed(2));
+  const errorPct =
+    charsWithSpaces > 0
+      ? Number(Math.min(100, (wrongCharsWithSpace / charsWithSpaces) * 100).toFixed(2))
+      : 0;
+  const accuracyPct =
+    charsWithSpaces > 0
+      ? Number(Math.max(0, 100 - errorPct).toFixed(2))
+      : 0;
+  const wordErrorPct =
+    typedWordCount > 0
+      ? Number(Math.min(100, (evaluated.wrongWordCount / typedWordCount) * 100).toFixed(2))
+      : 0;
 
   // Include inter-word spaces belonging to matched words when computing With-Space net score
   const matchedSpaces = Math.max(0, evaluated.correctWordCount - 1);
@@ -819,7 +872,7 @@ export function buildExamResultEntry(params: {
       ? Number(((charsWithSpaces / 5) / safeElapsedMin).toFixed(2))
       : 0;
 
-  // Govt typing exam benchmark: minimum 20 WPM (for chosen space mode) & error rate < 5% (error >= 5% is FAIL)
+  // Govt typing exam benchmark: minimum 20 WPM (for chosen space mode) & Character-with-Space error rate < 5% (error >= 5% is FAIL)
   const activeSpaceMode = params.spaceMode ?? 'without';
   const netWpm = Math.round(
     activeSpaceMode === 'with' ? wpmWithSpaces : wpmWithoutSpaces
@@ -845,6 +898,9 @@ export function buildExamResultEntry(params: {
     extraSpaceErrorCount: evaluated.extraSpaceErrorCount,
     skipWordCount: evaluated.skipWordCount,
     paragraphErrorCount: evaluated.paragraphErrorCount,
+    wrongCharsWithSpace,
+    allowedErrorChars,
+    wordErrorPct,
     bccErrorBreakdown: evaluated.breakdown,
     accuracyPct,
     errorPct,

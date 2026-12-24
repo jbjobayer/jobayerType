@@ -169,7 +169,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
             <span className="text-blue-600 dark:text-blue-400">রেজাল্ট ২০/২০ গতি</span>
           </h1>
           <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-1">
-            ১–১০ মিনিট · Exam মোড · সরকারি ও বিগত প্রশ্নপত্র · Custom (উত্তীর্ণ মানদণ্ড: ২০+ WPM ও ৫% এর কম ভুল; ৫%+ হলে FAIL)
+            ১–১০ মিনিট · Exam মোড · সরকারি ও বিগত প্রশ্নপত্র · Custom (উত্তীর্ণ মানদণ্ড: ২০+ WPM ও ৫% এর কম ভুল — Character with Space অনুযায়ী; ৫%+ হলে FAIL)
           </p>
         </div>
 
@@ -502,7 +502,9 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                       >
                         <div>{entry.errorPct.toFixed(2)}%</div>
                         <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
-                          {entry.wrongWordCount}/{entry.typedWordCount} শব্দ
+                          {typeof entry.wrongCharsWithSpace === 'number'
+                            ? `${entry.wrongCharsWithSpace}/${entry.charsWithSpaces} অক্ষর`
+                            : `${entry.wrongWordCount}/${entry.typedWordCount} শব্দ`}
                         </div>
                       </td>
 
@@ -795,12 +797,54 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                           {selectedResult.errorPct.toFixed(2)}%
                         </span>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
-                          ({selectedResult.wrongWordCount} ÷ {selectedResult.typedWordCount} শব্দ)
+                          {typeof selectedResult.wrongCharsWithSpace === 'number'
+                            ? `(${selectedResult.wrongCharsWithSpace} ÷ ${selectedResult.charsWithSpaces} অক্ষর)`
+                            : `(${selectedResult.wrongWordCount} ÷ ${selectedResult.typedWordCount} শব্দ)`}
                         </span>
                       </div>
                     </div>
 
-                    {modalCharError && modalCharError.totalChars > 0 && (
+                    {typeof selectedResult.wrongCharsWithSpace === 'number' && (() => {
+                      const allowedRaw =
+                        selectedResult.allowedErrorChars ??
+                        Number((selectedResult.charsWithSpaces * 0.05).toFixed(2));
+                      const maxSafeChars = Math.floor(allowedRaw);
+                      const diff = selectedResult.wrongCharsWithSpace - maxSafeChars;
+                      return (
+                        <div className="pl-6 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                          <div className="font-mono-tabular">
+                            <span className="font-['SolaimanLipi','Noto_Sans_Bengali',sans-serif] font-semibold">
+                              ৫% সীমা (স্পেসসহ):
+                            </span>{' '}
+                            <strong className="text-slate-900 dark:text-white">
+                              সর্বোচ্চ {maxSafeChars} অক্ষর
+                            </strong>{' '}
+                            <span className="text-slate-500 dark:text-slate-400">
+                              (ভুল: {selectedResult.wrongCharsWithSpace} অক্ষর)
+                            </span>{' '}
+                            {selectedResult.errorPct < 5 ? (
+                              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                · বাকি {Math.max(0, maxSafeChars - selectedResult.wrongCharsWithSpace)} অক্ষর
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-red-600 dark:text-red-400">
+                                · {Math.max(1, diff)} অক্ষর বেশি (FAIL)
+                              </span>
+                            )}
+                          </div>
+                          {typeof selectedResult.wordErrorPct === 'number' && (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
+                              <span className="font-['SolaimanLipi','Noto_Sans_Bengali',sans-serif]">
+                                শব্দ-ভিত্তিক রেফারেন্স:
+                              </span>{' '}
+                              {selectedResult.wordErrorPct.toFixed(2)}% ({selectedResult.wrongWordCount}/{selectedResult.typedWordCount} শব্দ)
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {modalCharError && modalCharError.totalChars > 0 && typeof selectedResult.wrongCharsWithSpace !== 'number' && (
                       <div className="pl-6 text-xs text-slate-600 dark:text-slate-400 font-mono-tabular">
                         <span className="font-['SolaimanLipi','Noto_Sans_Bengali',sans-serif] font-semibold">
                           অক্ষর/স্ট্রোক ভুল:
@@ -818,7 +862,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                       <Calculator className="w-4 h-4 text-purple-600 shrink-0" />
                       <div>
                         <span className="font-semibold">গণনা:</span>{' '}
-                        <span>5 Stroke = 1 Word</span>
+                        <span>5 Stroke = 1 Word · Character with Space (৫% সীমা)</span>
                       </div>
                     </div>
                   </div>

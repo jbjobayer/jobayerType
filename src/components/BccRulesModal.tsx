@@ -44,7 +44,21 @@ export const BccRulesModal: React.FC<BccRulesModalProps> = ({ open, onClose }) =
         </div>
 
         {/* Table Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 p-3.5 text-xs sm:text-[13px] text-slate-800 dark:text-slate-200 space-y-1.5 leading-relaxed">
+            <div className="font-bold text-rose-700 dark:text-rose-400">
+              কড়াকড়ি ৫% ভুলের হিসাব (Character with Space নিয়ম):
+            </div>
+            <p>
+              ১. প্রথমে মোট টাইপ করা ক্যারেক্টার (স্পেসসহ) এর <strong>৫%</strong> সীমা বের করা হয় — যেমন <strong>৬০৩</strong> ক্যারেক্টারের ৫% হলো সর্বোচ্চ <strong>৩০টি</strong> ক্যারেক্টার। ৫% বা তার বেশি হলেই <strong>FAIL</strong>।
+            </p>
+            <p>
+              ২. একটি শব্দের ভেতর <strong>১টি অক্ষর ভুল করলেও</strong> স্পেসসহ ওই <strong>পুরো শব্দের সব অক্ষর</strong> ভুল হিসেবে কাটা হয় — যেমন <strong>&lsquo;ইসলামাবাদ&rsquo;</strong> (স্পেসসহ ১০ অক্ষর) ভুল হলে একসাথে ১০ অক্ষর কাটা যাবে; এমন ৩টি ভুল হলেই ৩০ অক্ষরের সীমা শেষ।
+            </p>
+            <p>
+              ৩. দাড়ি বা কমার পর স্পেস না দেওয়া, অতিরিক্ত স্পেস, কমা ভুল বা শব্দ বাদ গেলেও সেটি সঙ্গে সঙ্গে ভুল হিসেবে ধরা হয়।
+            </p>
+          </div>
           <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
             <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
               <thead>
