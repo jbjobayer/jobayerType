@@ -64,6 +64,13 @@ export interface ExamIssueHint {
   anchorWord: string;
   kind: BccErrorCategory;
   message: string;
+  originalText?: string;
+  beforeText?: string;
+  wrongPart?: string;
+  afterText?: string;
+  deductedChars?: number;
+  spaceCount?: number;
+  paragraphLayout?: 'split' | 'merge';
 }
 
 export interface ExamInlineSegment {
@@ -292,22 +299,32 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
   let pendingSkipped: string[] = [];
   let maxTargetReached = 0;
 
-  const flushSkipped = (anchorWord: string) => {
+  const flushSkipped = (anchorWord: string, prevTypedWord = '') => {
     if (pendingSkipped.length === 0) return;
     const count = pendingSkipped.length;
     skipWordCount += count;
     wrongWordCount += count;
     // Each skipped word deducts all its characters + 1 space
+    let skippedChars = 0;
     for (const sk of pendingSkipped) {
-      wrongCharsWithSpace += Array.from(sk).length + 1;
+      const c = Array.from(sk).length + 1;
+      skippedChars += c;
+      wrongCharsWithSpace += c;
     }
     addBreakdown(breakdown, 'skip', count);
+    const skippedPhrase = pendingSkipped.join(' ');
+    const origPhrase = [prevTypedWord, skippedPhrase, anchorWord].filter(Boolean).join(' ');
     issueHints.push({
       anchorWord,
       kind: 'skip',
-      message: `${anchorWord} → এর আগে ${
-        count > 1 ? `এই ${count}টি শব্দ` : 'এই শব্দটি'
-      } Skip বা বাদ পড়েছে: "${pendingSkipped.join(' ')}"`,
+      originalText: origPhrase,
+      beforeText: prevTypedWord ? `${prevTypedWord} ` : '',
+      wrongPart: anchorWord,
+      afterText: '',
+      deductedChars: skippedChars,
+      message: `এখানে '${skippedPhrase}' ${
+        count > 1 ? 'শব্দগুলো' : 'শব্দটি'
+      } Skip বা বাদ দেওয়ার কারণে`,
     });
     pendingSkipped = [];
   };
@@ -333,21 +350,28 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       if (nextSkip.targetIndex > maxTargetReached) maxTargetReached = nextSkip.targetIndex;
 
       wrongWordCount += 1;
-      wrongCharsWithSpace +=
+      const deducted =
         Math.max(
           Array.from(op.typed).length,
           Array.from(op.expected + ops[idx + 1].expected).length
         ) + (typedCursor + 1 < typedTokens.length ? 1 : 0);
+      wrongCharsWithSpace += deducted;
       addBreakdown(breakdown, 'missing_space_punct', 1);
       typedWordAnnotations.push({ word: op.typed, isCorrect: false, reason: 'missing_space_punct' });
       tokenErrorMap.set(typedCursor, 'missing_space_punct');
       typedTokenTargetIdx[typedCursor] = op.targetIndex;
       typedCursor += 1;
 
+      const nextCtx = typedTokens[typedCursor] ?? '';
       issueHints.push({
         anchorWord: op.typed,
         kind: 'missing_space_punct',
-        message: `"${op.expected}" এর পরে স্পেস না দিয়ে "${nextSkip.expected}" লিখেছেন: "${op.typed}"`,
+        originalText: [op.expected, nextSkip.expected, nextCtx].filter(Boolean).join(' '),
+        beforeText: '',
+        wrongPart: op.typed,
+        afterText: nextCtx ? ` ${nextCtx}` : '',
+        deductedChars: deducted,
+        message: `${op.expected} এর পরে স্পেস দিয়ে ${nextSkip.expected} লেখা ছিল কিন্তু স্পেস না দেওয়ার কারণে`,
       });
       idx += 2;
       continue;
@@ -361,15 +385,16 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       ops[idx + 1].typed === op.expected + ops[idx + 1].expected
     ) {
       const nextSub = ops[idx + 1];
-      flushSkipped(nextSub.typed);
+      flushSkipped(nextSub.typed, typedCursor > 0 ? typedTokens[typedCursor - 1] : '');
       if (nextSub.targetIndex > maxTargetReached) maxTargetReached = nextSub.targetIndex;
 
       wrongWordCount += 1;
-      wrongCharsWithSpace +=
+      const deducted =
         Math.max(
           Array.from(nextSub.typed).length,
           Array.from(op.expected + nextSub.expected).length
         ) + (typedCursor + 1 < typedTokens.length ? 1 : 0);
+      wrongCharsWithSpace += deducted;
       addBreakdown(breakdown, 'missing_space_punct', 1);
       typedWordAnnotations.push({
         word: nextSub.typed,
@@ -380,10 +405,16 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       typedTokenTargetIdx[typedCursor] = nextSub.targetIndex;
       typedCursor += 1;
 
+      const nextCtx = typedTokens[typedCursor] ?? '';
       issueHints.push({
         anchorWord: nextSub.typed,
         kind: 'missing_space_punct',
-        message: `"${op.expected}" এর পরে স্পেস না দিয়ে "${nextSub.expected}" লিখেছেন: "${nextSub.typed}"`,
+        originalText: [op.expected, nextSub.expected, nextCtx].filter(Boolean).join(' '),
+        beforeText: '',
+        wrongPart: nextSub.typed,
+        afterText: nextCtx ? ` ${nextCtx}` : '',
+        deductedChars: deducted,
+        message: `${op.expected} এর পরে স্পেস দিয়ে ${nextSub.expected} লেখা ছিল কিন্তু স্পেস না দেওয়ার কারণে`,
       });
       idx += 2;
       continue;
@@ -429,10 +460,11 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
               : 'word_split';
 
           const joinedTyped = splitParts.join(' ');
-          wrongWordCount += 1;
-          wrongCharsWithSpace +=
+          const deducted =
             Array.from(joinedTyped).length +
             (typedCursor + splitParts.length < typedTokens.length ? 1 : 0);
+          wrongWordCount += 1;
+          wrongCharsWithSpace += deducted;
           addBreakdown(breakdown, category, 1);
 
           for (let k = 0; k < splitParts.length; k++) {
@@ -446,28 +478,39 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
             issueHints.push({
               anchorWord: joinedTyped,
               kind: 'space_before_punct',
-              message: `শব্দের সাথে "${lastPart}" না দিয়ে স্পেস দিয়ে লিখেছেন: "${subOp.expected}" → "${joinedTyped}"`,
+              originalText: subOp.expected,
+              wrongPart: joinedTyped,
+              deductedChars: deducted,
+              message: `শব্দের সাথে "${lastPart}" না দিয়ে স্পেস দিয়ে দেওয়ার কারণে`,
             });
           } else if (category === 'hyphen_split') {
             issueHints.push({
               anchorWord: joinedTyped,
               kind: 'hyphen_split',
-              message: `হাইফেন যুক্ত শব্দ ভেঙে লিখেছেন: "${subOp.expected}" → "${joinedTyped}"`,
+              originalText: subOp.expected,
+              wrongPart: joinedTyped,
+              deductedChars: deducted,
+              message: 'যেকোনো হাইফেন যুক্ত শব্দকে ভেঙে লেখার কারণে',
             });
           } else {
             issueHints.push({
               anchorWord: joinedTyped,
               kind: 'word_split',
-              message: `একটি শব্দকে ভেঙে ${splitParts.length}টি শব্দে রূপান্তর করেছেন: "${subOp.expected}" → "${joinedTyped}"`,
+              originalText: subOp.expected,
+              wrongPart: joinedTyped,
+              deductedChars: deducted,
+              message: `একটি শব্দকে ভেঙে ${splitParts.length}টি শব্দে রূপান্তর করার কারণে`,
             });
           }
 
           if (prefixMatches) {
+            const prevW = typedCursor > 0 ? typedTokens[typedCursor - 1] : '';
             const nextTok = typedCursor + 1 < typedTokens.length ? typedTokens[typedCursor + 1] : '';
-            const isDup = nextTok === subOp.typed || typedTokens[typedCursor - 1] === subOp.typed;
-            wrongWordCount += 1;
-            wrongCharsWithSpace +=
+            const isDup = nextTok === subOp.typed || prevW === subOp.typed;
+            const dupDeducted =
               Array.from(subOp.typed).length + (typedCursor + 1 < typedTokens.length ? 1 : 0);
+            wrongWordCount += 1;
+            wrongCharsWithSpace += dupDeducted;
             addBreakdown(breakdown, 'duplicate_extra', 1);
             typedWordAnnotations.push({
               word: subOp.typed,
@@ -480,13 +523,90 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
             issueHints.push({
               anchorWord: subOp.typed,
               kind: 'duplicate_extra',
+              originalText: [prevW, nextTok].filter(Boolean).join(' ') || '(মূল লেখায় ছিল না)',
+              beforeText: prevW ? `${prevW} ` : '',
+              wrongPart: subOp.typed,
+              afterText: nextTok ? ` ${nextTok}` : '',
+              deductedChars: dupDeducted,
               message: isDup
-                ? `"${subOp.typed}" শব্দটি দুইবার ব্যবহার করেছেন (অতিরিক্ত শব্দ)`
-                : `"${subOp.typed}" অতিরিক্ত শব্দ হিসেবে লিখেছেন`,
+                ? `এখানে '${subOp.typed}' শব্দ দুই বার ব্যবহার বা অতিরিক্ত শব্দ হিসেবে লেখার কারণে`
+                : `এখানে '${subOp.typed}' অতিরিক্ত শব্দ হিসেবে লেখার কারণে`,
             });
           }
 
           idx = scanEnd + 1;
+          continue;
+        }
+      }
+
+      // Tail-end fallback: when 2+ consecutive 'extra' tokens appear at the very end of the
+      // alignment window with no following 'sub' (e.g., "Transport" -> "Trans Port"), check if
+      // their concatenation equals the next unconsumed target word.
+      if (parts.length >= 2 && scanEnd === ops.length) {
+        const tailTargetIdx = typedCursor === 0 && maxTargetReached === 0 ? 0 : maxTargetReached + 1;
+        const candidateTarget = targetWords[tailTargetIdx];
+        if (candidateTarget && combined.toLowerCase() === candidateTarget.toLowerCase()) {
+          flushSkipped(parts.join(' '));
+          if (tailTargetIdx > maxTargetReached) maxTargetReached = tailTargetIdx;
+
+          const lastPart = parts[parts.length - 1];
+          const isSpaceBeforePunct =
+            parts.length === 2 &&
+            PUNCT_ONLY_RE.test(lastPart) &&
+            candidateTarget === parts[0] + lastPart;
+          const isHyphenSplit = !isSpaceBeforePunct && HYPHEN_RE.test(candidateTarget);
+
+          const category: BccErrorCategory = isSpaceBeforePunct
+            ? 'space_before_punct'
+            : isHyphenSplit
+              ? 'hyphen_split'
+              : 'word_split';
+
+          const joinedTyped = parts.join(' ');
+          const deducted =
+            Array.from(joinedTyped).length +
+            (typedCursor + parts.length < typedTokens.length ? 1 : 0);
+          wrongWordCount += 1;
+          wrongCharsWithSpace += deducted;
+          addBreakdown(breakdown, category, 1);
+
+          for (let k = 0; k < parts.length; k++) {
+            typedWordAnnotations.push({ word: parts[k], isCorrect: false, reason: category });
+            tokenErrorMap.set(typedCursor, category);
+            typedTokenTargetIdx[typedCursor] = tailTargetIdx;
+            typedCursor += 1;
+          }
+
+          if (category === 'space_before_punct') {
+            issueHints.push({
+              anchorWord: joinedTyped,
+              kind: 'space_before_punct',
+              originalText: candidateTarget,
+              wrongPart: joinedTyped,
+              deductedChars: deducted,
+              message: `শব্দের সাথে "${lastPart}" না দিয়ে স্পেস দিয়ে দেওয়ার কারণে`,
+            });
+          } else if (category === 'hyphen_split') {
+            issueHints.push({
+              anchorWord: joinedTyped,
+              kind: 'hyphen_split',
+              originalText: candidateTarget,
+              wrongPart: joinedTyped,
+              deductedChars: deducted,
+              message: 'যেকোনো হাইফেন যুক্ত শব্দকে ভেঙে লেখার কারণে',
+            });
+          } else {
+            issueHints.push({
+              anchorWord: joinedTyped,
+              kind: 'word_split',
+              originalText: candidateTarget,
+              wrongPart: joinedTyped,
+              deductedChars: deducted,
+              message: `একটি শব্দকে ভেঙে ${parts.length}টি শব্দে রূপান্তর করার কারণে`,
+            });
+          }
+
+          idx = scanEnd;
           continue;
         }
       }
@@ -519,10 +639,11 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
             : 'word_split';
 
         const joinedTyped = parts.join(' ');
-        wrongWordCount += 1;
-        wrongCharsWithSpace +=
+        const deducted =
           Array.from(joinedTyped).length +
           (typedCursor + parts.length < typedTokens.length ? 1 : 0);
+        wrongWordCount += 1;
+        wrongCharsWithSpace += deducted;
         addBreakdown(breakdown, category, 1);
 
         for (let k = 0; k < parts.length; k++) {
@@ -536,19 +657,28 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
           issueHints.push({
             anchorWord: joinedTyped,
             kind: 'space_before_punct',
-            message: `শব্দের সাথে "${lastPart}" না দিয়ে স্পেস দিয়ে লিখেছেন: "${op.expected}" → "${joinedTyped}"`,
+            originalText: op.expected,
+            wrongPart: joinedTyped,
+            deductedChars: deducted,
+            message: `শব্দের সাথে "${lastPart}" না দিয়ে স্পেস দিয়ে দেওয়ার কারণে`,
           });
         } else if (category === 'hyphen_split') {
           issueHints.push({
             anchorWord: joinedTyped,
             kind: 'hyphen_split',
-            message: `হাইফেন যুক্ত শব্দ ভেঙে লিখেছেন: "${op.expected}" → "${joinedTyped}"`,
+            originalText: op.expected,
+            wrongPart: joinedTyped,
+            deductedChars: deducted,
+            message: 'যেকোনো হাইফেন যুক্ত শব্দকে ভেঙে লেখার কারণে',
           });
         } else {
           issueHints.push({
             anchorWord: joinedTyped,
             kind: 'word_split',
-            message: `একটি শব্দকে ভেঙে ${parts.length}টি শব্দে রূপান্তর করেছেন: "${op.expected}" → "${joinedTyped}"`,
+            originalText: op.expected,
+            wrongPart: joinedTyped,
+            deductedChars: deducted,
+            message: `একটি শব্দকে ভেঙে ${parts.length}টি শব্দে রূপান্তর করার কারণে`,
           });
         }
 
@@ -564,7 +694,7 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
     }
 
     if (op.kind === 'match') {
-      flushSkipped(op.typed);
+      flushSkipped(op.typed, typedCursor > 0 ? typedTokens[typedCursor - 1] : '');
       correctWordCount += 1;
       correctCharsWithoutSpaces += Array.from(op.expected).length;
       typedWordAnnotations.push({ word: op.typed, isCorrect: true });
@@ -575,12 +705,13 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
     }
 
     if (op.kind === 'sub') {
-      flushSkipped(op.typed);
+      flushSkipped(op.typed, typedCursor > 0 ? typedTokens[typedCursor - 1] : '');
       wrongWordCount += 1;
       // 1 wrong character in a word deducts ALL characters of that entire word (with space)
-      wrongCharsWithSpace +=
+      const deducted =
         Math.max(Array.from(op.expected).length, Array.from(op.typed).length) +
         (typedCursor + 1 < typedTokens.length ? 1 : 0);
+      wrongCharsWithSpace += deducted;
       addBreakdown(breakdown, 'sub', 1);
       typedWordAnnotations.push({ word: op.typed, isCorrect: false, reason: 'sub' });
       tokenErrorMap.set(typedCursor, 'sub');
@@ -589,10 +720,10 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       issueHints.push({
         anchorWord: op.typed,
         kind: 'sub',
-        message: `"${op.typed}" ভুল লিখেছেন — মূল প্যাসেজে ছিল: "${op.expected}" (স্পেসসহ পুরো শব্দের ${
-          Math.max(Array.from(op.expected).length, Array.from(op.typed).length) +
-          (typedCursor < typedTokens.length ? 1 : 0)
-        }টি অক্ষর কাটা)`,
+        originalText: op.expected,
+        wrongPart: op.typed,
+        deductedChars: deducted,
+        message: `বানান/অক্ষর ভুলের কারণে স্পেসসহ পুরো শব্দের ${deducted}টি অক্ষর কাটা হয়েছে`,
       });
       idx += 1;
       continue;
@@ -604,10 +735,11 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
     const isDuplicate =
       (prevTyped.length > 0 && prevTyped === op.typed) ||
       (nextTyped.length > 0 && nextTyped === op.typed);
-    flushSkipped(op.typed);
-    wrongWordCount += 1;
-    wrongCharsWithSpace +=
+    flushSkipped(op.typed, prevTyped);
+    const deducted =
       Array.from(op.typed).length + (typedCursor + 1 < typedTokens.length ? 1 : 0);
+    wrongWordCount += 1;
+    wrongCharsWithSpace += deducted;
     addBreakdown(breakdown, 'duplicate_extra', 1);
     typedWordAnnotations.push({ word: op.typed, isCorrect: false, reason: 'duplicate_extra' });
     tokenErrorMap.set(typedCursor, 'duplicate_extra');
@@ -616,9 +748,14 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
     issueHints.push({
       anchorWord: op.typed,
       kind: 'duplicate_extra',
+      originalText: [prevTyped, nextTyped].filter(Boolean).join(' ') || '(মূল লেখায় ছিল না)',
+      beforeText: prevTyped ? `${prevTyped} ` : '',
+      wrongPart: op.typed,
+      afterText: nextTyped ? ` ${nextTyped}` : '',
+      deductedChars: deducted,
       message: isDuplicate
-        ? `"${op.typed}" শব্দটি দুইবার ব্যবহার করেছেন (অতিরিক্ত শব্দ)`
-        : `"${op.typed}" অতিরিক্ত শব্দ হিসেবে লিখেছেন`,
+        ? `এখানে '${op.typed}' শব্দ দুই বার ব্যবহার বা অতিরিক্ত শব্দ হিসেবে লেখার কারণে`
+        : `এখানে '${op.typed}' অতিরিক্ত শব্দ হিসেবে লেখার কারণে`,
     });
     idx += 1;
   }
@@ -626,9 +763,10 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
   // Handle overflow typed words beyond alignment window
   if (typedTokens.length > tokensToAlign.length) {
     for (let i = tokensToAlign.length; i < typedTokens.length; i++) {
-      wrongWordCount += 1;
-      wrongCharsWithSpace +=
+      const deducted =
         Array.from(typedTokens[i]).length + (i + 1 < typedTokens.length ? 1 : 0);
+      wrongWordCount += 1;
+      wrongCharsWithSpace += deducted;
       addBreakdown(breakdown, 'duplicate_extra', 1);
       typedWordAnnotations.push({
         word: typedTokens[i],
@@ -639,7 +777,10 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
       issueHints.push({
         anchorWord: typedTokens[i],
         kind: 'duplicate_extra',
-        message: `"${typedTokens[i]}" অতিরিক্ত শব্দ হিসেবে লিখেছেন`,
+        originalText: '(মূল লেখায় ছিল না)',
+        wrongPart: typedTokens[i],
+        deductedChars: deducted,
+        message: `এখানে '${typedTokens[i]}' অতিরিক্ত শব্দ হিসেবে লেখার কারণে`,
       });
     }
   }
@@ -659,12 +800,20 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
     const prevWord = before.split(/\s+/).filter(Boolean).pop() ?? '';
     const nextWord = after.split(/\s+/).filter(Boolean)[0] ?? '';
     const spaceCount = msMatch[0].length;
+    const deducted = Math.max(1, spaceCount - 1);
+    const nextTwoWords = after.split(/\s+/).filter(Boolean).slice(0, 2).join(' ');
     issueHints.push({
       anchorWord: nextWord || prevWord || 'স্পেস',
       kind: 'double_space',
+      originalText: [prevWord, nextTwoWords].filter(Boolean).join(' '),
+      beforeText: prevWord,
+      wrongPart: nextTwoWords || nextWord,
+      afterText: '',
+      spaceCount,
+      deductedChars: deducted,
       message: nextWord
-        ? `"${nextWord}" লেখার সামনে ${spaceCount === 2 ? 'ডাবল' : `${spaceCount}টি`} স্পেস দিয়েছেন — ১টি ভুল হিসেবে গণনা হয়েছে`
-        : `"${prevWord}" এর পর ${spaceCount === 2 ? 'ডাবল' : `${spaceCount}টি`} স্পেস দিয়েছেন — ১টি ভুল হিসেবে গণনা হয়েছে`,
+        ? `${nextWord} লেখার সামনে ${spaceCount === 2 ? 'ডাবল' : `${spaceCount}টি`} স্পেস পড়ার কারণে`
+        : `${prevWord} এর পর ${spaceCount === 2 ? 'ডাবল' : `${spaceCount}টি`} স্পেস পড়ার কারণে`,
     });
   }
 
@@ -700,10 +849,17 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
         addBreakdown(breakdown, 'para_merge', 1);
         mergedParaStartIndices.add(afterTokIdx);
         const boundaryWord = typedTokens[afterTokIdx] ?? targetWords[expBreakWordIdx] ?? '';
+        const beforeCtx = typedTokens.slice(Math.max(0, afterTokIdx - 6), afterTokIdx).join(' ');
+        const afterCtx = typedTokens.slice(afterTokIdx, Math.min(typedTokens.length, afterTokIdx + 10)).join(' ');
         issueHints.push({
           anchorWord: boundaryWord,
           kind: 'para_merge',
-          message: `দুটি প্যারায় লেখা অনুচ্ছেদকে এক প্যারায় মিলিয়ে লিখেছেন ("${boundaryWord}" থেকে নতুন প্যারা হওয়ার কথা ছিল)`,
+          paragraphLayout: 'merge',
+          originalText: `${beforeCtx}\n\n${afterCtx}`,
+          beforeText: `${beforeCtx} `,
+          wrongPart: afterCtx,
+          deductedChars: 1,
+          message: 'এখানে দুটি প্যারায় লেখা অনুচ্ছেদকে এক প্যারায় লেখার কারণে',
         });
       }
     }
@@ -726,10 +882,17 @@ function evaluateBccRules(rawTargetText: string, rawTypedText: string): Internal
         addBreakdown(breakdown, 'para_split', 1);
         splitParaStartIndices.add(t);
         const firstWord = typedTokens[t] ?? '';
+        const beforeCtx = typedTokens.slice(Math.max(0, t - 6), t).join(' ');
+        const afterCtx = typedTokens.slice(t, Math.min(typedTokens.length, t + 10)).join(' ');
         issueHints.push({
           anchorWord: firstWord,
           kind: 'para_split',
-          message: `এক প্যারার অনুচ্ছেদকে নতুন প্যারায় ভেঙে লিখেছেন ("${firstWord}" থেকে অপ্রয়োজনীয় প্যারা ব্রেক)`,
+          paragraphLayout: 'split',
+          originalText: `${beforeCtx} ${afterCtx}`.trim(),
+          beforeText: beforeCtx,
+          wrongPart: afterCtx,
+          deductedChars: 1,
+          message: 'এখানে এক প্যারার অনুচ্ছেদকে দুই প্যারায় লেখার কারণে',
         });
       }
     }

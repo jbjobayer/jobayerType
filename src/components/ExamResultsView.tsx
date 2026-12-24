@@ -886,43 +886,132 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                     </button>
                   </div>
 
-                  {/* Warning / Mistake Summary Box */}
-                  <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/20 p-3.5 space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-400">
-                      <AlertTriangle className="w-4 h-4 shrink-0" />
-                      <span>আপনি যেখানে ভুল করেছেন:</span>
+                  {/* BCC-Style 3-Column Mistake Analysis Table (matching attached sample) */}
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+                    <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 space-y-2">
+                      <h4 className="text-center text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                        {selectedPassed
+                          ? 'BCC ও অন্যান্য ল্যাব পরীক্ষার নিয়মে আপনার ভুলের বিশ্লেষণ'
+                          : 'BCC ও অন্যান্য ল্যাব পরীক্ষার নিয়মে আপনার ফেল হওয়ার / ভুলের বিশ্লেষণ'}
+                      </h4>
+
+                      {Object.keys(modalAnalysis.breakdown).length > 0 && (
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          {(Object.entries(modalAnalysis.breakdown) as [BccErrorCategory, number][])
+                            .filter(([, count]) => count > 0)
+                            .map(([cat, count]) => (
+                              <span
+                                key={cat}
+                                className="px-2 py-0.5 rounded-md border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/40 text-[11px] font-semibold text-red-700 dark:text-red-400 font-mono-tabular"
+                              >
+                                {getBccCategoryLabel(cat)}: {count}
+                              </span>
+                            ))}
+                        </div>
+                      )}
                     </div>
 
-                    {Object.keys(modalAnalysis.breakdown).length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {(Object.entries(modalAnalysis.breakdown) as [BccErrorCategory, number][])
-                          .filter(([, count]) => count > 0)
-                          .map(([cat, count]) => (
-                            <span
-                              key={cat}
-                              className="px-2 py-0.5 rounded-md border border-red-200 dark:border-red-900/70 bg-white/90 dark:bg-slate-900 text-[11px] font-semibold text-red-700 dark:text-red-400 font-mono-tabular"
-                            >
-                              {getBccCategoryLabel(cat)}: {count}
-                            </span>
-                          ))}
-                      </div>
-                    )}
-
                     {modalAnalysis.issueHints.length === 0 ? (
-                      <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      <div className="px-4 py-5 text-center text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20">
                         কোনো শব্দ ভুল, স্পেস ভুল বা প্যারাগ্রাফ ভুল হয়নি — সম্পূর্ণ নির্ভুল টাইপিং!
-                      </p>
+                      </div>
                     ) : (
-                      <ol className="space-y-1 text-xs text-slate-700 dark:text-slate-300 max-h-40 overflow-y-auto pr-1">
-                        {modalAnalysis.issueHints.slice(0, 60).map((hint, idx) => (
-                          <li key={idx} className="leading-relaxed">
-                            <span className="font-mono-tabular font-semibold text-red-600 dark:text-red-400 mr-1.5">
-                              {idx + 1}.
-                            </span>
-                            <span>{hint.message}</span>
-                          </li>
-                        ))}
-                      </ol>
+                      <div className="overflow-x-auto max-h-96 overflow-y-auto">
+                        <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
+                          <thead className="sticky top-0 z-10">
+                            <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100">
+                              <th className="py-2.5 px-3 font-bold text-center border-r border-slate-200 dark:border-slate-700 w-[30%]">
+                                মূল শব্দ
+                              </th>
+                              <th className="py-2.5 px-3 font-bold text-center border-r border-slate-200 dark:border-slate-700 w-[35%]">
+                                বিন্যাস (ভুল হিসেবে ধরা)
+                              </th>
+                              <th className="py-2.5 px-3 font-bold text-center w-[35%]">
+                                বিশ্লেষণ
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                            {modalAnalysis.issueHints.slice(0, 80).map((hint, idx) => {
+                              const contentFontClass =
+                                selectedResult.language === 'bn'
+                                  ? 'exam-bangla-font'
+                                  : selectedResult.language === 'en'
+                                    ? "font-[Georgia,Cambria,'Times_New_Roman',serif]"
+                                    : 'typing-passage';
+                              const rowBg =
+                                idx % 2 === 0
+                                  ? 'bg-[#e9e9eb]/60 dark:bg-slate-800/45'
+                                  : 'bg-white dark:bg-slate-900';
+
+                              return (
+                                <tr key={idx} className={`${rowBg} align-top`}>
+                                  {/* Col 1: মূল শব্দ */}
+                                  <td
+                                    dir={selectedResult.language === 'ar' ? 'rtl' : 'ltr'}
+                                    className={`py-2.5 px-3 border-r border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 whitespace-pre-line leading-relaxed ${contentFontClass}`}
+                                  >
+                                    {hint.originalText ?? hint.anchorWord}
+                                  </td>
+
+                                  {/* Col 2: বিন্যাস (ভুল হিসেবে ধরা) */}
+                                  <td
+                                    dir={selectedResult.language === 'ar' ? 'rtl' : 'ltr'}
+                                    className={`py-2.5 px-3 border-r border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 leading-relaxed ${contentFontClass}`}
+                                  >
+                                    {hint.paragraphLayout === 'split' ? (
+                                      <div className="space-y-2">
+                                        <div>{hint.beforeText}</div>
+                                        <div className="text-red-600 dark:text-red-400 font-medium">
+                                          {hint.wrongPart}
+                                        </div>
+                                      </div>
+                                    ) : hint.paragraphLayout === 'merge' ? (
+                                      <div>
+                                        <span>{hint.beforeText}</span>
+                                        <span className="text-red-600 dark:text-red-400 font-medium">
+                                          {hint.wrongPart}
+                                        </span>
+                                      </div>
+                                    ) : hint.kind === 'double_space' ? (
+                                      <span>
+                                        <span>{hint.beforeText}</span>
+                                        <span
+                                          title={`${hint.spaceCount ?? 2}টি একটানা স্পেস`}
+                                          className="inline-flex items-center px-1 mx-0.5 rounded bg-red-100 dark:bg-red-950/70 border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 font-mono text-[10px] leading-none align-middle"
+                                        >
+                                          {'␣'.repeat(Math.min(hint.spaceCount ?? 2, 5))}
+                                        </span>
+                                        <span className="text-red-600 dark:text-red-400 font-medium">
+                                          {hint.wrongPart}
+                                        </span>
+                                      </span>
+                                    ) : (
+                                      <span>
+                                        {hint.beforeText && <span>{hint.beforeText}</span>}
+                                        <span className="text-red-600 dark:text-red-400 font-medium">
+                                          {hint.wrongPart ?? hint.anchorWord}
+                                        </span>
+                                        {hint.afterText && <span>{hint.afterText}</span>}
+                                      </span>
+                                    )}
+                                  </td>
+
+                                  {/* Col 3: বিশ্লেষণ */}
+                                  <td className="py-2.5 px-3 text-slate-800 dark:text-slate-200 leading-relaxed">
+                                    <span>{hint.message}</span>
+                                    {typeof hint.deductedChars === 'number' && hint.deductedChars > 0 && (
+                                      <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 font-mono-tabular text-[10px] font-bold align-middle whitespace-nowrap">
+                                        −{hint.deductedChars} অক্ষর
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
                     )}
                   </div>
 
