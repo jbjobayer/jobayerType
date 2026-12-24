@@ -92,7 +92,7 @@ export function alignWordSequences(
     const exp = targetWords[i - 1];
     for (let j = 1; j <= m; j++) {
       const typ = typedTokens[j - 1];
-      const diagCost = dp[(i - 1) * cols + (j - 1)] + (exp === typ ? 0 : 1.2);
+      const diagCost = dp[(i - 1) * cols + (j - 1)] + (exp === typ ? 0 : 1.05);
       const skipCost = dp[(i - 1) * cols + j] + 1.0;
       const extraCost = dp[i * cols + (j - 1)] + 1.0;
 
@@ -114,7 +114,7 @@ export function alignWordSequences(
   let bestScore = Number.POSITIVE_INFINITY;
   for (let i = 0; i <= n; i++) {
     const score = dp[i * cols + m];
-    if (score < bestScore) {
+    if (score <= bestScore) {
       bestScore = score;
       bestI = i;
     }

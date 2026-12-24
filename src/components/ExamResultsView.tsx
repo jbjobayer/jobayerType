@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpenCheck,
   Calculator,
   Calendar,
   Clock,
@@ -19,13 +20,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  BccErrorCategory,
   buildExamWordAnalysis,
   ExamResultEntry,
   ExamSpaceMode,
   formatExamElapsed,
+  getBccCategoryLabel,
   getExamCharErrorSummary,
   getExamPassStatus,
 } from '../utils/examResultsStorage';
+import { BccRulesModal } from './BccRulesModal';
 
 interface ExamResultsViewProps {
   results: ExamResultEntry[];
@@ -89,6 +93,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
   const [searchDraft, setSearchDraft] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [showBccRules, setShowBccRules] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(true);
   const analysisRef = useRef<HTMLDivElement | null>(null);
 
@@ -823,24 +828,49 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
               {/* Detailed Text & Skip Analysis Section */}
               {showAnalysis && (
                 <div ref={analysisRef} className="space-y-3.5 pt-1">
-                  <h3 className="text-sm font-bold text-indigo-800 dark:text-indigo-300">
-                    আপনার লেখা ও মূল প্যাসেজ বিশ্লেষণ:
-                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-indigo-800 dark:text-indigo-300">
+                      আপনার লেখা ও মূল প্যাসেজ বিশ্লেষণ (BCC নিয়ম অনুযায়ী):
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowBccRules(true)}
+                      className="px-2.5 py-1 rounded-md border border-amber-300 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-[11px] font-semibold text-amber-800 dark:text-amber-300 inline-flex items-center gap-1 transition-colors"
+                    >
+                      <BookOpenCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>BCC ৯টি নিয়ম দেখুন</span>
+                    </button>
+                  </div>
 
                   {/* Warning / Mistake Summary Box */}
-                  <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/20 p-3.5 space-y-2">
+                  <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/50 dark:bg-rose-950/20 p-3.5 space-y-2.5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-400">
                       <AlertTriangle className="w-4 h-4 shrink-0" />
                       <span>আপনি যেখানে ভুল করেছেন:</span>
                     </div>
 
+                    {Object.keys(modalAnalysis.breakdown).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(Object.entries(modalAnalysis.breakdown) as [BccErrorCategory, number][])
+                          .filter(([, count]) => count > 0)
+                          .map(([cat, count]) => (
+                            <span
+                              key={cat}
+                              className="px-2 py-0.5 rounded-md border border-red-200 dark:border-red-900/70 bg-white/90 dark:bg-slate-900 text-[11px] font-semibold text-red-700 dark:text-red-400 font-mono-tabular"
+                            >
+                              {getBccCategoryLabel(cat)}: {count}
+                            </span>
+                          ))}
+                      </div>
+                    )}
+
                     {modalAnalysis.issueHints.length === 0 ? (
                       <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        কোনো শব্দ ভুল বা স্কিপ হয়নি — সম্পূর্ণ নির্ভুল টাইপিং!
+                        কোনো শব্দ ভুল, স্পেস ভুল বা প্যারাগ্রাফ ভুল হয়নি — সম্পূর্ণ নির্ভুল টাইপিং!
                       </p>
                     ) : (
-                      <ol className="space-y-1 text-xs text-slate-700 dark:text-slate-300 max-h-36 overflow-y-auto pr-1">
-                        {modalAnalysis.issueHints.slice(0, 40).map((hint, idx) => (
+                      <ol className="space-y-1 text-xs text-slate-700 dark:text-slate-300 max-h-40 overflow-y-auto pr-1">
+                        {modalAnalysis.issueHints.slice(0, 60).map((hint, idx) => (
                           <li key={idx} className="leading-relaxed">
                             <span className="font-mono-tabular font-semibold text-red-600 dark:text-red-400 mr-1.5">
                               {idx + 1}.
@@ -852,7 +882,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                     )}
                   </div>
 
-                  {/* Typed Text with Red/Green Word Highlighting */}
+                  {/* Typed Text with Red/Green Word Highlighting + Paragraph & Double-Space Preservation */}
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -871,7 +901,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
 
                     <div
                       dir={selectedResult.language === 'ar' ? 'rtl' : 'ltr'}
-                      className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 p-4 sm:p-5 text-base sm:text-[17px] leading-[1.85] flex flex-wrap gap-x-1.5 gap-y-0.5 ${
+                      className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 p-4 sm:p-5 text-base sm:text-[17px] leading-[1.85] whitespace-pre-wrap max-h-72 overflow-y-auto ${
                         selectedResult.language === 'bn'
                           ? 'exam-bangla-font'
                           : selectedResult.language === 'en'
@@ -879,21 +909,41 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                             : 'typing-passage'
                       }`}
                     >
-                      {modalAnalysis.typedWordAnnotations.length === 0 ? (
+                      {modalAnalysis.inlineSegments.length === 0 ? (
                         <span className="text-slate-400 text-xs">(কোনো লেখা পাওয়া যায়নি)</span>
                       ) : (
-                        modalAnalysis.typedWordAnnotations.map((tok, i) => (
-                          <span
-                            key={i}
-                            className={
-                              tok.isCorrect
-                                ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                                : 'text-red-600 dark:text-red-400 font-medium'
-                            }
-                          >
-                            {tok.word}
-                          </span>
-                        ))
+                        modalAnalysis.inlineSegments.map((seg, i) => {
+                          if (seg.kind === 'newline') {
+                            return <span key={i}>{seg.text}</span>;
+                          }
+                          if (seg.kind === 'space') {
+                            return <span key={i}>{seg.text}</span>;
+                          }
+                          if (seg.kind === 'multispace') {
+                            return (
+                              <span
+                                key={i}
+                                title={`${seg.spaceCount ?? 2}টি একটানা স্পেস — ১টি ভুল`}
+                                className="inline-flex items-center px-1 mx-0.5 rounded bg-red-100 dark:bg-red-950/70 border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 font-mono text-[11px] leading-none align-middle"
+                              >
+                                {'␣'.repeat(Math.min(seg.spaceCount ?? 2, 5))}
+                              </span>
+                            );
+                          }
+                          return (
+                            <span
+                              key={i}
+                              title={seg.errorKind ? getBccCategoryLabel(seg.errorKind) : undefined}
+                              className={
+                                seg.isError
+                                  ? 'text-red-600 dark:text-red-400 font-medium'
+                                  : 'text-emerald-700 dark:text-emerald-400 font-medium'
+                              }
+                            >
+                              {seg.text}
+                            </span>
+                          );
+                        })
                       )}
                     </div>
                   </div>
@@ -905,7 +955,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
                     </span>
                     <div
                       dir={selectedResult.language === 'ar' ? 'rtl' : 'ltr'}
-                      className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 sm:p-5 text-base sm:text-[17px] leading-[1.85] text-slate-800 dark:text-slate-200 max-h-60 overflow-y-auto ${
+                      className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 sm:p-5 text-base sm:text-[17px] leading-[1.85] text-slate-800 dark:text-slate-200 max-h-60 overflow-y-auto whitespace-pre-line ${
                         selectedResult.language === 'bn'
                           ? 'exam-bangla-font'
                           : selectedResult.language === 'en'
@@ -970,6 +1020,7 @@ export const ExamResultsView: React.FC<ExamResultsViewProps> = ({
         </div>
         );
       })()}
+      <BccRulesModal open={showBccRules} onClose={() => setShowBccRules(false)} />
     </div>
   );
 };

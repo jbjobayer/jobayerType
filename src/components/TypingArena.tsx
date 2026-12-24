@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   ArrowRight,
   Award,
+  BookOpenCheck,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -60,8 +61,10 @@ import {
   ExamSpaceMode,
   getExamPassStatus,
   loadExamResults,
+  normalizeExamParagraphs,
   saveExamResult,
 } from '../utils/examResultsStorage';
+import { BccRulesModal } from './BccRulesModal';
 import { ExamContentModal } from './ExamContentModal';
 import { ExamResultsView } from './ExamResultsView';
 import { TargetSpeedBar } from './TargetSpeedBar';
@@ -256,6 +259,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
   const [customActiveText, setCustomActiveText] = useState('');
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showExamContentModal, setShowExamContentModal] = useState(false);
+  const [showBccRulesModal, setShowBccRulesModal] = useState(false);
 
   const [examResults, setExamResults] = useState<ExamResultEntry[]>(() =>
     loadExamResults(userId)
@@ -401,10 +405,16 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const targetText = useMemo(() => {
     if (activeLesson) return activeLesson.text;
-    if (isCustomMode && customActiveText.trim()) return normalizeSpaces(customActiveText);
+    if (isCustomMode && customActiveText.trim()) {
+      return isExamView
+        ? normalizeExamParagraphs(customActiveText)
+        : normalizeSpaces(customActiveText);
+    }
 
-    const normalizedSingle = normalizeSpaces(currentPassage.text);
-    const singleWords = normalizedSingle.split(' ').filter(Boolean);
+    const normalizedSingle = isExamView
+      ? normalizeExamParagraphs(currentPassage.text)
+      : normalizeSpaces(currentPassage.text);
+    const singleWords = normalizeSpaces(currentPassage.text).split(' ').filter(Boolean);
     if (isExamView && duration <= 180 && singleWords.length >= 50) {
       return normalizedSingle;
     }
@@ -975,8 +985,10 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
   const handleApplyCustomText = (overrideText?: string) => {
     const rawSource = typeof overrideText === 'string' ? overrideText : customDraft;
-    const cleaned = normalizeSpaces(rawSource);
-    if (cleaned.length < 10) return;
+    const cleaned = isExamView
+      ? normalizeExamParagraphs(rawSource)
+      : normalizeSpaces(rawSource);
+    if (normalizeSpaces(cleaned).length < 10) return;
     if (activeLesson) onClearLesson();
     setCustomActiveText(cleaned);
     setCustomTitle(
@@ -2430,6 +2442,15 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
 
               <button
                 type="button"
+                onClick={() => setShowBccRulesModal(true)}
+                className="h-9 px-3 rounded-lg border border-amber-300 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-xs font-semibold text-amber-800 dark:text-amber-300 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <BookOpenCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>BCC নিয়ম</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   setSelectedExamResult(null);
                   setExamViewMode('results');
@@ -2632,17 +2653,21 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
             dir={isRtl ? 'rtl' : 'ltr'}
             className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-5 sm:px-8 sm:py-7 min-h-[220px] sm:min-h-[270px] lg:min-h-[300px] shadow-xs select-none"
           >
-            <p
+            <div
               className={`${
                 activeSessionLanguage === 'en'
                   ? "font-[Georgia,Cambria,'Times_New_Roman',serif]"
                   : activeSessionLanguage === 'bn'
                     ? 'exam-bangla-font'
                     : 'typing-passage'
-              } ${examPassageTextClass} text-slate-900 dark:text-slate-100`}
+              } ${examPassageTextClass} text-slate-900 dark:text-slate-100 space-y-3.5`}
             >
-              {targetWords.join(' ')}
-            </p>
+              {targetText.split(/\n{2,}/).map((para, pIdx) => (
+                <p key={pIdx} className="whitespace-pre-wrap">
+                  {para}
+                </p>
+              ))}
+            </div>
           </div>
 
           {/* Bottom Typing Box: Spacious Uncontrolled Textarea ("Start writing here....") */}
@@ -3220,6 +3245,7 @@ export const TypingArena: React.FC<TypingArenaProps> = ({
           ))}
         </div>
       )}
+      <BccRulesModal open={showBccRulesModal} onClose={() => setShowBccRulesModal(false)} />
     </section>
   );
 };
